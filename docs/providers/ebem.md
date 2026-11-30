@@ -105,7 +105,7 @@ Module: `custom_components/be_gas_prices/providers/ebem.py`. Tests:
 ## Known quirks and card errors
 
 - Fluvius Kempen T1 proportional prints 2,12 on every card from January
-  2025 to September 2026. It is the 2025 figure: Frank's 2025 cards print
+  2025 to December 2026. It is the 2025 figure: Frank's 2025 cards print
   Kempen T1 as 14,70 and 2,12 like EBEM's, and from January 2026 16,17 and
   2,27, where EBEM moved the fixed term to 16,17 and kept 2,12. Fluvius's
   2026 tariff is 2,27489 and every other supplier prints 2,27 or 2,275.
