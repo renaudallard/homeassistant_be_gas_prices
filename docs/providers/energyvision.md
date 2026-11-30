@@ -51,9 +51,15 @@ eigenaars van Brusol-zonnepanelen".
 |---|---|---|---|---|
 | `energyvision_gas` | EnergyVision Goedkope stroom - Gas | GSG | indexed (monthly ZTP-RLP-M) | Flanders, Wallonia, Brussels |
 | `energyvision_gas_1_jaar_vast` | EnergyVision Goedkope stroom 1 jaar vast - Gas | GS1JVG | fixed, one year | Flanders, Wallonia |
+| `energyvision_gas_goedkope_groene_stroom` | EnergyVision Goedkope groene stroom - Gas | GGSG | indexed (monthly ZTP-RLP-M) | Flanders |
 
 Brusol has no GS1JVG card: its page links none and
 `EV-0926-GS1JVG-BXL-nl.pdf` is 404 in both upload folders.
+
+GGSG is GSG's card under the title "Goedkope groene stroom - Gas", sold
+only with the electricity product of that name (condition 4) and prints no
+welcome credit amount. Its cards start in October 2026 and the listing's
+script does not name it; the card is found by its name like the others.
 
 ## How each figure is read
 
@@ -224,6 +230,8 @@ Not modelled: the one-off welcome credit the Flemish cards print
 - GSG Flanders: price, fee, factor, base, the formula check at the VNR
   estimate 62,209 and at the realised 61,822, month, VAT.
 - GS1JVG Flanders and Wallonia as fixed.
+- GGSG Flanders (`EV-1126-GGSG-nl.pdf`, the real one) read as GSG's card of
+  the same month: price, formula, fee, levies and network.
 - Flanders: Antwerpen row in full, excise, no levy or fee.
 - Wallonia: the reversed column order, ORES and RESA rows, the 0,00075
   connection fee as printed and billed at the law's 0,000075, the 4,876

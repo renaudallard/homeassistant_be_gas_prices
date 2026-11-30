@@ -58,10 +58,33 @@ from tests import approx, fixture_page, fixture_text
 
 _GSG = "energyvision_gas"
 _GS1JVG = "energyvision_gas_1_jaar_vast"
+_GGSG = "energyvision_gas_goedkope_groene_stroom"
 
 
 def _card(name: str) -> str:
     return fixture_text("energyvision", name, "layout")
+
+
+def test_the_goedkope_groene_stroom_gas_card_reads_as_gsg() -> None:
+    """GGSG, November 2026: GSG's card under another title, with no welcome
+    credit amount. Price, formula, fee, levies and network read as on GSG's
+    card of the same month."""
+    ggsg = energyvision.parse_snapshot(_GGSG, REGION_FLANDERS, _card("EV-1126-GGSG-nl.pdf"))
+    gsg = energyvision.parse_snapshot(_GSG, REGION_FLANDERS, _card("EV-1126-GSG-nl.pdf"))
+    energy = ggsg.energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.index == "ZTP-RLP-M"
+    assert energy.price == pytest.approx(0.1012)
+    assert energy.yearly_fixed_fee == pytest.approx(50.0)
+    assert energy.factor == pytest.approx(1.02 * 1.06 / 1000)
+    assert energy.base == pytest.approx(4.5 * 1.06 / 1000)
+    assert ggsg.publication_label == "2026-11"
+    assert ggsg.contract == _GGSG
+    assert isinstance(gsg.energy, IndexedRates)
+    assert energy.price == gsg.energy.price
+    assert energy.at(80.0) == gsg.energy.at(80.0)
+    assert ggsg.taxes == gsg.taxes
+    assert ggsg.dsos == gsg.dsos
 
 
 def test_variable_card_prints_the_vnr_estimate() -> None:
@@ -1092,3 +1115,6 @@ def test_regions_follow_the_published_cards() -> None:
     assert by_id[_GSG].kind == "indexed"
     assert by_id[_GS1JVG].regions == frozenset({REGION_FLANDERS, REGION_WALLONIA})
     assert by_id[_GS1JVG].kind == "fixed"
+    assert by_id[_GGSG].regions == frozenset({REGION_FLANDERS})
+    assert by_id[_GGSG].kind == "indexed"
+    assert by_id[_GGSG].label == "EnergyVision Goedkope groene stroom - Gas"
