@@ -255,11 +255,18 @@ def _pick_archive_name(
     doubled letter is taken when it is the only one: no two products fold onto
     each other that way, and a month listing two such names is left unread
     rather than guessed.
+
+    A product the listing does not name at all is asked for under the plain
+    name: the listing has never named Basic Online, whose cards the sheet
+    endpoint serves from October 2026 on. A month it holds no such card for
+    is answered "Ok": "False", which reads as no card.
     """
     wanted = f"{month:%Y-%m} G OCTA+{contract.slug} RE {code} FR.pdf"
     if wanted in names:
         return wanted
     near = [name for name in names if _collapse(name) == _collapse(wanted)]
+    if not near:
+        return wanted
     return near[0] if len(near) == 1 else None
 
 

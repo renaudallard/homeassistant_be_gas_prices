@@ -28,6 +28,7 @@ sold from that month, and Smart Variable's September card."""
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import time
@@ -689,10 +690,43 @@ async def test_fetch_for_month_reads_a_sheet_the_archive_does_not_hold_as_none()
     )
 
 
+async def test_a_product_the_listing_never_names_is_asked_by_its_plain_name() -> None:
+    """The listing has never named Basic Online, while the sheet endpoint
+    serves its card under the plain name."""
+    payload = base64.b64encode((FIXTURES / "octaplus" / BASICONLINE_VL).read_bytes()).decode()
+    sheet = json.dumps(
+        {"Response": {"Ok": "True", "TariffSheet": f"data:application/pdf;base64,{payload}"}}
+    )
+    listing = fixture_page("octaplus", "getTarifArchive_VL_202610_G_RE.json")
+    assert "BASICONLINE" not in listing
+
+    async def fetch(_session: Any, url: str, **_kwargs: Any) -> str:
+        if url.startswith(_LISTING):
+            return listing
+        if "RequestedPDF=2026-10+G+OCTA%2BBASICONLINE+RE+VL+FR.pdf" in url:
+            return sheet
+        raise ExtractorError(f"HTTP 404 fetching {url}")
+
+    with patch.object(octaplus, "fetch_text", AsyncMock(side_effect=fetch)):
+        snap = await octaplus.fetch_for_month(
+            AsyncMock(), "octaplus_basiconline", REGION_FLANDERS, date(2026, 10, 1)
+        )
+    assert snap is not None
+    assert snap.publication_label == "2026-10"
+    assert snap.energy.price == pytest.approx(0.0768)
+    assert snap.energy.yearly_fixed_fee == pytest.approx(40.0)
+
+
+def test_an_archive_name_the_listing_lacks_is_the_plain_name() -> None:
+    contract = octaplus._CONTRACTS_BY_ID["octaplus_basiconline"]
+    names = ["2026-10 G OCTA+BOOSTFIX RE VL FR.pdf"]
+    plain = "2026-10 G OCTA+BASICONLINE RE VL FR.pdf"
+    assert octaplus._pick_archive_name(names, contract, "VL", date(2026, 10, 1)) == plain
+
+
 def _sheets(*names: str) -> Callable[..., Any]:
     """A fetch_text stand-in answering the sheet endpoint for each card
     named, off its PDF fixture."""
-    import base64
 
     async def fetch(_session: Any, url: str, **_kwargs: Any) -> str:
         for name in names:

@@ -184,7 +184,11 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
   (2023-01 to 2025-12), FIXED and ECOFIXED (from 2023-07), SMARTVARIABLE
   (throughout), FLOW and ECOFLOW (2025-02 to 2025-12), FLUX (from 2025-07),
   ECOFLUX (from 2026-01); from 2026-10 BOOSTFIX, BOOSTFLEX, ECOBOOSTFIX,
-  ECOBOOSTFLEX and SMARTVARIABLE, Basic Online not listed in that month.
+  ECOBOOSTFLEX and SMARTVARIABLE. Basic Online has never been listed, while
+  the sheet endpoint serves its cards from 2026-10 on under the plain name
+  ("2026-12 G OCTA+BASICONLINE RE VL FR.pdf"), so a product the listing does
+  not name at all is asked for under that name (`_pick_archive_name`); a
+  month with no such card answers "Ok": "False", which reads as no card.
 - Template: cards from June 2026 on are read whole. The cards from
   September 2025 to May 2026 use an older template ("Tarif : Flux", "Clients
   résidentiels en Wallonie - 05/2026 - Tarifs 6% TVAC") set in spaced glyphs
@@ -242,7 +246,8 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
   `current_card` on the last day of a month taking the running month's card
   from the archive.
 - `fetch_for_month` with the real archive replies: URLs built, render hook,
-  a sheet the archive does not hold, a doubled-letter name, another month
+  a sheet the archive does not hold, a doubled-letter name, Basic Online
+  asked for under its plain name while the listing omits it, another month
   refused, the older template read for its energy leg, transient failure
   raised, Brussels not asked.
 - Older template: `test_an_older_fixed_card_gives_its_price_and_fee`,
