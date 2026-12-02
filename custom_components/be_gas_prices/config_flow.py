@@ -181,8 +181,13 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
         self._quotes: tuple[Quote, Quote] | None = None
         self._ranking: tuple[list[Quote], int] | None = None
         self._rank_task: asyncio.Task[tuple[list[Quote], int]] | None = None
-        self._switch_date: str | None = None
         self._price_again = False
+
+    def _postcode_dsos(self) -> tuple[str, ...]:
+        """The DSOs the stored postcode names, which the DSO step offers."""
+        code = self._data.get(CONF_POSTCODE)
+        match = postcodes.resolve(str(code)) if code else None
+        return () if match is None else match.dsos
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         options = ["settings", "compare", "compare_all", "switch"]
@@ -225,9 +230,7 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         self._data = dict(self.config_entry.data)
-        code = self._data.get(CONF_POSTCODE)
-        match = postcodes.resolve(str(code)) if code else None
-        self._candidates = () if match is None else match.dsos
+        self._candidates = self._postcode_dsos()
         return await self.async_step_postcode()
 
     async def _async_finish(self) -> ConfigFlowResult:
@@ -486,10 +489,7 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
                 errors[CONF_SWITCH_DATE] = "switch_date_invalid"
             else:
                 self._data = record_switch(dict(self.config_entry.data), switched)
-                self._candidates = ()
-                code = self._data.get(CONF_POSTCODE)
-                match = postcodes.resolve(str(code)) if code else None
-                self._candidates = () if match is None else match.dsos
+                self._candidates = self._postcode_dsos()
                 return await self.async_step_supplier()
         schema = vol.Schema({vol.Required(CONF_SWITCH_DATE): DateSelector()})
         return self.async_show_form(step_id="switch", data_schema=schema, errors=errors)

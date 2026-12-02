@@ -544,7 +544,7 @@ class _FlowSteps:
 
     async def async_step_dso(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         region = self._data[CONF_REGION]
-        options = _dso_options(region, getattr(self, "_candidates", ()))
+        options = _dso_options(region, self._candidates)
         if user_input is None and len(options) == 1:
             # The postcode names the operator: there is nothing to pick.
             user_input = {CONF_DSO: options[0]["value"]}
@@ -747,7 +747,7 @@ class _FlowSteps:
             self._data[CONF_STATION] = user_input[CONF_STATION]
             self._data.pop(CONF_CONVERSION_FACTOR, None)
             return await self._async_finish()
-        if getattr(self, "_stations_cache", None) is None:
+        if self._stations_cache is None:
             try:
                 async with asyncio.timeout(60):
                     self._stations_cache = await _stations(self.hass)
