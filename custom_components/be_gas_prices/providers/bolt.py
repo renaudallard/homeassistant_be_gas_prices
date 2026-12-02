@@ -100,6 +100,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 
@@ -148,10 +149,11 @@ from ._pdf import (
     fetch_pdf_text_layout,
     fetch_text,
     head_freshness_key,
+    head_or_raise,
     is_transient_fetch_error,
 )
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
-from ._validity import card_or_none, end_of_month, month_card
+from ._validity import card_or_none, end_of_month, made_by, month_card
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -309,15 +311,16 @@ async def fetch_on_day(
 
     Bolt split March 2026 in two fixed cards: 1 to 13 March under the month's
     name and 14 to 31 March under it with "_2". A fixed card naming the days
-    it is for is read on when ``day`` is not among them; any other card is
-    the month's (:func:`fetch_for_month`).
+    it is for is read on when ``day`` is not among them; any other fixed card
+    is the month's (:func:`fetch_for_month`). A variable card is the version
+    uploaded by ``day`` (:func:`_read_on_day`).
     """
     contract = _CONTRACTS_BY_ID.get(contract_id)
     if contract is None or region not in REGIONS:
         return None
     month = day.replace(day=1)
     if contract.folder != "fix":
-        return await fetch_for_month(session, contract_id, region, month)
+        return await card_or_none(_read_on_day(session, contract, region, day))
     return await month_card(_read_on(session, contract, region, day), month)
 
 
@@ -340,10 +343,11 @@ async def _read_in_force(
     return None if url is None else await _read(session, contract.contract_id, region, url)
 
 
-async def _url_in_force(
-    session: aiohttp.ClientSession, contract: _ContractDef, year_month: date
-) -> str | None:
-    """The variable card in force at the end of ``year_month``.
+async def _titled_versions(
+    session: aiohttp.ClientSession, contract: _ContractDef
+) -> AsyncIterator[tuple[str, date]]:
+    """Each variable version's address and the month its title names, the
+    newest first.
 
     Walks down from the version the listing links, :data:`_MAX_VERSIONS` of
     them at most, reading each title with pypdf, several times faster than
@@ -360,9 +364,55 @@ async def _url_in_force(
             if is_transient_fetch_error(str(err)):
                 raise
             continue
-        if _card_month(text, contract) <= year_month:
+        yield url, _card_month(text, contract)
+
+
+async def _url_in_force(
+    session: aiohttp.ClientSession, contract: _ContractDef, year_month: date
+) -> str | None:
+    """The variable card in force at the end of ``year_month``: the newest
+    version whose title names that month or an earlier one."""
+    async for url, titled in _titled_versions(session, contract):
+        if titled <= year_month:
             return url
     return None
+
+
+async def _read_on_day(
+    session: aiohttp.ClientSession, contract: _ContractDef, region: str, day: date
+) -> SupplierSnapshot | None:
+    """The variable card in force on ``day``.
+
+    Bolt issued two versions titled June 2026, version 11 on the 4th and
+    version 12 on the 22nd. Where several versions name ``day``'s month,
+    the newest uploaded by ``day`` in Belgium is the one in force, the
+    earliest where all came later; otherwise it is the month's card
+    (:func:`_url_in_force`).
+    """
+    month = day.replace(day=1)
+    named: list[str] = []
+    earlier: str | None = None
+    try:
+        async for url, titled in _titled_versions(session, contract):
+            if titled == month:
+                named.append(url)
+            elif titled < month:
+                earlier = url
+                break
+    except ExtractorError as err:
+        # A title not read ends the walk: below the month's versions it is
+        # one of the older template (Bolt still serves version 10).
+        if is_transient_fetch_error(str(err)) or not named:
+            raise
+    if len(named) > 1:
+        belgium = await dt_util.async_get_time_zone(_BELGIUM)
+        if belgium is None:
+            raise ExtractorError(f"Bolt: no time zone data for {_BELGIUM}")
+        uploads = [(url, await head_or_raise(session, url)) for url in named]
+        chosen: str | None = made_by(uploads, day, belgium)[0]
+    else:
+        chosen = named[0] if named else earlier
+    return None if chosen is None else await _read(session, contract.contract_id, region, chosen)
 
 
 # A line holding nothing but figures and dashes: the values pdfplumber sets

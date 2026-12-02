@@ -33,7 +33,8 @@ from __future__ import annotations
 
 import calendar
 from collections.abc import Awaitable
-from datetime import date
+from datetime import date, datetime, tzinfo
+from email.utils import parsedate_to_datetime
 
 from homeassistant.util import dt as dt_util
 
@@ -89,3 +90,24 @@ async def month_card(
     if snapshot is None or snapshot.valid_until != end_of_month(year_month.year, year_month.month):
         return None
     return snapshot
+
+
+def made_by(uploads: list[tuple[str, str | None]], day: date, belgium: tzinfo) -> list[str]:
+    """The uploads of a card, each with its Last-Modified, made by the end of
+    ``day`` in Belgium, the newest first: the cards the supplier showed by
+    then. The earliest upload alone where every one came later, a card
+    published after its month began; all of them as they come where one
+    bears no date to tell by, or one no zone can hold: the last hour of year
+    9999 has no day in Belgium."""
+    dated: list[tuple[datetime, str]] = []
+    for url, modified in uploads:
+        try:
+            stamp = parsedate_to_datetime(modified or "").astimezone(belgium)
+        except (ValueError, OverflowError):
+            return [url for url, _ in uploads]
+        dated.append((stamp, url))
+    made = [upload for upload in dated if upload[0].date() <= day]
+    made.sort(key=lambda upload: upload[0], reverse=True)
+    if not made and dated:
+        made = [min(dated, key=lambda upload: upload[0])]
+    return [url for _, url in made]

@@ -284,8 +284,12 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   walks again on the texts the backfill recorded; a number that answered 404
   left none, so a Plenty row whose walk passed version 12 is kept as it was
   and reported as not replayable.
-- Signing months are whole months: a contract signed in June 2026 before the
-  22nd was on version 11, but the walk gives version 12. In Flanders, where
+- Two versions can name one month: version 11 (uploaded 4 June 2026,
+  "TTF * 1,0302 + 9,013") and version 12 (22 June, "TTF * 1,09 + 10,90")
+  are both titled June 2026. The month's card is the newest, version 12;
+  `fetch_on_day` gives a household that names the day it signed the version
+  uploaded by that day in Belgium (its Last-Modified), the earliest where
+  every one came later: version 11 from 1 to 21 June. In Flanders, where
   version 12 is not read, June to August fall back like any other month
   without a card, and the household can type its factor and base instead.
 - Bolt retitles a version in place. `bolt_res_ng_fr_14.pdf` was titled
@@ -331,7 +335,9 @@ pays pdfplumber's 45 s on a Raspberry Pi):
 - The version walk: September takes version 13; July takes the June card,
   version 12, passing over a missing number; a title not read stops the
   walk; a transient failure raises; a listing linking version 1000 costs 36
-  downloads, not a thousand.
+  downloads, not a thousand. A signing day in June takes version 11 up to
+  the 21st and version 12 from the 22nd (the real version 11); a month of
+  one version asks for no upload date.
 - Version 12: refused in Flanders, read in Wallonia and Brussels off its
   two-column levy table.
 - The index: the October listing's months up to September, September's

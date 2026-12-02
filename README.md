@@ -354,11 +354,12 @@ runtime dependencies; Home Assistant installs them from the manifest.
    contract recorded on the entry. The folded **Advanced** section holds
    what most households leave alone: a **tariff card date**, the day you
    signed, when you signed on another month's card or on a card reissued
-   within its month (Elegant, EnergyVision), not a day to come (a TotalEnergies renewal is
-   priced on the card of three months before it, so give a day of that
-   month), the **end date** for a renewal reminder, counting this year's
-   cost from the contract start, and
-   a switch to type the figures of your contract
+   within its month (Elegant's fixed card, Bolt's and OCTA+'s fixed cards
+   of March 2026, Bolt's variable cards of June 2026, EnergyVision's of 10
+   November 2026), not a day to come (a TotalEnergies renewal is priced on
+   the card of three months before it, so give a day of that month), the
+   **end date** for a renewal reminder, counting this year's cost from the
+   contract start, and a switch to type the figures of your contract
    when they differ from the card or the card cannot be reached. Picking
    another supplier or region in the settings empties these dates and
    figures, since the new contract was signed on none of them, except a

@@ -118,8 +118,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta, tzinfo
-from email.utils import parsedate_to_datetime
+from datetime import UTC, date, timedelta
 from urllib.parse import urljoin
 
 import aiohttp
@@ -162,7 +161,7 @@ from ._pdf import (
     printed_vat_rate,
 )
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
-from ._validity import end_of_month, month_card
+from ._validity import end_of_month, made_by, month_card
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -432,26 +431,6 @@ def _month_urls(contract: _ContractDef, card: _Card, month: date) -> tuple[str, 
     return (*folders, inline)
 
 
-def _made_by(uploads: list[tuple[str, str | None]], day: date, belgium: tzinfo) -> list[str]:
-    """The uploads made by the end of ``day`` in Belgium, the newest first:
-    the cards the listing had shown by then. The earliest upload alone where
-    every one came later, a card published after its month began; all of
-    them as they come where one bears no date to tell by, or one no zone
-    can hold: the last hour of year 9999 has no day in Belgium."""
-    dated: list[tuple[datetime, str]] = []
-    for url, modified in uploads:
-        try:
-            stamp = parsedate_to_datetime(modified or "").astimezone(belgium)
-        except (ValueError, OverflowError):
-            return [url for url, _ in uploads]
-        dated.append((stamp, url))
-    made = [upload for upload in dated if upload[0].date() <= day]
-    made.sort(key=lambda upload: upload[0], reverse=True)
-    if not made and dated:
-        made = [min(dated, key=lambda upload: upload[0])]
-    return [url for _, url in made]
-
-
 async def _fetch_in_force(
     session: aiohttp.ClientSession, contract_id: str, region: str, day: date
 ) -> SupplierSnapshot | None:
@@ -485,7 +464,7 @@ async def _fetch_in_force(
         # Each folder's newest name first, the order uploads of one moment
         # and uploads without a date are read in.
         uploads = [upload for url in names for upload in reversed(await _uploads(session, url))]
-        names = _made_by(uploads, day, belgium)
+        names = made_by(uploads, day, belgium)
     for name in names:
         snapshot = await month_card(_read(session, contract_id, region, name), first)
         if snapshot is not None:

@@ -76,6 +76,7 @@ _VAR_13 = "bolt_res_ng_fr_13.pdf"
 # The second June 2026 card, whose Flanders rows and levy column are missing
 # from its text.
 _VAR_12 = "bolt_res_ng_fr_12.pdf"
+_VAR_11 = "bolt_res_ng_fr_11.pdf"
 _VAR_URL = "https://files.boltenergie.be/pricelists/var/bolt_res_ng_fr_{}.pdf"
 _LISTING_202610 = "listing_fr_20261007.html"
 _BELGIUM = ZoneInfo("Europe/Brussels")
@@ -807,6 +808,70 @@ async def test_a_month_without_a_card_of_its_own_takes_the_one_before() -> None:
         _VAR_URL.format(12),
     ]
     assert layout.call_args.args[1] == _VAR_URL.format(12)
+
+
+@pytest.mark.parametrize(
+    ("day", "version", "formula"),
+    [
+        (date(2026, 6, 2), 11, "TTF * 1,0302 + 9,013"),
+        (date(2026, 6, 10), 11, "TTF * 1,0302 + 9,013"),
+        (date(2026, 6, 21), 11, "TTF * 1,0302 + 9,013"),
+        (date(2026, 6, 22), 12, "TTF * 1,09 + 10,90"),
+        (date(2026, 6, 30), 12, "TTF * 1,09 + 10,90"),
+    ],
+)
+async def test_a_signing_day_takes_the_version_uploaded_by_then(
+    day: date, version: int, formula: str
+) -> None:
+    """Bolt issued two versions titled June 2026, version 11 on the 4th and
+    version 12 on the 22nd: a contract signed on the 10th was on version
+    11, one signed on the 25th on version 12, and one signed before the
+    first upload on the first."""
+    uploaded = {
+        _VAR_URL.format(12): "Mon, 22 Jun 2026 09:37:12 GMT",
+        _VAR_URL.format(11): "Thu, 04 Jun 2026 07:50:42 GMT",
+    }
+    # Bolt still serves version 10, of the older template, whose title is not
+    # read: it ends the walk below June's versions.
+    titles = _versions({14: _VAR_14, 13: _VAR_13, 12: _VAR_12, 11: _VAR_11, 10: _FIX_202609})
+    layout = AsyncMock(side_effect=lambda _s, url, **_kw: _card(url.rsplit("/", 1)[1]))
+    with (
+        patch.object(
+            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202610))
+        ),
+        patch.object(bolt, "fetch_pdf_text", titles),
+        patch.object(bolt, "fetch_pdf_text_layout", layout),
+        patch.object(bolt, "head_or_raise", AsyncMock(side_effect=lambda _s, url: uploaded[url])),
+    ):
+        snap = await bolt.fetch_on_day(AsyncMock(), "bolt_variable", REGION_WALLONIA, day)
+    assert snap is not None
+    assert _indexed(snap).formula == formula
+    assert layout.call_args.args[1] == _VAR_URL.format(version)
+
+
+async def test_a_signing_day_in_a_month_of_one_version_reads_it_unheaded() -> None:
+    """September 2026 has one version: it is read, and no upload date is
+    asked for."""
+    titles = _versions({14: _VAR_14, 13: _VAR_13, 12: _VAR_12})
+    layout = AsyncMock(side_effect=lambda _s, url, **_kw: _card(url.rsplit("/", 1)[1]))
+    head = AsyncMock()
+    with (
+        patch.object(
+            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202610))
+        ),
+        patch.object(bolt, "fetch_pdf_text", titles),
+        patch.object(bolt, "fetch_pdf_text_layout", layout),
+        patch.object(bolt, "head_or_raise", head),
+    ):
+        snap = await bolt.fetch_on_day(
+            AsyncMock(), "bolt_variable", REGION_WALLONIA, date(2026, 9, 9)
+        )
+        july = await bolt.fetch_on_day(
+            AsyncMock(), "bolt_variable", REGION_WALLONIA, date(2026, 7, 9)
+        )
+    assert snap is not None and snap.publication_label == "2026-09"
+    assert july is not None and july.publication_label == "2026-06"
+    head.assert_not_called()
 
 
 async def test_a_title_not_read_stops_the_walk() -> None:
