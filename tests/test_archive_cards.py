@@ -1867,11 +1867,97 @@ def test_only_the_cards_the_walk_names_are_uploaded(tmp_path: Path) -> None:
         "release create gas-2026-10"
     ]
     assert [c for c in calls if c.startswith("release upload")] == [
-        f"release upload gas-2026-10 tmp/pdfs/gas-2026-10/{card} --repo o/r"
+        f"release upload gas-2026-10 tmp/pdfs/gas-2026-10/{card} --repo o/r --clobber"
     ]
     assert not any("env.GH_TOKEN" in c or "gas-2026-1 " in c for c in calls)
     manifest = json.loads((work / "tmp" / "cards" / "gas" / "pdfs.json").read_text())
     assert manifest == {"e" * 64: f"gas-2026-10/{card}"}
+
+
+@pytest.mark.parametrize("failures", [1, 3])
+def test_an_upload_is_tried_again_and_what_landed_is_recorded(
+    tmp_path: Path, failures: int
+) -> None:
+    """The API once answered "release not found" for a release that exists,
+    on the seventh upload of a month, and the step stopped there, leaving
+    that month's six uploads and every later month out of the manifest. An
+    upload failing once is tried again; one failing three times ends the
+    step, after the month's files that landed are recorded."""
+    log = tmp_path / "gh.log"
+    count = tmp_path / "count"
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    # Every release exists and lists no file; the second upload fails
+    # ``failures`` times.
+    (stubs / "gh").write_text(
+        f'#!/bin/sh\necho "$*" >> "{log}"\n'
+        'case "$1 $2" in\n'
+        '  "release upload")\n'
+        f'    n=$(($(cat "{count}" 2>/dev/null || echo 0) + 1)); echo $n > "{count}"\n'
+        f"    if [ $n -ge 2 ] && [ $n -le {failures + 1} ]; then\n"
+        '      echo "release not found" >&2; exit 1\n'
+        "    fi ;;\n"
+        "esac\n"
+        "exit 0\n"
+    )
+    (stubs / "sleep").write_text("#!/bin/sh\nexit 0\n")
+    for stub in ("gh", "sleep"):
+        (stubs / stub).chmod(0o755)
+    work = tmp_path / "work"
+    (work / "tmp" / "cards" / "gas").mkdir(parents=True)
+    names = {"gas-2024-08": ("a", "b", "c"), "gas-2024-09": ("d",)}
+    for month, digits in names.items():
+        (work / "tmp" / "pdfs" / month).mkdir(parents=True)
+        for digit in digits:
+            (work / "tmp" / "pdfs" / month / f"{digit * 64}.pdf").write_bytes(b"%PDF")
+    step = next(s for s in _archive_jobs()["keep"]["steps"] if s.get("id") == "keep")
+    env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "CARDS_REPO": "o/r"}
+    done = subprocess.run(
+        ["bash", "-e", "-c", step["run"]], cwd=work, env=env, capture_output=True, text=True
+    )
+    manifest = json.loads((work / "tmp" / "cards" / "gas" / "pdfs.json").read_text())
+    if failures == 1:
+        assert done.returncode == 0, done.stderr
+        assert sorted(manifest) == ["a" * 64, "b" * 64, "c" * 64, "d" * 64]
+    else:
+        assert done.returncode == 1
+        assert manifest == {"a" * 64: f"gas-2024-08/{'a' * 64}.pdf"}
+        assert "gas-2024-09" not in log.read_text()
+
+
+def test_a_release_the_check_missed_is_taken_as_there(tmp_path: Path) -> None:
+    """The check for the month's release fails once on a release that
+    exists, and making it again fails as GitHub refuses a tag it holds: the
+    release is read again and the month uploaded."""
+    log = tmp_path / "gh.log"
+    flag = tmp_path / "missed"
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    (stubs / "gh").write_text(
+        f'#!/bin/sh\necho "$*" >> "{log}"\n'
+        'case "$1 $2" in\n'
+        '  "release view")\n'
+        f'    [ -e "{flag}" ] && exit 0; touch "{flag}"; exit 1 ;;\n'
+        '  "release create") echo "already_exists" >&2; exit 1 ;;\n'
+        "esac\n"
+        "exit 0\n"
+    )
+    (stubs / "sleep").write_text("#!/bin/sh\nexit 0\n")
+    for stub in ("gh", "sleep"):
+        (stubs / stub).chmod(0o755)
+    work = tmp_path / "work"
+    (work / "tmp" / "cards" / "gas").mkdir(parents=True)
+    (work / "tmp" / "pdfs" / "gas-2026-12").mkdir(parents=True)
+    (work / "tmp" / "pdfs" / "gas-2026-12" / f"{'a' * 64}.pdf").write_bytes(b"%PDF")
+    step = next(s for s in _archive_jobs()["keep"]["steps"] if s.get("id") == "keep")
+    env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "CARDS_REPO": "o/r"}
+    done = subprocess.run(
+        ["bash", "-e", "-c", step["run"]], cwd=work, env=env, capture_output=True, text=True
+    )
+    assert done.returncode == 0, done.stderr
+    manifest = json.loads((work / "tmp" / "cards" / "gas" / "pdfs.json").read_text())
+    assert manifest == {"a" * 64: f"gas-2026-12/{'a' * 64}.pdf"}
+    assert any(c.startswith("release create gas-2026-12") for c in log.read_text().splitlines())
 
 
 def test_the_glyphs_the_walk_finds_are_filed_by_the_ocr_job(tmp_path: Path) -> None:

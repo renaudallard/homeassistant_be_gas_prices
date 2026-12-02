@@ -342,6 +342,20 @@ jobs:
           # and record none of them; it fails the step instead.
           jq -e 'type == "object"' "$manifest" > /dev/null \
             || { echo "$manifest is not a JSON object" >&2; exit 1; }
+          # The API answers now and then with an error for a release that
+          # exists ("release not found" on the seventh upload of a month, 2
+          # Dec 2026): a call is tried three times, and a release made for a
+          # month the check missed is one that exists. An upload is sent with
+          # --clobber, which replaces what a broken attempt left under the
+          # name, the same bytes since the name is their SHA-256.
+          retry() {
+            for attempt in 1 2 3; do
+              "$@" && return 0
+              [ "$attempt" -lt 3 ] || return 1
+              sleep $((attempt * 10))
+            done
+          }
+          failed=0
           for dir in tmp/pdfs/gas-*/; do
             [ -d "$dir" ] || continue
             tag=$(basename "$dir")
@@ -358,9 +372,13 @@ jobs:
             if ! gh release view "$tag" --repo "$CARDS_REPO" >/dev/null 2>&1; then
               gh release create "$tag" --repo "$CARDS_REPO" \
                 --title "Gas cards $month" \
-                --notes "The PDF gas tariff cards for $month that the card archive of homeassistant_be_gas_prices refers to, each named by its SHA-256. Which card each file is: the sheets under https://github.com/${CARDS_REPO}/tree/main/gas/coverage link every contract and month to its card and to what was parsed out of it."
+                --notes "The PDF gas tariff cards for $month that the card archive of homeassistant_be_gas_prices refers to, each named by its SHA-256. Which card each file is: the sheets under https://github.com/${CARDS_REPO}/tree/main/gas/coverage link every contract and month to its card and to what was parsed out of it." \
+                || retry gh release view "$tag" --repo "$CARDS_REPO" > /dev/null
             fi
-            gh release view "$tag" --repo "$CARDS_REPO" --json assets --jq '.assets[].name' > have.txt
+            # An upload that broke can leave its asset listed but not
+            # uploaded: only those that finished are taken as there.
+            retry gh release view "$tag" --repo "$CARDS_REPO" --json assets \
+              --jq '.assets[] | select(.state == "uploaded") | .name' > have.txt
             # Where each file landed, merged into the manifest once per month
             # rather than once per file. A file already there, from a run
             # whose push failed after the upload, is recorded, not sent again.
@@ -371,9 +389,15 @@ jobs:
                 echo "skipping $name: not a card the walk names" >&2
                 continue
               fi
-              grep -qxF "$name" have.txt || gh release upload "$tag" "$pdf" --repo "$CARDS_REPO"
+              if ! grep -qxF "$name" have.txt \
+                && ! retry gh release upload "$tag" "$pdf" --repo "$CARDS_REPO" --clobber; then
+                failed=1
+                break
+              fi
               echo "${name%.pdf} $tag/$name" >> landed.txt
             done
+            # The month's files that landed before an upload failed are
+            # recorded all the same.
             if [ -s landed.txt ]; then
               jq -Rn '[inputs | split(" ") | {(.[0]): .[1]}] | add // {}' landed.txt > landed.json
               # Two commands, not an && list: under bash -e a failure before
@@ -381,7 +405,12 @@ jobs:
               jq -s '.[0] + .[1]' "$manifest" landed.json > "$manifest.tmp"
               mv "$manifest.tmp" "$manifest"
             fi
+            [ "$failed" -eq 0 ] || break
           done
+          # The rows are pushed all the same, and the next run offers the
+          # cards that did not land again: this month's from the live walk, a
+          # past month's when a backfill asks the supplier's archive again.
+          [ "$failed" -eq 0 ] || exit 1
           # Same retention as the rows: a month more than thirty-six months back
           # goes. Only this integration's releases, and counted from the 1st
           # so no day of the month shifts the cutoff. Listed with an explicit
