@@ -68,9 +68,10 @@ DSO labels from their figures.
   so it has its own label.
 - Printed once below the table: "Tarief databeheer 18,92 €/jaar" and
   "Transportkosten 0,17 c€/kWh".
-- Taxes: "Energiebijdrage 0,00000 c€/kWh" (optional), "Federale Accijns
-  Verbruik 0 - 12000 kWh 1,093 c€/kWh" and "Verbruik > 12000 kWh 1,183
-  c€/kWh".
+- Taxes: "Energiebijdrage 0,00000 c€/kWh" (required on a card from before
+  August 2026, when the law zeroed it, and 0 when a later card drops it),
+  "Federale Accijns Verbruik 0 - 12000 kWh 1,093 c€/kWh" and "Verbruik >
+  12000 kWh 1,183 c€/kWh".
 
 ## The index
 

@@ -91,6 +91,7 @@ from ._network import (
     T2_FIXED,
     T2_PROP,
     excise_bands,
+    printed_contribution,
     read_dsos,
     require_region,
 )
@@ -385,7 +386,7 @@ def parse_snapshot(
         dsos=_dsos(text),
         taxes=TaxOverlay(
             excise_bands=_excise(text),
-            energy_contribution=_energy_contribution(text),
+            energy_contribution=_energy_contribution(text, card_month),
             card_vat_rate=printed_vat_rate(text, _VAT_RE),
         ),
         source_url=source_url,
@@ -568,12 +569,13 @@ def _excise(text: str) -> tuple[tuple[float | None, float], ...]:
 _CONTRIBUTION_RE = re.compile(r"Energiebijdrage\s+(\d+,\d+)\s*c€/kWh")
 
 
-def _energy_contribution(text: str) -> float:
+def _energy_contribution(text: str, card_month: date) -> float:
     """Printed 0,00000 since August 2026, when the law zeroed it, and
-    0,10577 before. A card that drops the row follows the law, so a missing
-    row is zero."""
+    0,10577 before; only a card from before has to print it."""
     match = _CONTRIBUTION_RE.search(text)
-    return 0.0 if match is None else to_float(match.group(1)) / 100.0
+    return printed_contribution(
+        None if match is None else match.group(1), card_month, supplier="Elegant"
+    )
 
 
 EXTRACTOR = SupplierExtractor(

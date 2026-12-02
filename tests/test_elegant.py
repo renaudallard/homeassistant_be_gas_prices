@@ -224,6 +224,20 @@ def test_zeker_vast_reissued_within_march(name: str, price: float) -> None:
     assert snap.publication_label == "2026-03"
 
 
+def test_the_contribution_row_is_needed_only_before_august_2026() -> None:
+    """The law zeroed the levy in August 2026, so a card may drop the row; an
+    earlier card without it is a layout change."""
+    text = _card(_FLEX).replace("Energiebijdrage", "x")
+    snap = elegant.parse_snapshot("elegant_flex", REGION_FLANDERS, text)
+    assert snap.taxes.energy_contribution == 0.0
+    with pytest.raises(ExtractorError, match="energy contribution"):
+        elegant.parse_snapshot(
+            "elegant_flex",
+            REGION_FLANDERS,
+            _card(_ARCHIVED_FLEX).replace("Energiebijdrage", "x"),
+        )
+
+
 def test_archived_march_card() -> None:
     snap = elegant.parse_snapshot("elegant_flex", REGION_FLANDERS, _card(_ARCHIVED_FLEX))
     energy = snap.energy
