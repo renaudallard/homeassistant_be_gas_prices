@@ -274,7 +274,7 @@ def parse_snapshot(
 ) -> SupplierSnapshot:
     """Parse one regional card's text as pypdf extracts it."""
     contract = require_contract(_CONTRACTS_BY_ID, contract_id, "Engie")
-    _region_code(contract, region)
+    _check_card(text, contract, _region_code(contract, region))
     card_month = _card_month(text)
     vat_rate = _vat_rate(text)
     energy = _energy(text, contract, 1.0 + vat_rate, card_month)
@@ -295,6 +295,42 @@ def parse_snapshot(
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
     )
+
+
+# Each card opens on its product, "Flow (Type : Variable)" or "EASY Fixe 1
+# an", the type left out on Empty House's older cards, and names its region.
+# A card of another product or region would otherwise be billed, the older
+# ones without a DSO row parsing clean as an energy leg.
+_PRODUCT_NAMES = {
+    "EASY": "easy",
+    "FLOW": "flow",
+    "DIRECT_ONLINE": "direct online",
+    "BASIC_ONLINE": "basic online",
+    "EMPOWER": "empower",
+    "EMPTYHOUSE": "tarif batiment vide",
+}
+_RATE_WORDS = {"F": "fixe", "I": "variable"}
+_REGION_LINES = {
+    "V": "Pour les particuliers en Région Flamande",
+    "W": "Pour les particuliers en Région Wallonne",
+    "B": "Pour les particuliers en Région de Bruxelles-Capitale",
+}
+
+
+def _check_card(text: str, contract: _ContractDef, region_code: str) -> None:
+    """Refuse a card of another product, rate or region than ``contract``'s
+    in ``region_code``."""
+    first = next((line for line in text.splitlines() if line.strip()), "")
+    heading = fold_accents(first).strip()
+    rates = [rate for rate, word in _RATE_WORDS.items() if re.search(rf"\b{word}\b", heading)]
+    if not heading.startswith(_PRODUCT_NAMES[contract.family]) or rates not in (
+        [],
+        [contract.rate],
+    ):
+        raise ExtractorError(f"Engie: the card is for {shown_text(first)!r}, not {contract.label}")
+    regions = [code for code, line in _REGION_LINES.items() if line in text]
+    if regions != [region_code]:
+        raise ExtractorError(f"Engie: the card is not for {_REGION_LINES[region_code]!r}")
 
 
 _CARD_MONTH_RE = re.compile(r"contrats conclus en\s+([A-Za-zÀ-ÿ]+)\s+(\d{4})")

@@ -51,6 +51,13 @@ Reader: pypdf (`fetch_pdf_text`). The energy price is the same on the
 three regional cards; the DSO table and the levies are not, so the
 configured region's card is read.
 
+- The card is held to its contract first: its first line opens on the
+  product ("Flow (Type : Variable)", "EASY Fixe 1 an", "Tarif bâtiment
+  vide"), with the rate when it prints one, and it names one region ("Pour
+  les particuliers en Région Wallonne"). A card of another product, rate or
+  region is refused: the cards before 2025 print no DSO row the merged
+  Fluvius areas can take, and would parse clean as an energy leg.
+
 - Card month: "contrats conclus en Septembre 2026".
 - VAT: "Prix, 6 % de tva comprise" gives `card_vat_rate`. Every figure is
   VAT inclusive except the formula.
@@ -162,6 +169,8 @@ Billed as printed:
   61,768 reproducing the printed 8,168 c€/kWh, month and VAT.
 - FLOW: ZTPDAM, not settled, the formula at 61,537.
 - Empty House: its own formula and no fee. EASY Fixe and Empower Fixe.
+- A card read as another product, the other rate or another region:
+  refused.
 - The heading's units: a fixed card headed in €/MWh, with its fee a month
   or without units refused; the older "€cent/kWh" read; a variable card
   with its fee headed a month refused in both renderings of the heading.

@@ -228,12 +228,40 @@ def test_crafted_price_blocks_are_read_past_in_time(contract: str, name: str, cr
     every "Redevance fixe" on it, and the variable card's split a run of
     blank lines after "Prix mensuels" every way before failing: either in
     front of the real card took 9,0 s or 7,0 s. The cards still read
-    as they do alone."""
+    as they do alone. The crafted text follows the product heading, which a
+    card opens on."""
     card = _card(name)
+    heading, rest = card.split("\n", 1)
     started = time.monotonic()
-    snap = engie.parse_snapshot(contract, REGION_WALLONIA, crafted + "x\n" + card)
+    snap = engie.parse_snapshot(contract, REGION_WALLONIA, f"{heading}\n{crafted}x\n{rest}")
     assert time.monotonic() - started < 1.0
     assert snap == engie.parse_snapshot(contract, REGION_WALLONIA, card)
+
+
+@pytest.mark.parametrize(
+    ("contract", "region", "refusal"),
+    [
+        ("engie_flow", REGION_WALLONIA, "not Engie Flow"),
+        ("engie_easy_fixed", REGION_WALLONIA, "not Engie Easy Fixe"),
+        ("engie_empty_house", REGION_WALLONIA, "not Engie Empty House"),
+        (
+            "engie_easy_variable",
+            REGION_FLANDERS,
+            "not for 'Pour les particuliers en Région Flamande'",
+        ),
+    ],
+)
+def test_a_card_of_another_product_rate_or_region_is_refused(
+    contract: str, region: str, refusal: str
+) -> None:
+    """Easy Variable's Walloon card opens on "Easy (Type : Variable)" and
+    names Wallonia: read as another product, the other rate or another
+    region it would bill that card's figures, an older card without a DSO
+    row parsing clean as an energy leg."""
+    card = _card("G_EASY_R_GREY_C_I_12_W_F_202609.pdf")
+    engie.parse_snapshot("engie_easy_variable", REGION_WALLONIA, card)
+    with pytest.raises(ExtractorError, match=refusal):
+        engie.parse_snapshot(contract, region, card)
 
 
 def test_wallonia_table_collapses_the_ores_sub_areas() -> None:
