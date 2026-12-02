@@ -205,11 +205,9 @@ class SupplierExtractor:
     # holds against ``contracts``. None where it publishes none.
     discover: CatalogFetcher | None = None
     # Set when the supplier has announced it is leaving the residential
-    # market: the config flow stops offering it and the comparisons leave it
-    # out. Nothing compares these to the clock, and nothing reads the
-    # successor yet.
+    # market: the config flow stops offering it, the comparisons leave it
+    # out, and the live check stops checking it after that day.
     deprecated_until: date | None = None
-    deprecated_successor: str | None = None
     # Roughly what one card costs to fetch and parse, in seconds, on the
     # slowest hardware this runs on, so the comparison sweep can spend its
     # time budget on many cheap rows before a few expensive ones.

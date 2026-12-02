@@ -18,7 +18,7 @@ A supplier module exposes `EXTRACTOR: SupplierExtractor` (`providers/base.py`):
 | `fetch_on_day(session, contract, region, day)` | Optional. The card in force on one day, for a supplier that reissues a card within its month: the signing card of a household that names the day it signed. None where a month has one card, the default. Bolt, Elegant, EnergyVision and OCTA+ give one. |
 | `fetch_index(session)` | Optional. The supplier's own index publication as `{index name: {"YYYY-MM": EUR/MWh}}`. |
 | `discover(session)` | Optional. The products the supplier lists as sold today, a registered contract by its id and anything else by an id naming it, which the live check holds against `contracts`. Frank, Eneco, Mega and OCTA+ give one, read off the page that links their cards. |
-| `deprecated_until`, `deprecated_successor` | A supplier leaving the market. |
+| `deprecated_until` | A supplier leaving the market: no longer offered or compared, and no longer checked by the live check after that day. |
 | `sweep_cost_s` | Roughly what one card costs to fetch and parse, for the comparison's scheduling. |
 | `images_only` | The supplier publishes its cards as page images, which only the card archive's reading prices: the flow requires the archive, and an entry without it stops at setup. |
 
