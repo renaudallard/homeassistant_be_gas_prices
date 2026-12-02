@@ -231,6 +231,15 @@ def test_wallonia_fixed_card_prints_the_electricity_excise() -> None:
         compute_breakdown(resolve_for_delivery(snap, date(2026, 9, 1)), DSO_ORES, 17_000.0, 0.0796)
 
 
+def test_a_price_laid_out_with_a_blank_before_its_comma_is_read() -> None:
+    """The Walloon fixed card of December 2026 prints "Gaz fossile – fixe
+    8 ,50 €cent/kWh"."""
+    snap = energyvision.parse_snapshot(_GS1JVG, REGION_WALLONIA, _card("EV-1226-GS1JVG-WAL-fr.pdf"))
+    assert snap.energy == FixedRates(price=approx(0.085), yearly_fixed_fee=95.0)
+    assert snap.publication_label == "2026-12"
+    assert set(snap.dsos) == {DSO_ORES, DSO_RESA}
+
+
 def test_the_walloon_connection_fee_is_billed_at_the_law() -> None:
     """The card's 0,075 c EUR/kWh is the low-voltage electricity rate; the
     Walloon order of 19 June 2003 sets 0,0075 for gas."""

@@ -629,9 +629,10 @@ def _card_month(text: str) -> date:
 # incluent la TVA à 6 %".
 _VAT_RES = (re.compile(r"inclusief (\d+)\s*% BTW"), re.compile(r"TVA à (\d+)\s*%"))
 # "Fossiel gas – variabel 7,20€cent/kWh", "Gaz fossile – fixe 7,96 €cent/kWh";
-# Brusol prints a hyphen for the dash.
+# Brusol prints a hyphen for the dash. The Walloon fixed card of December 2026
+# is laid out "8 ,50", a blank before the comma.
 _ENERGY_RE = re.compile(
-    r"(?:Fossiel gas|Gaz fossile)\s*[–-]\s*(variabel|variable|vast|fixe)\s+(\d+,\d+)\s*€cent/kWh"
+    r"(?:Fossiel gas|Gaz fossile)\s*[–-]\s*(variabel|variable|vast|fixe)\s+(\d+ ?,\d+)\s*€cent/kWh"
 )
 _FEE_RE = re.compile(r"(?:Vaste vergoeding|Frais fixes)\s+(\d+(?:,\d+)?)\s*€/(?:jaar|an)")
 _FORMULA_RE = re.compile(

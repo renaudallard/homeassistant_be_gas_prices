@@ -78,7 +78,8 @@ the Dutch and the French cards.
 - VAT: "inclusief 6% BTW" or "TVA à 6 %". Mandatory: the formula is grossed
   by it.
 - Energy: "Fossiel gas – variabel 7,20€cent/kWh", "Fossiel gas – vast",
-  "Gaz fossile – variable", "Gaz fossile – fixe" (Brusol prints a hyphen).
+  "Gaz fossile – variable", "Gaz fossile – fixe" (Brusol prints a hyphen;
+  the Walloon fixed card of December 2026 lays its price out "8 ,50").
   The word must match the contract's kind, which refuses the other
   product's card.
 - Fee: "Vaste vergoeding 50 €/jaar" or "Frais fixes 50 €/an".
@@ -237,7 +238,8 @@ Not modelled: the one-off welcome credit the Flemish cards print
 
 - GSG Flanders: price, fee, factor, base, the formula check at the VNR
   estimate 62,209 and at the realised 61,822, month, VAT.
-- GS1JVG Flanders and Wallonia as fixed.
+- GS1JVG Flanders and Wallonia as fixed, the Walloon card of December 2026
+  with its "8 ,50".
 - A card read as another product or region: refused on the name it prints.
 - GGSG Flanders (`EV-1126-GGSG-nl.pdf`, the real one) read as GSG's card of
   the same month: price, formula, fee, levies and network.
