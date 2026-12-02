@@ -39,6 +39,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from .providers._parse import finite_number
 from .providers._rates import EnergyRates, FixedRates, IndexedRates, VariableRates
 from .providers.base import DsoOverlay, DsoTier, SupplierSnapshot, TaxOverlay
 
@@ -56,6 +57,16 @@ SNAPSHOT_SCHEMA_FLOOR = 1
 
 class SnapshotDecodeError(ValueError):
     """The blob is not a snapshot this release can read."""
+
+
+def _figure(value: Any) -> float:
+    """A stored figure, which must be a finite JSON number: the card
+    archive's rows come over the network, and ``json`` reads NaN and
+    Infinity, which would price every bill as NaN."""
+    number = finite_number(value)
+    if number is None:
+        raise SnapshotDecodeError(f"not a finite figure: {str(value)[:40]!r}")
+    return number
 
 
 # The fields of an indexed leg a parser may gross by an assumed VAT rate.
@@ -89,11 +100,11 @@ def _energy_to_json(energy: EnergyRates) -> dict[str, Any]:
 def _energy_from_json(blob: dict[str, Any]) -> EnergyRates:
     kind = blob["kind"]
     if kind == "fixed":
-        return FixedRates(price=float(blob["price"]), yearly_fixed_fee=float(blob["fee"]))
+        return FixedRates(price=_figure(blob["price"]), yearly_fixed_fee=_figure(blob["fee"]))
     if kind == "variable":
         return VariableRates(
-            price=float(blob["price"]),
-            yearly_fixed_fee=float(blob["fee"]),
+            price=_figure(blob["price"]),
+            yearly_fixed_fee=_figure(blob["fee"]),
             formula=blob.get("formula"),
         )
     if kind == "indexed":
@@ -104,11 +115,11 @@ def _energy_from_json(blob: dict[str, Any]) -> EnergyRates:
         if not isinstance(grossed, list) or not set(grossed) <= _VAT_GROSSABLE:
             raise SnapshotDecodeError(f"unknown grossed fields {grossed!r}")
         return IndexedRates(
-            factor=float(blob["factor"]),
-            base=float(blob["base"]),
+            factor=_figure(blob["factor"]),
+            base=_figure(blob["base"]),
             index=str(blob["index"]),
-            price=float(blob["price"]),
-            yearly_fixed_fee=float(blob["fee"]),
+            price=_figure(blob["price"]),
+            yearly_fixed_fee=_figure(blob["fee"]),
             formula=blob.get("formula"),
             settled=bool(blob["settled"]),
             period=period,
@@ -131,11 +142,11 @@ def _dso_to_json(overlay: DsoOverlay) -> dict[str, Any]:
 def _dso_from_json(blob: dict[str, Any]) -> DsoOverlay:
     return DsoOverlay(
         tiers={
-            tier: DsoTier(fixed_per_year=float(pair[0]), proportional=float(pair[1]))
+            tier: DsoTier(fixed_per_year=_figure(pair[0]), proportional=_figure(pair[1]))
             for tier, pair in blob["tiers"].items()
         },
-        transport=float(blob["transport"]),
-        metering_per_year=float(blob["metering"]),
+        transport=_figure(blob["transport"]),
+        metering_per_year=_figure(blob["metering"]),
     )
 
 
@@ -155,13 +166,14 @@ def _taxes_from_json(blob: dict[str, Any]) -> TaxOverlay:
     card_vat = blob.get("card_vat_rate")
     return TaxOverlay(
         excise_bands=tuple(
-            (None if upper is None else float(upper), float(rate)) for upper, rate in blob["excise"]
+            (None if upper is None else _figure(upper), _figure(rate))
+            for upper, rate in blob["excise"]
         ),
-        energy_contribution=float(blob["contribution"]),
-        connection_fee=float(blob["connection_fee"]),
-        osp_by_caliber=None if osp is None else {k: float(v) for k, v in osp.items()},
-        vat_rate=float(blob["vat_rate"]),
-        card_vat_rate=None if card_vat is None else float(card_vat),
+        energy_contribution=_figure(blob["contribution"]),
+        connection_fee=_figure(blob["connection_fee"]),
+        osp_by_caliber=None if osp is None else {k: _figure(v) for k, v in osp.items()},
+        vat_rate=_figure(blob["vat_rate"]),
+        card_vat_rate=None if card_vat is None else _figure(card_vat),
     )
 
 

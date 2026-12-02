@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import replace
@@ -1322,6 +1323,25 @@ def test_a_schema_bump_still_reads_older_cards(monkeypatch: pytest.MonkeyPatch) 
         snapshot_from_json(blob)
     with pytest.raises(SnapshotDecodeError):
         snapshot_from_json({**blob, "schema": version + 2})
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        lambda blob: blob["energy"].update(price=float("nan")),
+        lambda blob: blob["energy"].update(fee=float("inf")),
+        lambda blob: blob["energy"].update(fee="inf"),
+        lambda blob: blob["taxes"].update(contribution=10**400),
+        lambda blob: next(iter(blob["dsos"].values())).update(transport=float("-inf")),
+    ],
+)
+def test_a_stored_figure_that_is_no_finite_number_is_refused(spoil: Any) -> None:
+    """The card archive's rows come over the network and ``json`` reads NaN
+    and Infinity: one such figure would price every bill as NaN."""
+    blob = json.loads(json.dumps(snapshot_to_json(_flow_card())))
+    spoil(blob)
+    with pytest.raises(SnapshotDecodeError, match="not a finite figure"):
+        snapshot_from_json(blob)
 
 
 def test_month_cards_of_an_older_schema_are_kept(monkeypatch: pytest.MonkeyPatch) -> None:
