@@ -62,6 +62,9 @@
     },
     "bill_cost": {
       "service": "mdi:receipt-text"
+    },
+    "energy_rate": {
+      "service": "mdi:cash-clock"
     }
   }
 }
