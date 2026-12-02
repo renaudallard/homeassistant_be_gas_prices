@@ -585,8 +585,15 @@ async def test_a_month_before_the_window_is_priced_on_its_own_card(
     entry = await _setup_entry(hass, fetch_for_month=months)
     coordinator = entry.runtime_data
     months.reset_mock()
-    counts = await backfill_prices(hass, coordinator, date(2025, 12, 31))
+    sheet = AsyncMock()
+    with patch(
+        "custom_components.be_gas_prices.backfill.network_sheet.ensure_network_sheet", sheet
+    ):
+        counts = await backfill_prices(hass, coordinator, date(2025, 12, 31))
     assert [c.args[3] for c in months.await_args_list] == [date(2025, 12, 1)]
+    # The tick reads this year's network sheet only: December's year is read
+    # for a card that takes its network off one.
+    assert [c.args[3] for c in sheet.await_args_list] == [2025]
     kwh = "sensor.engie_flow_current_price"
     assert counts[kwh] == (24 if held else 0) + 10
     await async_wait_recording_done(hass)

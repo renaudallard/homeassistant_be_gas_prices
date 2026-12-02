@@ -169,6 +169,8 @@ years after its own, its transport and Brussels levy staying the card's
 (`network_sheet.takes_network_sheet`). Each sheet is read in the tick for
 the current year, the year before's standing in until the year's is
 published, and for an earlier such contract of the year at its DSO;
+`bill_cost` reads each earlier year of its window, and the price history
+backfill each year of its months before the year's window;
 nothing of it is kept over a restart, and a failure waits six hours. For a
 month whose own year's sheet is not held, what the card
 archive kept of that month's sheet stands in (`network.json`, below), then
