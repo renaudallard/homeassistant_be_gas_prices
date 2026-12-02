@@ -23,8 +23,20 @@ on:
       - "custom_components/be_gas_prices/law_archive.py"
       - "custom_components/be_gas_prices/tarbel.py"
       - "custom_components/be_gas_prices/vat_rates.py"
+      # The regulators' network sheets and the workbook reader under them,
+      # Atrias and the certificates it is read with, the regulated figures
+      # the fleet is measured against, and the archived rows' decoder.
+      - "custom_components/be_gas_prices/brugel.py"
+      - "custom_components/be_gas_prices/cwape.py"
+      - "custom_components/be_gas_prices/fluvius.py"
+      - "custom_components/be_gas_prices/xlsx.py"
+      - "custom_components/be_gas_prices/calorific.py"
+      - "custom_components/be_gas_prices/certs/**"
+      - "custom_components/be_gas_prices/const.py"
+      - "custom_components/be_gas_prices/snapshot_codec.py"
       - "scripts/live_check.py"
       - "scripts/card_texts.py"
+      - "scripts/card_finder.py"
       - ".github/workflows/live_check.yml"
 
 # Read only, unless a job says otherwise: only the job that files the issue
