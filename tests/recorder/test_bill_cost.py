@@ -157,6 +157,26 @@ async def test_a_last_day_not_recorded_is_not_covered(
 
 @pytest.mark.timeout(300, method="thread")
 @pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+async def test_an_outage_across_the_first_day_is_not_covered(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """Nothing recorded from 21 June to 3 July: the day back holds the gas
+    of the June days too, so the window from 1 July is not covered."""
+    await _meter(hass)
+    entry = await _setup_entry(hass)
+    days = {date(2026, 6, 10) + timedelta(days=n): 24.0 for n in range(11)}
+    days[date(2026, 7, 4)] = 24.0 * 14
+    days |= {date(2026, 7, 5) + timedelta(days=n): 24.0 for n in range(27)}
+
+    with patch.object(bill_cost, "daily_changes", AsyncMock(return_value=days)):
+        got = await _cost(hass, entry.entry_id, "2026-07-01", "2026-07-31")
+
+    assert got["first_day_on_record"] == "2026-07-04"
+    assert got["covered"] is False
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
 async def test_a_total_started_over_is_not_covered(
     recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
 ) -> None:

@@ -167,11 +167,12 @@ async def window_cost(
         "end": end.isoformat(),
         "cost": round(costs.current_year_cost, 2),
         "kwh": round(costs.ytd_kwh, 3),
-        # Whether the meter holds the whole window: a day before it, which
-        # the first day of it is measured from, its last day, and no day in
-        # between whose total the recorder started over, losing its gas.
-        "covered": bool(changes)
-        and min(changes) < start
+        # Whether the meter holds the whole window: the day before it, which
+        # the first day of it is measured from (an outage across ``start``
+        # puts gas of days before it on the day back), its last day, and no
+        # day in between whose total the recorder started over, losing its
+        # gas.
+        "covered": start - timedelta(days=1) in changes
         and end in changes
         and all(changes[day] >= 0.0 for day in on_record),
         "days": (end - start).days + 1,
