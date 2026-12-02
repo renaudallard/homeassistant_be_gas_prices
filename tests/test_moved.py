@@ -327,6 +327,43 @@ async def test_a_search_that_trips_over_a_page_leaves_the_usual_answer(
     assert "no moved card looked for: ValueError: " in logged[0].getMessage()
 
 
+@pytest.mark.parametrize("old", ["web page", "older card"])
+async def test_a_candidate_the_parser_trips_over_leaves_the_usual_answer(
+    monkeypatch: pytest.MonkeyPatch, old: str
+) -> None:
+    """A candidate card whose read raises an IndexError is no card: the
+    refusal at the usual address stands, or September's card read there."""
+    stale: SupplierSnapshot | ExtractorError = ExtractorError("HTTP 404 fetching the card")
+    if old == "older card":
+        stale = dots.parse_snapshot(
+            "dots_connect_digital",
+            REGION_FLANDERS,
+            fixture_text("dots", "Tariefkaart NG Dots Connect - Digital 09_2026.pdf"),
+            "x",
+        )
+
+    async def fetch(*_args: Any) -> SupplierSnapshot:
+        if isinstance(stale, ExtractorError):
+            raise stale
+        return stale
+
+    async def candidates(*_args: Any) -> list[tuple[str, str, bool]]:
+        return [("https://www.dotsenergy.be/x.pdf", "https://www.dotsenergy.be/", True)]
+
+    async def read_at(*_args: Any) -> SupplierSnapshot:
+        raise IndexError("list index out of range")
+
+    monkeypatch.setitem(_moved.FALLBACKS, "dots", (read_at, candidates))
+    wrapped = _moved._with_moved_fallback("dots", fetch)
+    with freeze_time(NOVEMBER_3):
+        if isinstance(stale, ExtractorError):
+            with pytest.raises(ExtractorError, match="HTTP 404"):
+                await wrapped(None, "dots_connect_digital", REGION_FLANDERS)  # type: ignore[arg-type]
+        else:
+            snap = await wrapped(None, "dots_connect_digital", REGION_FLANDERS)  # type: ignore[arg-type]
+            assert snap.publication_label == "2026-09"
+
+
 async def test_a_search_the_fetch_budget_cuts_short_is_a_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
