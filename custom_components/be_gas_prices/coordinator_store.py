@@ -316,6 +316,11 @@ class _StoreMixin:
         index = _digest(self._index_table)
         gcv = _digest(self._gcv)
         current = "" if self._snapshot is None else _card_digest(self._snapshot)
+        # This year's fee alone, in the shape held_table gives it: bill_cost
+        # reads earlier years' for its window, which price no month of the
+        # year.
+        year_fee = fluvius.data_management_fee(today.year)
+        fee = {} if year_fee is None else {str(today.year): year_fee}
         figures: list[Any] = [
             LAW_FIGURES,
             excise_law.held_table(),
@@ -324,7 +329,7 @@ class _StoreMixin:
             tarbel.held_table(),
             tarbel.protected_held_table(),
             tarbel.contribution_held_table(),
-            fluvius.held_table(),
+            fee,
             vat_rates.held_table(),
             law_archive.held_table(),
         ]

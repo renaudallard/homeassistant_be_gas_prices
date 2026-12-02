@@ -535,7 +535,9 @@ Every hour, each entry runs one refresh:
   waits six hours.
 - **Fluvius's gas tariff sheet** of this year, once, for an entry billing a
   Flemish contract this year (an earlier one included): the data management
-  fee a card may leave out. A failure waits six hours.
+  fee a card may leave out. `bill_cost` reads those of its window's earlier
+  years too, and the network sheets below likewise. A failure waits six
+  hours.
 - **Your operator's network sheet** of this year, once, for a custom entry
   taking its network from it, or a withdrawn contract past its last card's
   year (an earlier such contract of the year included): Fluvius's for your

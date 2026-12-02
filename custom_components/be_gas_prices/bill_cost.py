@@ -44,8 +44,9 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonValueType
 
+from . import fluvius, network_sheet
 from .bill import month_key
-from .const import DOMAIN, MEASURED_YEAR_GAP_DAYS
+from .const import DOMAIN, FLUVIUS_KEYS, MEASURED_YEAR_GAP_DAYS
 from .contract_periods import belgian_today, card_key_due, published_months
 from .gas_meter import RecorderUnavailable, consumption, daily_changes, statistic_kind
 from .pricing import PricingError
@@ -113,6 +114,15 @@ async def window_cost(
     await coordinator.async_fill_month_cards(
         published_months(due_months, coordinator.extractor, coordinator.contract)
     )
+    # The tick reads this year's sheets only: the window's earlier years
+    # need theirs for the data management fee a Flemish card may leave out
+    # and the network a card takes off its DSO's sheet.
+    for year in range(start.year, end.year + 1):
+        if household.dso in FLUVIUS_KEYS:
+            await fluvius.ensure_tariff_sheet(coordinator._session, year)
+        await network_sheet.ensure_network_sheet(
+            coordinator._session, snapshot, household.dso, year
+        )
     try:
         kind = await statistic_kind(coordinator.hass, meter)
         # Read ahead of the window, as the year is: the first day returned

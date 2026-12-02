@@ -41,7 +41,11 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError,
 from homeassistant.util import dt as dt_util
 
 from custom_components.be_gas_prices import bill_cost
-from custom_components.be_gas_prices.const import CONF_CONVERSION_FACTOR, DOMAIN
+from custom_components.be_gas_prices.const import (
+    CONF_CONVERSION_FACTOR,
+    DOMAIN,
+    DSO_FLUVIUS_ANTWERPEN,
+)
 from tests.harness import (
     MockUser,
     async_wait_recording_done,
@@ -191,6 +195,37 @@ async def test_a_total_started_over_is_not_covered(
 
     assert got["days_on_record"] == 32
     assert got["covered"] is False
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+async def test_each_year_of_the_window_has_its_sheets_read(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """The tick reads this year's sheets only: a window from 2025 asks for
+    2025's too, the Fluvius fee only for a Flemish household."""
+    await _meter(hass)
+    entry = await _setup_entry(hass)
+    coordinator = entry.runtime_data
+    fee = AsyncMock()
+    sheet = AsyncMock()
+    with (
+        patch.object(bill_cost.fluvius, "ensure_tariff_sheet", fee),
+        patch.object(bill_cost.network_sheet, "ensure_network_sheet", sheet),
+    ):
+        await _cost(hass, entry.entry_id, "2025-12-20", "2026-08-31")
+        assert [call.args[3] for call in sheet.call_args_list] == [2025, 2026]
+        fee.assert_not_called()
+        coordinator.household = replace(coordinator.household, dso=DSO_FLUVIUS_ANTWERPEN)
+        with pytest.raises(HomeAssistantError):
+            await _cost(hass, entry.entry_id, "2025-12-20", "2026-08-31")
+    assert [call.args[1] for call in fee.call_args_list] == [2025, 2026]
+    # An earlier year's fee prices no month of this year: holding it leaves
+    # the history stamp, which would draw the year's history again, alone.
+    bill_cost.fluvius._cache.pop(2025, None)
+    stamp = coordinator.card_months_signature()
+    bill_cost.fluvius._cache[2025] = 17.51
+    assert coordinator.card_months_signature() == stamp
 
 
 @pytest.mark.timeout(300, method="thread")
