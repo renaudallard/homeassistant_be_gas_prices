@@ -212,7 +212,13 @@ against what the cards print for the DSO (see
   other tiers than their own. The "Comptage YMR" term is one figure whatever
   the tier, printed under T1 to T4, and the first is read.
   For 2026: 15,00 and 40,63 EUR a year, 0,0187738 and 0,0136483 EUR/kWh,
-  23,54 EUR a year. Only 2026's was served on 6 November 2026.
+  23,54 EUR a year. 2025, the first year of 2025-2029, has no sheet of its
+  own and is read off the first page of the period's grid,
+  `.../notype/2024/fr/Grille-tarifaire-2025-2029-Gaz.pdf`: 12,00 and 39,85
+  EUR a year, 0,0183942 and 0,012825 EUR/kWh, 23,20 EUR a year. Only the text headed "Année <year>" is read,
+  up to its "Remarques générales", so neither the empty table the grid
+  prints after them nor a later year is. 2024's sheet is page images and is
+  not read.
 - **Wallonia** (`cwape.py`): the operator's approved grid, found through the
   CWaPE's documents service, `https://www.cwape.be/rest/documents?_format=json`
   with `documents_types[]=203` (ORES is operator 453, RESA 225, and each file

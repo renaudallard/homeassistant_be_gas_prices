@@ -31,6 +31,12 @@ a year as one small PDF, "Grille tarifaire - Gaz / Distribution Gaz Année
 
     https://brugel.brussels/publication/document/notype/<year-1>/fr/Tarif-distribution-Gaz-<year>.pdf
 
+2025, the first year of the 2025-2029 period, has no sheet of its own: it is
+the first page of the period's grid, "Grille-tarifaire-2025-2029-Gaz.pdf",
+whose later pages are the following years' figures as first planned, which
+each year's own sheet replaces. Only the section headed "Année <year>" of
+the text is read, up to its "Remarques générales".
+
 Read for a custom Brussels entry that takes its network off the sheet
 (:func:`cached_network`). Every row ends in one figure per tier, T1 to T5:
 the fixed term of the network use ("X = EUR / an"), its rate per kWh ("Y =
@@ -76,6 +82,14 @@ _URL: Final = (
     "https://brugel.brussels/publication/document/notype/{published}"
     "/fr/Tarif-distribution-Gaz-{year}.pdf"
 )
+# The years read off the period's grid, none having a sheet of its own.
+# 2024's sheet is published as page images and is not read: holding 2023's
+# instead would have it stand in for 2024.
+_GRID_URLS: Final = {
+    2025: "https://brugel.brussels/publication/document/notype/2024/fr/Grille-tarifaire-2025-2029-Gaz.pdf",
+}
+_YEAR_RE: Final = re.compile(r"\bAnnée\s+(\d{4})\b")
+_REMARKS_RE: Final = re.compile(r"^\s*Remarques générales\b")
 _TIMEOUT: Final = 30
 _FAILURE_RETRY_S: Final = 6 * 3600
 _PER_KWH: Final = "EUR / kWh"
@@ -146,13 +160,42 @@ async def ensure_network(session: aiohttp.ClientSession, year: int) -> None:
 async def read_network(session: aiohttp.ClientSession, year: int) -> SheetNetwork | None:
     """The year's network as its sheet gives it, or ``None`` where it does
     not read. Raises where the sheet is not served or is not a PDF."""
-    payload = await fetch_pdf_bytes(
-        session, _URL.format(published=year - 1, year=year), timeout=_TIMEOUT
-    )
+    url = _GRID_URLS.get(year) or _URL.format(published=year - 1, year=year)
+    payload = await fetch_pdf_bytes(session, url, timeout=_TIMEOUT)
     text = await render_in_thread(extract_pdf_text, payload)
+    section = year_section(text, year)
+    if section is None:
+        return None
     # Off the event loop too: the text is the sheet's to make as long as it
     # likes.
-    return await asyncio.to_thread(parse_network, text)
+    return await asyncio.to_thread(parse_network, section)
+
+
+def year_section(text: str, year: int) -> str | None:
+    """The lines of ``text`` from the one headed "Année <year>" up to the
+    next "Remarques générales" or year heading, or ``None`` where no line
+    heads ``year``. A grid prints every year of its period one after the
+    other, and its first page an empty copy of the table after the remarks."""
+    lines = text.splitlines()
+    start = next(
+        (
+            n
+            for n, line in enumerate(lines)
+            if (named := _YEAR_RE.search(line)) is not None and int(named.group(1)) == year
+        ),
+        None,
+    )
+    if start is None:
+        return None
+    end = next(
+        (
+            n
+            for n in range(start + 1, len(lines))
+            if _REMARKS_RE.search(lines[n]) or _YEAR_RE.search(lines[n])
+        ),
+        len(lines),
+    )
+    return "\n".join(lines[start:end])
 
 
 def _cells(tail: str) -> list[float] | None:

@@ -15,6 +15,7 @@ from custom_components.be_gas_prices.providers._pdf_render import extract_pdf_te
 from custom_components.be_gas_prices.providers.base import SheetNetwork
 
 _SHEET_2026 = (Path(__file__).parent / "fixtures" / "brugel" / "gaz_2026.pdf").read_bytes()
+_GRID = (Path(__file__).parent / "fixtures" / "brugel" / "grille_2025_2029.pdf").read_bytes()
 
 
 def _text() -> str:
@@ -236,3 +237,54 @@ async def test_a_sheet_that_is_not_a_pdf_never_raises() -> None:
     await brugel.ensure_network(session, 2026)
     assert brugel.cached_network(2026) is None
     assert 2026 in brugel._failed_at
+
+
+async def test_2025_is_read_off_the_first_page_of_the_period_grid() -> None:
+    """No sheet of its own: the grid's page headed "Année 2025", not its
+    empty table after the remarks nor the later years. With 6% VAT the
+    12,72 and 42,24 EUR a year and 24,59 EUR the 2025 cards print."""
+    session: Any = _GridSession()
+    terms = await brugel.read_network(session, 2025)
+    assert session.asked == [
+        "https://brugel.brussels/publication/document/notype/2024/fr/Grille-tarifaire-2025-2029-Gaz.pdf"
+    ]
+    assert terms is not None
+    charges = 0.0007047 + 0.0001815 + 0.0015423 + 0.0008785
+    assert terms.t1_fixed == 12.0
+    assert terms.t1_proportional == pytest.approx(0.0150872 + charges)
+    assert terms.t2_fixed == 39.85
+    assert terms.t2_proportional == pytest.approx(0.0095180 + charges)
+    assert terms.metering_per_year == 23.2
+    assert round(terms.t1_fixed * 1.06, 2) == 12.72
+    assert round(terms.t2_fixed * 1.06, 2) == 42.24
+    assert round(terms.metering_per_year * 1.06, 2) == 24.59
+
+
+def test_a_years_section_stops_at_its_remarks() -> None:
+    """The empty table after the remarks and the later years are left out,
+    and a year the text does not head has no section."""
+    text = extract_pdf_text(_GRID)
+    section = brugel.year_section(text, 2025)
+    assert section is not None
+    assert "Année 2026" not in section
+    assert section.count("X = EUR / an") == 1
+    assert brugel.parse_network(text) is None, "the whole grid read as one year"
+    assert brugel.year_section(text, 2030) is None
+    assert brugel.year_section(_text(), 2026) is not None
+
+
+async def test_a_sheet_heading_another_year_gives_no_network() -> None:
+    """The 2026 sheet served at 2027's address is not 2027's network."""
+    session: Any = _Session()
+    session.get = lambda url, *_a, **_k: _Response(_SHEET_2026)
+    assert await brugel.read_network(session, 2027) is None
+
+
+class _GridSession(_Session):
+    """Brugel's 2025-2029 grid, nothing else."""
+
+    def get(self, url: str, *_a: object, **_k: object) -> _Response:
+        self.asked.append(url)
+        if "Grille-tarifaire-2025-2029-Gaz" in url:
+            return _Response(_GRID)
+        return _Response(b"", 404)
