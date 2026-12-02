@@ -92,6 +92,22 @@ async def test_each_month_is_priced_as_the_year_prices_its_energy(
 
 @pytest.mark.timeout(300, method="thread")
 @pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+async def test_a_card_that_is_every_month_s_own_stands_in_for_none(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """A custom entry's typed card is the card of every month, as its
+    month card says: no past month is on another's."""
+    await _meter(hass)
+    entry = await _setup_entry(hass)
+    coordinator = entry.runtime_data
+
+    with patch.object(coordinator, "_month_card", lambda month: coordinator._snapshot):
+        got = await _rates(hass, entry.entry_id, "2026-07-01", "2026-09-30")
+    assert [row["stand_in_card"] for row in got["months"]] == [False, False, False]
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
 async def test_a_month_to_come_is_final_on_a_fixed_price_only(
     recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
 ) -> None:

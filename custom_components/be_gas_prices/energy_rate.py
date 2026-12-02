@@ -134,7 +134,8 @@ async def energy_rates(
                 "eur_per_kwh": round(bill.breakdown.energy, 6),
                 "provisional": bill.provisional
                 or (month > current and not isinstance(energy, FixedRates)),
-                "stand_in_card": card is snapshot and month < current,
+                # A custom entry's typed card is every month's own.
+                "stand_in_card": month < current and card is not own,
             }
         )
     return {"start": start.isoformat(), "end": end.isoformat(), "months": rates}
