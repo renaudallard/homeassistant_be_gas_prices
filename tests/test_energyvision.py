@@ -1153,3 +1153,21 @@ def test_regions_follow_the_published_cards() -> None:
     assert by_id[_GGSG].regions == frozenset({REGION_FLANDERS})
     assert by_id[_GGSG].kind == "indexed"
     assert by_id[_GGSG].label == "EnergyVision Goedkope groene stroom - Gas"
+
+
+@pytest.mark.parametrize(
+    ("contract", "region", "name"),
+    [
+        (_GSG, REGION_FLANDERS, "brusol/EV-0926-GSG-BXL-nl.pdf"),
+        (_GGSG, REGION_FLANDERS, "EV-1126-GSG-nl.pdf"),
+        (_GSG, REGION_FLANDERS, "EV-1126-GGSG-nl.pdf"),
+        (_GSG, REGION_WALLONIA, "EV-0926-GSG-nl.pdf"),
+    ],
+)
+def test_a_card_printing_another_product_or_region_is_refused(
+    contract: str, region: str, name: str
+) -> None:
+    """Each card prints its own name, "EV-0926-GSG-BXL-nl": read as another
+    product or region it would bill that card's figures."""
+    with pytest.raises(ExtractorError, match="EnergyVision: the card is"):
+        energyvision.parse_snapshot(contract, region, _card(name))

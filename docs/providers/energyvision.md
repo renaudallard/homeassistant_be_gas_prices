@@ -69,8 +69,12 @@ Reader: pdfplumber layout (`fetch_pdf_text_layout`). One regex set covers
 the Dutch and the French cards.
 
 - Card month: "Tariefkaart `<maand> <jaar>`" or "Carte tarifaire
-  `<mois> <année>`". The code the card prints, "(EV-0926-GSG-nl)", is not
-  used: it has typos ("GS1JVGK", "WAL-f").
+  `<mois> <année>`".
+- The name the card prints, "(EV-0926-GSG-nl)", holds it to its contract:
+  the product's code must begin it ("GS1JVGK" on the January 2026 fixed
+  card) and its region token match ("BXL", "WAL", none for Flanders, "WAL-f"
+  once). A card printing another product or region is refused; one printing
+  no name is read.
 - VAT: "inclusief 6% BTW" or "TVA à 6 %". Mandatory: the formula is grossed
   by it.
 - Energy: "Fossiel gas – variabel 7,20€cent/kWh", "Fossiel gas – vast",
@@ -234,6 +238,7 @@ Not modelled: the one-off welcome credit the Flemish cards print
 - GSG Flanders: price, fee, factor, base, the formula check at the VNR
   estimate 62,209 and at the realised 61,822, month, VAT.
 - GS1JVG Flanders and Wallonia as fixed.
+- A card read as another product or region: refused on the name it prints.
 - GGSG Flanders (`EV-1126-GGSG-nl.pdf`, the real one) read as GSG's card of
   the same month: price, formula, fee, levies and network.
 - Flanders: Antwerpen row in full, excise, no levy or fee.

@@ -569,6 +569,7 @@ def parse_snapshot(
 ) -> SupplierSnapshot:
     """Parse one card's text as pdfplumber lays it out."""
     contract, _card = _contract(contract_id, region)
+    _check_card(text, contract, region)
     card_month = _card_month(text)
     vat_rate = printed_vat_rate(text, *_VAT_RES)
     if vat_rate is None:
@@ -589,6 +590,27 @@ def parse_snapshot(
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
     )
+
+
+# Each card prints its own name, "EV-1126-GSG-WAL-fr": the product's code (the
+# January 2026 fixed card "GS1JVGK") and the region, Flanders' cards naming
+# none. A card filed as another, which EnergyVision's history page has done,
+# would otherwise be billed, the older ones without a DSO row parsing clean
+# as an energy leg.
+_PRINTED_NAME_RE = re.compile(r"\bEV-\d{4}-([A-Z0-9]{2,12})(?:-(BXL|WAL))?(?![A-Z0-9])")
+_REGION_OF_TOKEN = {None: REGION_FLANDERS, "BXL": REGION_BRUSSELS, "WAL": REGION_WALLONIA}
+
+
+def _check_card(text: str, contract: _ContractDef, region: str) -> None:
+    """Refuse a card printing the name of another product or region."""
+    printed = [(m[1], _REGION_OF_TOKEN[m[2]]) for m in _PRINTED_NAME_RE.finditer(text)]
+    if printed and not any(
+        code.startswith(contract.code) and where == region for code, where in printed
+    ):
+        raise ExtractorError(
+            f"EnergyVision: the card is {printed[0][0]} in {printed[0][1]}, "
+            f"not {contract.code} in {region}"
+        )
 
 
 # "Tariefkaart september 2026" or "Carte tarifaire septembre 2026".
