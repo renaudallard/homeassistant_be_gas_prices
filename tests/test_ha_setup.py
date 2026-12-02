@@ -1510,6 +1510,15 @@ async def test_a_withdrawn_contract_with_no_card_held_takes_its_last_month_s(
             REGION_WALLONIA,
             date(2026, 9, 1),
         )
+    # No card was published after it: the last one is the card of every
+    # month after, for the year, the bill check, bill_cost and the backfill.
+    coordinator = entry.runtime_data
+    last = coordinator._month_card("2026-09")
+    assert last is not None
+    assert coordinator._month_card("2026-10") is last
+    assert coordinator._month_card("2027-03") is last
+    # A signing day of the last month keeps its own key.
+    assert coordinator._month_card("2026-09-15") is None
 
 
 @pytest.mark.freeze_time("2026-10-15 10:00:00+02:00")

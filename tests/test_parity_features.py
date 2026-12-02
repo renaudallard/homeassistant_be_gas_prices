@@ -401,7 +401,8 @@ async def test_an_earlier_withdrawn_contract_is_billed_on_its_last_card() -> Non
         )
     assert missing == []
     assert [bill.month for bill in earlier.months][-3:] == ["2026-07", "2026-08", "2026-09"]
-    assert earlier.months_on_current_card == ("2026-08", "2026-09")
+    # The last card is the card of the months after it, not a stand-in.
+    assert earlier.months_on_current_card == ()
     for bill in earlier.months[-3:]:
         assert bill.energy_cost / bill.kwh == pytest.approx(0.09)
     assert "2026-08" not in asked and "2026-09" not in asked

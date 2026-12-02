@@ -72,6 +72,7 @@ from .const import (
 from .contract_periods import (
     belgian_today,
     card_key_due,
+    last_month_sold,
     parse_date,
     published_months,
     signing_keys,
@@ -286,6 +287,12 @@ class _InputsMixin:
         if self.extractor.id == SUPPLIER_CUSTOM:
             # The typed card is every month's own.
             return self._snapshot
+        last = last_month_sold(self.extractor, self.contract)
+        if last is not None and month[:7] > last:
+            # No card was published after a withdrawn contract's last one,
+            # which bills the months after it, as for an earlier contract.
+            # A signing day's key ("2026-09-15") is held by its month.
+            month = last
         row = self._months.get(self.extractor.id, self.contract, self.region, month)
         return None if row is None else row.snapshot
 

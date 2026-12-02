@@ -503,11 +503,13 @@ times off, as OCTA+'s November 2026 cards briefly did. A supplier's index
 publication that states its values in another unit is refused the same way,
 and the values already held keep pricing. A contract its
 supplier withdrew keeps pricing on the last card held for it, from storage,
-the card archive or the supplier's own archive. Its energy price stays the
-card's; from 1 January after the card's year, whose network it prints, the
-T1 and T2 terms and the metering come off your operator's sheet of each
-delivery year, as for a custom entry ticked for it (setup step 3), the card's
-own figures standing until one is read, and the transport and the Brussels
+the card archive or the supplier's own archive, which is the card of every
+month after it: in the year's cost, the price history, the bill check,
+`bill_cost` and `energy_rate`. Its energy price stays the card's; from 1
+January after the card's year, whose network it prints, the T1 and T2 terms
+and the metering come off your operator's sheet of each delivery year, as
+for a custom entry ticked for it (setup step 3), the card's own figures
+standing until one is read, and the transport and the Brussels
 levy stay the card's. The `contract_withdrawn` Repairs card suggests
 recording the change of contract once the supplier moves you. The setup
 still lists it, marked †, for a household whose contract runs on it, and
