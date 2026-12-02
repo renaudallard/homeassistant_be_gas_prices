@@ -578,3 +578,17 @@ async def test_index_failing_everywhere_raises_a_transient_error() -> None:
         pytest.raises(ExtractorError, match=r"^HTTP 503"),
     ):
         await hoa.fetch_index(AsyncMock())
+
+
+@pytest.mark.parametrize("month", ["ſeptember", "januarı"])
+def test_a_month_spelled_with_a_unicode_look_alike_is_no_month(month: str) -> None:
+    """Unicode case folding matches "ſ" for "s" and "ı" for "i", which no
+    month name reads: the card month is not found, rather than a crash."""
+    with pytest.raises(ExtractorError, match="card month not found"):
+        _energy_together.card_month(f"Particulier gas NOVA GAS {month} 2026", "Nova")
+
+
+def test_a_card_month_set_with_non_breaking_spaces_is_read() -> None:
+    """Cards carry non-breaking spaces: the month is still read."""
+    month, product = _energy_together.card_month("Particulier gas NOVA GAS september 2026", "Nova")
+    assert (month, product) == (date(2026, 9, 1), "nova")

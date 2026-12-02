@@ -204,7 +204,10 @@ def _file_month(name: str) -> tuple[str, date] | None:
     if gas is None or month is None:
         return None
     tier = name[gas.end() : month.start()].strip()
-    return tier, date(int(month.group(2)), MONTH_NAMES[month.group(1).lower()], 1)
+    # Unicode case folding also matches "ſ" for "s", which no month name
+    # then reads.
+    number = MONTH_NAMES.get(month.group(1).lower())
+    return None if number is None else (tier, date(int(month.group(2)), number, 1))
 
 
 def _assets(rows: list[dict[str, Any]], contract: _ContractDef) -> list[_Asset]:

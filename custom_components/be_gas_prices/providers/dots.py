@@ -83,7 +83,7 @@ from ._network import (
     require_region,
 )
 from ._parse import require_contract, stated_unit, to_float
-from ._pdf import NL_MONTHS, fetch_pdf_text, printed_vat_rate
+from ._pdf import MONTH_NAMES, NL_MONTHS, fetch_pdf_text, printed_vat_rate
 from ._rates import Contract, VariableRates
 from ._validity import end_of_month
 from .base import ExtractorError, SupplierExtractor, SupplierSnapshot, TaxOverlay
@@ -153,7 +153,12 @@ def _card_month(text: str) -> date:
     match = _CARD_MONTH_RE.search(text)
     if match is None:
         raise ExtractorError("Dots Energy: card month not found")
-    return date(int(match.group(2)), NL_MONTHS.index(match.group(1).lower()) + 1, 1)
+    # Unicode case folding also matches "ſ" for "s", which no month name
+    # then reads: a card month not found.
+    month = MONTH_NAMES.get(match.group(1).lower())
+    if month is None:
+        raise ExtractorError("Dots Energy: card month not found")
+    return date(int(match.group(2)), month, 1)
 
 
 def _energy(text: str) -> VariableRates:

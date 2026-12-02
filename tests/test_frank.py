@@ -648,3 +648,9 @@ async def test_discover_reads_the_terms_page() -> None:
         found = await frank.discover(AsyncMock())
     assert fetched.call_args.args[1] == "https://www.frankenergie.be/nl/voorwaarden"
     assert "frank_variable_plus" in found
+
+
+def test_a_file_month_spelled_with_a_unicode_look_alike_is_no_month() -> None:
+    """Unicode case folding matches "ſ" for "s", which no month name reads."""
+    assert frank._file_month("Gas Variabel ſeptember 2026") is None
+    assert frank._file_month("Gas Variabel september 2026") == ("Variabel", date(2026, 9, 1))

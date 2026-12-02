@@ -93,7 +93,7 @@ from ..const import (
 )
 from ._network import T1_FIXED, T1_PROP, T2_FIXED, T2_PROP, dso_overlay, excise_bands
 from ._parse import fold_accents, in_tag, month_date, split_row, to_float
-from ._pdf import NL_MONTHS
+from ._pdf import MONTH_NAMES, NL_MONTHS
 from ._rates import IndexedRates
 from ._validity import end_of_month
 from .base import DsoOverlay, ExtractorError, SupplierSnapshot, TaxOverlay
@@ -119,7 +119,11 @@ def card_month(text: str, label: str) -> tuple[date, str]:
     match = _CARD_MONTH_RE.search(text)
     if match is None:
         raise ExtractorError(f"{label}: card month not found")
-    month = NL_MONTHS.index(match.group(2).lower()) + 1
+    # Unicode case folding also matches "ſ" for "s", which no month name
+    # then reads: a card month not found.
+    month = MONTH_NAMES.get(match.group(2).lower())
+    if month is None:
+        raise ExtractorError(f"{label}: card month not found")
     return date(int(match.group(3)), month, 1), product_key(match.group(1))
 
 

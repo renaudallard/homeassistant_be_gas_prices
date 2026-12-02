@@ -28,6 +28,7 @@
 from __future__ import annotations
 
 import time
+from datetime import date
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -235,3 +236,13 @@ def test_extractor_has_no_archive_or_index() -> None:
     assert extractor.regions() == frozenset({REGION_FLANDERS})
     assert extractor.fetch_for_month is None
     assert extractor.fetch_index is None
+
+
+def test_a_month_spelled_with_a_unicode_look_alike_is_no_month() -> None:
+    """Unicode case folding matches "ſ" for "s", which no month name reads."""
+    with pytest.raises(ExtractorError, match="card month not found"):
+        dots._card_month("Tariefkaart ſeptember 2026")
+
+
+def test_a_card_month_set_with_non_breaking_spaces_is_read() -> None:
+    assert dots._card_month("Tariefkaart september 2026") == date(2026, 9, 1)
