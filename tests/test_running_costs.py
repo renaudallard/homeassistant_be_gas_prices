@@ -760,6 +760,26 @@ def test_a_leap_year_s_fixed_costs_add_up_to_one_year() -> None:
     assert sum(bill.fixed_cost for bill in costs.months) == pytest.approx(50.0 + 140.93)
 
 
+def test_a_window_across_1_january_shares_each_month_over_its_own_year() -> None:
+    """A bill_cost window from 2027 into 2028: December 2027 is a 365th of
+    the year's fixed costs a day, January 2028 a 366th, whichever year the
+    window ends in."""
+    costs = running_costs(
+        kwh_days={},
+        today=date(2028, 1, 31),
+        window_start=date(2027, 12, 1),
+        household=Household(dso=DSO_ORES, caliber=CALIBER_Q10, annual_kwh=17_000.0),
+        current_card=_flow(),
+        month_card=lambda month: None,
+        energy_for=card_leg,
+        table=TABLE,
+    )
+    yearly = 50.0 + 140.93
+    december, january = costs.months
+    assert december.fixed_cost == pytest.approx(yearly * 31 / 365)
+    assert january.fixed_cost == pytest.approx(yearly * 31 / 366)
+
+
 def test_a_signing_card_without_a_table_prices_the_energy_alone() -> None:
     """A Flemish card from before the Fluvius merger reads its energy leg,
     which prices the contract signed on it, but no DSO row: its own month is

@@ -230,7 +230,9 @@ def running_costs(
                 caliber=household.caliber,
                 kwh=kwh,
                 days=days,
-                days_in_year=year_days,
+                # A bill_cost window can cross 1 January: each month's
+                # fixed costs are shared over its own year's days.
+                days_in_year=days_in_year(first.year),
                 first=first,
                 fee_waived=fee_waived,
             )
