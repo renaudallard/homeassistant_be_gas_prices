@@ -219,8 +219,12 @@ against what the cards print for the DSO (see
   `G860`, `G410`); RESA's "supplément pour gaz porté", billed only where gas
   comes by road, is left out. Wallonia bills no metering term. Each grid
   states the days it is valid, and the one valid on the delivery month is
-  billed, else the latest begun. On ORES for 2026: 30,10 and 132,95 EUR a
-  year, 0,0404664 and 0,0208089 EUR/kWh.
+  billed, else the latest begun. A grid revised for the same days is listed
+  as another document beside the first, and the one the service numbered
+  last (the `node-<n>` of its `rendered_entity`) is billed: RESA's 2027 grid
+  came out again on 30 November 2026. The listing is read again every six
+  hours, so a grid listed during the year is read then. On ORES for 2026:
+  30,10 and 132,95 EUR a year, 0,0404664 and 0,0208089 EUR/kWh.
 
 ## The card archive
 

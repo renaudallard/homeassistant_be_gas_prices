@@ -131,6 +131,74 @@ async def test_a_year_is_read_once_and_the_year_before_stands_in() -> None:
     await cwape.ensure_network(session, 2026, "sibelga")
 
 
+def _listed(path: str, node: int) -> dict[str, str]:
+    return {
+        "title": "Gaz - Tarif de prélèvement 2026 (xlsx)",
+        "rendered_entity": f'<article id="node-{node}"  class="node node--type-document">',
+        "field_file": path,
+        "field_date_application": "2026 - 2026",
+        "field_document_type": "203",
+        "field_grd": "453",
+    }
+
+
+async def test_a_grid_revised_for_the_same_days_is_billed_once_listed() -> None:
+    """A grid listed again for the same days beside the first, as RESA's
+    2027 grid was on 30 November 2026 (here ORES's of 2026 twice): the
+    document the service numbered last is billed, whichever the listing
+    names first, and one listed once the year was held is read when the
+    listing is read again."""
+    first = "/sites/default/files/cwape-documents/ORES%20GAZ%202026.xlsx"
+    again = "/sites/default/files/cwape-documents/ORES%20GAZ%202026%20bis.xlsx"
+    session: Any = _Session()
+    session.pages = {
+        cwape._LISTING_URL: json.dumps([_listed(first, 6202)]).encode(),
+        cwape._SITE + first: _ORES_2026,
+        cwape._SITE + again: _ORES_2026,
+    }
+    await cwape.ensure_network(session, 2026, DSO_ORES)
+    held = cwape.valid_on(cwape._grids[DSO_ORES].values(), date(2026, 6, 1))
+    assert held is not None and held.revision == 6202
+
+    session.pages[cwape._LISTING_URL] = json.dumps(
+        [_listed(first, 6202), _listed(again, 7076)]
+    ).encode()
+    session.asked.clear()
+    await cwape.ensure_network(session, 2026, DSO_ORES)
+    assert session.asked == [], "the listing was read again within six hours"
+    cwape._listing = None
+    await cwape.ensure_network(session, 2026, DSO_ORES)
+    assert session.asked == [cwape._LISTING_URL, cwape._SITE + again]
+    for order in (list, reversed):
+        held = cwape.valid_on(order(list(cwape._grids[DSO_ORES].values())), date(2026, 6, 1))
+        assert held is not None and held.revision == 7076
+
+
+async def test_a_workbook_giving_no_grid_is_read_once_and_a_failed_fetch_again() -> None:
+    """The listing files RESA's 2028 electricity grid among the gas ones:
+    a workbook that gives no grid is not downloaded again each time the
+    listing is read, where one that could not be fetched is, once the
+    backoff is over."""
+    good = "/sites/default/files/cwape-documents/ORES%20GAZ%202026.xlsx"
+    other = "/sites/default/files/cwape-documents/ORES%20ELEC%202026.xlsx"
+    gone = "/sites/default/files/cwape-documents/ORES%20GAZ%202026%20bis.xlsx"
+    session: Any = _Session()
+    session.pages = {
+        cwape._LISTING_URL: json.dumps(
+            [_listed(good, 6202), _listed(other, 7077), _listed(gone, 7078)]
+        ).encode(),
+        cwape._SITE + good: _ORES_2026,
+        cwape._SITE + other: b"PK not a workbook",
+    }
+    await cwape.ensure_network(session, 2026, DSO_ORES)
+    assert session.asked == [cwape._LISTING_URL, *(cwape._SITE + p for p in (good, other, gone))]
+    session.asked.clear()
+    cwape._listing = None
+    cwape._failed_at.clear()
+    await cwape.ensure_network(session, 2026, DSO_ORES)
+    assert session.asked == [cwape._LISTING_URL, cwape._SITE + gone]
+
+
 async def test_a_grid_that_does_not_read_is_logged_on_one_short_line(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

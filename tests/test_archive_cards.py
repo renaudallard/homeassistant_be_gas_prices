@@ -2542,9 +2542,7 @@ async def test_each_sheet_gives_the_months_of_its_own_year() -> None:
     async def listing(_session: Any) -> list[str]:
         return ["listed"]
 
-    grid = SimpleNamespace(
-        valid_from=date(2026, 1, 1), valid_to=date(2026, 12, 31), network=network(2026)
-    )
+    grid = ac.cwape.GridNetwork(date(2026, 1, 1), date(2026, 12, 31), network(2026))
 
     async def grids(_session: Any, _docs: Any, year: int, dso: str) -> list[Any]:
         return [grid] if dso == "ores" and year == 2026 else []

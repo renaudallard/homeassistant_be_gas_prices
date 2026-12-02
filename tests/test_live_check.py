@@ -746,9 +746,7 @@ async def test_each_network_sheet_is_read_before_the_fleet(
     async def listing(_session: Any) -> list[str]:
         return ["listed"]
 
-    grid = SimpleNamespace(
-        valid_from=date(2026, 1, 1), valid_to=date(2026, 12, 31), network=_network()
-    )
+    grid = cwape.GridNetwork(date(2026, 1, 1), date(2026, 12, 31), _network())
 
     async def grids(_session: Any, _docs: Any, year: int, dso: str) -> list[Any]:
         return [grid] if dso == "ores" else []

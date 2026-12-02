@@ -539,7 +539,9 @@ Every hour, each entry runs one refresh:
   taking its network from it, or a withdrawn contract past its last card's
   year (an earlier such contract of the year included): Fluvius's for your
   area, Brugel's, or the CWaPE's grid for ORES or RESA, the year before's
-  standing in until the year's is published. A failure waits six hours.
+  standing in until the year's is published, and the CWaPE's listing again
+  every six hours for a grid revised during the year. A failure waits six
+  hours.
 - **Past months' cards**, once each: a month read is kept for good, one no
   archive holds is asked again a day later.
 - **The card archive's VAT and law tables**, once a day each, for an entry

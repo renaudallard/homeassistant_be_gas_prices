@@ -265,6 +265,7 @@ def _network_sheets_unread() -> Iterator[None]:
         brugel._held.clear()
         brugel._failed_at.clear()
         cwape._grids.clear()
+        cwape._no_grid.clear()
         cwape._failed_at.clear()
         cwape._listing = None
 

@@ -44,8 +44,14 @@ on gas, which the cards print as nothing.
 
 A grid states the days it is valid. The one valid on a delivery month is
 billed, else the latest that began before it, so from 1 January until the
-year's grid is read the year before's stands in. Nothing read is kept over a
-restart. Never raises: the caller is the coordinator tick.
+year's grid is read the year before's stands in. A grid revised for the same
+days is listed as a new document beside the first: the one whose document
+the service numbered last is billed (on 2 December 2026 RESA's 2027 grid of
+30 November 2026, node 7076, beside that of November 2024, node 6154). The
+listing is read again every six hours, so a revision published during the
+year is billed from then on; a workbook that gave no grid is not read again.
+Nothing read is kept over a restart. Never raises: the caller is the
+coordinator tick.
 """
 
 from __future__ import annotations
@@ -55,7 +61,7 @@ import json
 import logging
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from typing import Any, Final
 from urllib.parse import unquote
@@ -66,7 +72,7 @@ from homeassistant.util import dt as dt_util
 from . import xlsx
 from .const import DSO_ORES, DSO_RESA
 from .providers._pdf import error_text, fetch_bytes, fetch_text, shown_url
-from .providers.base import SheetNetwork
+from .providers.base import ExtractorError, SheetNetwork
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -92,6 +98,7 @@ _SERVICE_CODE: Final = "G145"
 _PER_YEAR: Final = "(EUR/an)"
 _PER_KWH: Final = "(EUR/kWh)"
 _PIPED: Final = "conduites"
+_NODE_RE: Final = re.compile(r"\bnode-(\d{1,10})\b")
 _PERIOD_RE: Final = re.compile(r"(\d{2})\.(\d{2})\.(\d{4})\s*(?:au|à)\s*(\d{2})\.(\d{2})\.(\d{4})")
 # Sized on a column read as another, not on what the network ought to cost.
 _MAX_FIXED: Final = 1000.0
@@ -101,11 +108,13 @@ _MAX_KWH: Final = 0.2
 @dataclass(frozen=True, slots=True)
 class GridNetwork:
     """One operator's network for a household as one approved grid gives
-    it, and the days the grid is valid."""
+    it, the days the grid is valid, and the number the service gave its
+    document, higher for a later one."""
 
     valid_from: date
     valid_to: date
     network: SheetNetwork
+    revision: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,11 +122,15 @@ class _Document:
     operator: str
     year: int
     url: str
+    node: int = 0
 
 
-# Each grid read, by its address, for the life of the process; one that did
-# not read is asked again after the backoff, and so is the listing.
+# Each grid read, by its address, for the life of the process, and each
+# workbook that gave none (the listing files RESA's 2028 electricity grid
+# among the gas ones); one that could not be fetched is asked again after the
+# backoff, and so is the listing.
 _grids: dict[str, dict[str, GridNetwork]] = {}
+_no_grid: set[str] = set()
 _failed_at: dict[str, datetime] = {}
 _listing: tuple[datetime, list[_Document]] | None = None
 _locks: dict[str, asyncio.Lock] = {}
@@ -135,12 +148,13 @@ def cached_network(day: date, dso: str, *, stand_in: bool = True) -> SheetNetwor
 
 def valid_on(held: Iterable[GridNetwork], day: date) -> GridNetwork | None:
     """The grid of ``held`` valid on ``day``, else the latest that began
-    before it, or ``None``."""
+    before it, or ``None``; of two that began the same day, the later
+    document."""
     started = [grid for grid in held if grid.valid_from <= day]
     valid = [grid for grid in started if day <= grid.valid_to]
     if not (valid or started):
         return None
-    return max(valid or started, key=lambda grid: grid.valid_from)
+    return max(valid or started, key=lambda grid: (grid.valid_from, grid.revision))
 
 
 def _covers(dso: str, year: int) -> bool:
@@ -154,21 +168,21 @@ def _covers(dso: str, year: int) -> bool:
 
 
 async def ensure_network(session: aiohttp.ClientSession, year: int, dso: str) -> None:
-    """Read ``dso``'s grids for ``year`` unless they cover it, and the year
-    before's where those do not, never raising. Nothing for a key that is
-    not a Walloon gas operator."""
+    """Read ``dso``'s grids for ``year`` that the listing names and are not
+    held, and the year before's where those do not cover it, never raising.
+    Nothing for a key that is not a Walloon gas operator."""
     operator = _OPERATORS.get(dso)
-    if operator is None or _covers(dso, year):
+    if operator is None:
         return
     async with _locks.setdefault("cwape", asyncio.Lock()):
-        documents: list[_Document] | None = None
+        documents = await _listed(session)
         for wanted in (year, year - 1):
-            if _covers(dso, year):
+            if wanted != year and _covers(dso, year):
                 return
-            if documents is None:
-                documents = await _listed(session)
             for doc in grid_documents(documents, wanted, operator):
-                if doc.url in _grids.get(dso, {}) or _backing_off(doc.url):
+                if doc.url in _grids.get(dso, {}) or doc.url in _no_grid:
+                    continue
+                if _backing_off(doc.url):
                     continue
                 try:
                     grid = await read_grid(session, doc)
@@ -178,9 +192,13 @@ async def ensure_network(session: aiohttp.ClientSession, year: int, dso: str) ->
                     _LOGGER.warning(
                         "CWaPE %s could not be read: %s", shown_url(doc.url), error_text(err)
                     )
+                    if isinstance(err, ExtractorError):
+                        # Not fetched: asked again after the backoff.
+                        _failed_at[doc.url] = dt_util.utcnow()
+                        continue
                     grid = None
                 if grid is None:
-                    _failed_at[doc.url] = dt_util.utcnow()
+                    _no_grid.add(doc.url)
                 else:
                     _grids.setdefault(dso, {})[doc.url] = grid
 
@@ -241,7 +259,8 @@ async def read_listing(session: aiohttp.ClientSession) -> list[_Document]:
 
 def parse_listing(text: str) -> list[_Document]:
     """The listing's gas grids that apply to one year, each with its
-    operator, year and address."""
+    operator, year, address and the number the service gave its
+    document."""
     payload: Any = json.loads(text)
     documents: list[_Document] = []
     for item in payload if isinstance(payload, list) else ():
@@ -261,7 +280,13 @@ def parse_listing(text: str) -> list[_Document]:
         span = re.fullmatch(r"(\d{4}) - (\d{4})", str(years).strip())
         if span is None or span[1] != span[2] or not str(path).startswith("/"):
             continue
-        documents.append(_Document(str(grd), int(span[1]), _SITE + str(path)))
+        rendered = item.get("rendered_entity")
+        node = _NODE_RE.search(rendered) if isinstance(rendered, str) else None
+        documents.append(
+            _Document(
+                str(grd), int(span[1]), _SITE + str(path), 0 if node is None else int(node[1])
+            )
+        )
     return documents
 
 
@@ -287,7 +312,8 @@ async def read_grid(session: aiohttp.ClientSession, doc: _Document) -> GridNetwo
     """What one grid gives, or ``None`` where it does not read. Raises on a
     failed fetch or a file that is not a workbook."""
     payload = await fetch_bytes(session, doc.url, timeout=_TIMEOUT)
-    return await asyncio.to_thread(parse_grid, payload)
+    grid = await asyncio.to_thread(parse_grid, payload)
+    return None if grid is None else replace(grid, revision=doc.node)
 
 
 def parse_grid(payload: bytes) -> GridNetwork | None:
