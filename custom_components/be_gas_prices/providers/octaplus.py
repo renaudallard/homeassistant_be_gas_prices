@@ -655,8 +655,13 @@ def _taxes(text: str, region: str) -> TaxOverlay:
 # The table's heading, which says which column is which; the table is read
 # only while its heading reads exactly so.
 _INDEX_HEADER = "Periode TTF101 Mois TTF103 Trimestre TTF RLP Mois ZTP RLP Mois ZTP RLP Trimestre"
+# A month whose later columns are not out yet prints "-" in them, or since
+# the upload of 30 November 2026 leaves them blank: "12/2026 87,577 75,241".
+# The columns fill from the left, so a short row lacks its last ones. The
+# monthly TTF RLP and ZTP RLP come out together: a row with one of them
+# blank would not say which, and is not read.
 _INDEX_ROW_RE = re.compile(
-    r"^(\d{2})/(\d{4})((?:[ \t]+(?:\d+(?:,\d+)?|-)){5})[ \t]*$", re.MULTILINE
+    r"^(\d{2})/(\d{4})((?:[ \t]+(?:\d+(?:,\d+)?|-)){1,5})[ \t]*$", re.MULTILINE
 )
 _COLUMNS_READ = {_TTF_INDEX: 2, _INDEX: 3}
 # The table carries no unit. The document states it once, in its opening
@@ -673,10 +678,10 @@ def parse_index(text: str) -> IndexTable:
     EUR/MWh.
 
     One row per delivery month ("08/2026 53,734 45,112 61,729 61,899 -"); a
-    month not over yet prints "-". The other columns (TTF101, TTF103 and the
-    quarterly ZTP RLP) are no gas card's index and are not read. A document
-    stating its indices in another unit than EUR/MWh excluding VAT, or in
-    none, is refused.
+    month not over yet prints "-" or nothing. The other columns (TTF101,
+    TTF103 and the quarterly ZTP RLP) are no gas card's index and are not
+    read. A document stating its indices in another unit than EUR/MWh
+    excluding VAT, or in none, is refused.
     """
     flat = " ".join(text.split())
     if _INDEX_HEADER not in flat:
@@ -687,10 +692,12 @@ def parse_index(text: str) -> IndexTable:
         raise ExtractorError(f"OCTA+: the index document states {stated}, expected {_INDEX_UNIT}")
     table: IndexTable = {name: {} for name in _COLUMNS_READ}
     for month, year, cells in _INDEX_ROW_RE.findall(text):
+        row = cells.split()
+        if len(row) == 3:
+            continue
         for name, column in _COLUMNS_READ.items():
-            cell = cells.split()[column]
-            if cell != "-":
-                table[name][f"{year}-{month}"] = to_float(cell)
+            if column < len(row) and row[column] != "-":
+                table[name][f"{year}-{month}"] = to_float(row[column])
     if not table[_INDEX]:
         raise ExtractorError(f"OCTA+: no {_INDEX} values in the index table")
     return table

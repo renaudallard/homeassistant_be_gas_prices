@@ -136,7 +136,10 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
 - The PDF is a table "Periode TTF101 Mois TTF103 Trimestre TTF RLP Mois ZTP
   RLP Mois ZTP RLP Trimestre", one row per delivery month over a rolling
   window (10/2024 to 12/2026 on 2026-10-04), e.g. "08/2026 53,734 45,112
-  61,729 61,899 -". A month not over prints "-".
+  61,729 61,899 -". A month not over prints "-", or since the upload of 30
+  November 2026 leaves the cell blank ("12/2026 87,577 75,241"); a short
+  row lacks its last columns. A row with only one of the two monthly RLP
+  columns is not read, since it does not say which one it prints.
 - `parse_index` checks that heading and returns the ZTP RLP Mois and TTF RLP
   Mois columns as `{"ZTP RLP M": {"2026-08": 61.899, ...}, "TTF RLP M":
   {"2026-08": 61.729, ...}}` in EUR/MWh. The other columns are no gas card's
@@ -239,7 +242,9 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
 - Levies on the WL and VL cards; a VL card read for Wallonia, Brussels,
   another product's card and a card without its formula all fail.
 - `parse_index` on `paramètres_gaz_fr.pdf`, its heading check, and the unit
-  its opening sentence states (another unit, none, or two refused).
+  its opening sentence states (another unit, none, or two refused); on
+  `paramètres_gaz_fr_2026-11.pdf`, rows with blank cells, and a row with
+  one monthly column blank left out.
 - Catalog: `test_the_tariff_page_names_the_gas_products_sold`,
   `test_discover_reads_the_tariff_page`.
 - `fetch` and `probe` URLs, the probe key moving with the month, and

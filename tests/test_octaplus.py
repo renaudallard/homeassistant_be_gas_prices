@@ -544,6 +544,35 @@ def test_index_table_reads_ztp_rlp_by_delivery_month() -> None:
     assert "2026-09" not in table["TTF RLP M"]
 
 
+def test_index_table_reads_rows_with_blank_cells() -> None:
+    """The upload of 30 November 2026 leaves the columns not out yet blank
+    instead of printing "-": "10/2026 75,482 75,241 88,059 87,893" and
+    "12/2026 87,577 75,241"."""
+    table = octaplus.parse_index(
+        fixture_text("octaplus", "paramètres_gaz_fr_2026-11.pdf", "layout")
+    )
+    values = table["ZTP RLP M"]
+    assert values["2026-09"] == pytest.approx(75.318)
+    assert values["2026-10"] == pytest.approx(87.893)
+    assert values["2026-11"] == pytest.approx(89.214)
+    assert "2026-12" not in values
+    assert table["TTF RLP M"]["2026-10"] == pytest.approx(88.059)
+    assert table["TTF RLP M"]["2026-11"] == pytest.approx(88.652)
+    assert "2026-12" not in table["TTF RLP M"]
+
+
+def test_index_row_with_one_monthly_column_blank_is_not_read() -> None:
+    """A row printing only one of TTF RLP and ZTP RLP does not say which it
+    is: the month is left out of both rather than read into the wrong one."""
+    text = fixture_text("octaplus", "paramètres_gaz_fr_2026-11.pdf", "layout")
+    printed = "11/2026 85,973 75,241 88,652 89,214"
+    assert text.count(printed) == 1
+    table = octaplus.parse_index(text.replace(printed, "11/2026 85,973 75,241 89,214"))
+    assert "2026-11" not in table["ZTP RLP M"]
+    assert "2026-11" not in table["TTF RLP M"]
+    assert table["ZTP RLP M"]["2026-10"] == pytest.approx(87.893)
+
+
 def test_june_eco_flux_card_indexes_on_ttf_rlp() -> None:
     """ "TTF RLP M * 1,010 + 19,910" in EUR/MWh excluding VAT, where July's
     card prints the same figures on ZTP RLP M."""
