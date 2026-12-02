@@ -36,7 +36,11 @@ Tests: `tests/test_energyvision.py`, fixtures in
   card while November's had sat in the 2026-10 folder since 30 October. A
   linked card for a month before Home Assistant's sends the fetch to the
   folders this month's card would be filed in (`fetch_for_month`), and back
-  to the linked card when neither holds it or the lookup fails. Only a link
+  to the linked card when neither holds it or the lookup fails. On 2
+  December 2026 the Dutch page linked December's card in English alone
+  (`EV-1226-GSG-BXL-en.pdf`), the Dutch one filed in `2026-11`: a page
+  linking no Dutch card sends the fetch to the folders of this month's card,
+  then of the month before's, and fails where neither holds one. Only a link
   on https://www.brusol.be is taken, as only one on
   https://www.energyvision.be is for the parameter document; a link to
   another host is passed over.

@@ -798,6 +798,38 @@ async def test_a_brusol_lookup_that_fails_falls_back_to_the_linked_card() -> Non
     assert snap.publication_label == "2026-10"
 
 
+@pytest.mark.parametrize("filed", [True, False])
+async def test_a_brusol_page_linking_no_dutch_card_reads_the_filed_one(filed: bool) -> None:
+    """On 2 December 2026 Brusol's Dutch page linked December's card in
+    English alone, while the Dutch one sat in its 2026-11 folder. The fetch
+    reads it there, and fails as before where nothing is filed."""
+    december = "https://www.brusol.be/sites/default/files/2026-11/EV-1226-GSG-BXL-nl.pdf"
+    asked: list[str] = []
+
+    async def text(_session: object, url: str) -> str:
+        asked.append(url)
+        if url != december or not filed:
+            raise ExtractorError(f"HTTP 404 fetching {url}")
+        return _card("brusol/EV-1226-GSG-BXL-nl.pdf")
+
+    listing = AsyncMock(
+        return_value=fixture_page("energyvision", "brusol/signup-goedkope-stroom-nl-2026-12.html")
+    )
+    with (
+        freeze_time(datetime(2026, 12, 2, 20)),
+        patch.object(energyvision, "fetch_text", listing),
+        patch.object(energyvision, "fetch_pdf_text_layout", text),
+    ):
+        if not filed:
+            with pytest.raises(ExtractorError, match="no GSG BXL-nl card linked"):
+                await energyvision.fetch(AsyncMock(), _GSG, REGION_BRUSSELS)
+            assert not any("-en" in url for url in asked)
+            return
+        snap = await energyvision.fetch(AsyncMock(), _GSG, REGION_BRUSSELS)
+    assert snap.source_url == december
+    assert snap.publication_label == "2026-12"
+
+
 _FILES = "https://www.energyvision.be/sites/default/files/"
 # The Flemish one-year fixed card of November 2026 as energyvision.be held
 # it on 13 November: uploaded on the 4th at 9,95 c EUR/kWh, twice, and again

@@ -363,13 +363,24 @@ async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -
         url, _ = await _current_upload(session, contract, card)
         return await _read(session, contract_id, region, url)
     html = await fetch_text(session, card.page)
-    url, linked = _linked_card(html, contract, card.token, card.page)
+    running = dt_util.now().date().replace(day=1)
+    try:
+        url, linked = _linked_card(html, contract, card.token, card.page)
+    except ExtractorError:
+        # On 2 December 2026 Brusol's Dutch page linked December's card in
+        # English alone, the Dutch one filed in its 2026-11 folder. A page
+        # linking no card of the token sends the fetch to where this month's
+        # card or the month before's is filed.
+        for month in (running, (running - timedelta(days=1)).replace(day=1)):
+            found = await fetch_for_month(session, contract_id, region, month)
+            if found is not None:
+                return found
+        raise
     # The page can lag the upload: on 3 November 2026 Brusol's still linked
     # October's card while November's had sat in its 2026-10 folder since 30
     # October. A card for a month before this one sends the fetch to where
     # this month's card would be filed, and back to the linked card when
     # nothing is there yet or the lookup fails.
-    running = dt_util.now().date().replace(day=1)
     if linked < running:
         try:
             newer = await fetch_for_month(session, contract_id, region, running)
