@@ -470,6 +470,28 @@ def test_variable_card_stating_another_unit_is_refused(restated: str, refusal: s
         )
 
 
+@pytest.mark.parametrize(
+    ("contract", "name"),
+    [
+        ("totalenergies_mycomfort_fixed", "MYCOMFORT-FIXED_GAS_WAL_FR.pdf"),
+        ("totalenergies_mycomfort_variable", "MYCOMFORT_GAS_WAL_FR.pdf"),
+    ],
+)
+@pytest.mark.parametrize("restated", ["\n(€/MWh)\n(€/an)\n", "\n(c€/kWh)\n(€/mois)\n"])
+def test_a_price_or_fee_under_another_heading_is_refused(
+    contract: str, name: str, restated: str
+) -> None:
+    """The price is printed under "(c€/kWh)" and the fee under "(€/an)":
+    restated per MWh or per month, either would be billed ten or twelve
+    times out."""
+    text = _card(name)
+    headings = "\n(c€/kWh)\n(€/an)\n"
+    assert text.count(headings) == 1
+    totalenergies.parse_snapshot(contract, REGION_WALLONIA, text)
+    with pytest.raises(ExtractorError, match="unit"):
+        totalenergies.parse_snapshot(contract, REGION_WALLONIA, text.replace(headings, restated))
+
+
 def test_index_history_reads_the_three_indices_by_delivery_month() -> None:
     table = totalenergies.parse_index_history(_card(_HISTORY))
     assert set(table) == {"TTF_M_RLP", "ZTP_M_RLP", "ZTP_Q_RLP"}

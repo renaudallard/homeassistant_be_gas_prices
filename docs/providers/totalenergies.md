@@ -95,6 +95,11 @@ takes about 10 s per card on a Raspberry Pi 4 (`sweep_cost_s`).
     or none, is refused. A formula restated per MWh would otherwise be read
     with its factor and base ten times too large. The card states no unit
     for TTF_M_RLP.
+  - The price (the fixed price, or a variable card's estimate) and the fee
+    sit right under their columns' headings, `(c€/kWh)` then `(€/an)`, on
+    every card in the archive; each is held to its heading, looked for
+    within 60 characters ahead, and refused under another (a price per
+    MWh, a fee per month) or none.
   - `Compteur Simple : 7,33 € cent/kWh`, printed under "A titre indicatif, ...
     la dernière valeur connue du TTF_M_RLP (du mois précédent)", is
     `IndexedRates.price`. `settled` is False, because TTF_M_RLP is only known
@@ -274,7 +279,9 @@ the October 2026 `2026_10_GAZ-VARIABLE_GAS_WAL_FR.pdf` and
   Wallonia, an unknown contract, and a card missing the VAT, the formula,
   the estimate, an excise row or a DSO row;
 - the formula's unit: a consumption heading restated in €/MWh, or dropped
-  with the fee column's `(€/an)` left nearest, is refused;
+  with the fee column's `(€/an)` left nearest, is refused, and so is a
+  fixed or variable card's price or fee under a heading per MWh or per
+  month;
 - the index history: values of all three indices, the quarter filling, an
   empty current quarter, the depth from 06/2024, and refusal of a reordered
   header, of a document stating another unit or none, and of one stating

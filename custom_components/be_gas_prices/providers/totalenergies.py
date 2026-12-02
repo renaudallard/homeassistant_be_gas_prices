@@ -324,9 +324,28 @@ _FORMULA_RE = re.compile(
 _FORMULA_UNIT_RE = re.compile(r"^\(([^()\n]*/[kM]Wh)\)$", re.MULTILINE)
 _FORMULA_UNIT = "c€/kWh"
 _FORMULA_UNIT_REACH = 120
+# The price and the fee sit right under the headings of their columns,
+# "(c€/kWh)" then "(€/an)", on every card from October 2025 to December
+# 2026. A price restated per MWh, or a fee per month, would otherwise be
+# billed ten or twelve times out.
+_FEE_UNIT_RE = re.compile(r"^\(([^()\n]*€/(?![kM]Wh\))[^()\n]*)\)$", re.MULTILINE)
+_FEE_UNIT = "€/an"
+_HEADING_REACH = 60
 # With a comma or, as the estimate above was once, a dot: read with a comma
 # alone, a dotted price was taken for the blank one and the estimate billed.
 _INDICATIVE_RE = re.compile(r"Compteur Simple\s*:\s*(\d+[.,]\d+)")
+
+
+def _check_units(text: str, price: tuple[int, int], fee: tuple[int, int]) -> None:
+    """Refuse a price or a fee under a heading other than its cards'."""
+    units = (
+        stated_unit(text, _FORMULA_UNIT_RE, price, before=_HEADING_REACH),
+        stated_unit(text, _FEE_UNIT_RE, fee, before=_HEADING_REACH),
+    )
+    if units != (_FORMULA_UNIT, _FEE_UNIT):
+        raise ExtractorError(
+            f"TotalEnergies: price and fee units {units!r}, expected {(_FORMULA_UNIT, _FEE_UNIT)!r}"
+        )
 
 
 def _energy(text: str, contract: _ContractDef, vat: float) -> FixedRates | IndexedRates:
@@ -334,6 +353,7 @@ def _energy(text: str, contract: _ContractDef, vat: float) -> FixedRates | Index
         match = _FIXED_RE.search(text)
         if match is None:
             raise ExtractorError("TotalEnergies: fixed price row not found")
+        _check_units(text, match.span(2), match.span(1))
         return FixedRates(
             price=to_float(match.group(2)) / 100.0,
             yearly_fixed_fee=to_float(match.group(1)),
@@ -345,6 +365,7 @@ def _energy(text: str, contract: _ContractDef, vat: float) -> FixedRates | Index
     unit = stated_unit(text, _FORMULA_UNIT_RE, formula.span(2), before=_FORMULA_UNIT_REACH)
     if unit != _FORMULA_UNIT:
         raise ExtractorError(f"TotalEnergies: formula unit {unit!r}, expected {_FORMULA_UNIT!r}")
+    _check_units(text, fee.span(1), fee.span(2))
     # The indicative price is the formula at the previous month's value.
     # The first October 2026 issue left it blank ("Compteur Simple : € cent/
     # kWh"), and its estimate, the only price it then prints, stands in.
