@@ -66,7 +66,7 @@ jobs:
           # The script imports the integration, which imports Home Assistant,
           # for the extractors and the snapshot codec; the providers read
           # their cards with the two PDF readers, and the integration's
-          # Fluvius sheet reader needs defusedxml to import. freezegun pins
+          # workbook reader (xlsx.py) needs defusedxml to import. freezegun pins
           # the clock to a row's capture day while a stored month is replayed
           # through the current parser. Their versions come from
           # requirements-dev.txt; the integration's own requirements are

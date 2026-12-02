@@ -34,10 +34,11 @@ of a Belgian gas bill (energy + distribution + transport + levies + VAT), and,
 from your gas meter, the **running bill** of the year and of the month.
 
 Prices are read **live** from each supplier's own published tariff card.
-**No supplier price is hardcoded in the source.** A supplier is one Python
-module that knows where its card is published and how to read it. If yours is
-missing, **open an issue asking for it** with the
-[supplier request](https://github.com/renaudallard/homeassistant_be_gas_prices/issues/new?template=supplier_request.yml)
+**No supplier price is hardcoded in the source**, save one index value
+Eneco's own bill corrects (see the [Eneco notes](./docs/providers/eneco.md)).
+A supplier is one Python module that knows where its card is published and
+how to read it. If yours is missing, **open an issue asking for it** with
+the [supplier request](https://github.com/renaudallard/homeassistant_be_gas_prices/issues/new?template=supplier_request.yml)
 form rather than writing the module: a card carries a dozen things that are
 easy to read almost right, and getting them wrong mis-prices a bill quietly.
 
@@ -339,9 +340,9 @@ HACS three-dot menu, **Custom repositories**, then
 Download the latest [release zip](https://github.com/renaudallard/homeassistant_be_gas_prices/releases),
 extract it under `<config>/custom_components/be_gas_prices/` and restart.
 
-`pypdf`, `pdfplumber` and `defusedxml` (for Fluvius's tariff sheet) are the
-only extra runtime dependencies; Home Assistant installs them from the
-manifest.
+`pypdf`, `pdfplumber` and `defusedxml` (for the workbooks: FPS Finance's
+excise tariff, Fluvius's sheets and the CWaPE's grids) are the only extra
+runtime dependencies; Home Assistant installs them from the manifest.
 
 ## Configuration
 

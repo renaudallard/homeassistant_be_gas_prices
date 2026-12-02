@@ -79,7 +79,7 @@ jobs:
           python -m pip install --upgrade pip
           # The script imports the integration, which imports Home Assistant,
           # and the providers read their cards with the two PDF readers;
-          # defusedxml reads Fluvius's tariff sheet. Home Assistant's version
+          # defusedxml reads the workbooks (xlsx.py). Home Assistant's version
           # comes from requirements-dev.txt; the integration's own
           # requirements are installed as Home Assistant installs them, the
           # newest the manifest allows, so the cards are read as a new
