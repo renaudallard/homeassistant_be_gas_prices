@@ -572,8 +572,10 @@ async def test_fetch_reads_the_newest_upload(
 
 async def test_fetch_reads_last_months_card_until_this_months_is_up() -> None:
     """Half past midnight on 1 October in Brussels, still 30 September in
-    UTC: the month asked first is Home Assistant's."""
+    UTC: the month asked first is Home Assistant's. Each month is asked in
+    inline-files, then in its upload folders."""
     head = _uploads("EV-0926-GSG-nl.pdf")
+    folders = "https://www.energyvision.be/sites/default/files/"
     fetched = AsyncMock(return_value=_card("EV-0926-GSG-nl.pdf"))
     with (
         freeze_time(datetime(2026, 9, 30, 22, 30)),
@@ -581,10 +583,13 @@ async def test_fetch_reads_last_months_card_until_this_months_is_up() -> None:
         patch.object(energyvision, "fetch_pdf_text_layout", fetched),
     ):
         snap = await energyvision.fetch(AsyncMock(), _GSG, REGION_FLANDERS)
+    october = [
+        f"{where}EV-1026-GSG-nl{suffix}.pdf"
+        for where in ("", f"{folders}2026-10/", f"{folders}2026-09/")
+        for suffix in ("", "_0", "_1")
+    ]
     assert _asked(head) == [
-        "EV-1026-GSG-nl.pdf",
-        "EV-1026-GSG-nl_0.pdf",
-        "EV-1026-GSG-nl_1.pdf",
+        *october,
         "EV-0926-GSG-nl.pdf",
         "EV-0926-GSG-nl_0.pdf",
         "EV-0926-GSG-nl_1.pdf",
@@ -686,7 +691,7 @@ def test_from_november_2026_a_card_is_asked_in_the_upload_folders_first() -> Non
     """EnergyVision's listing has asked the delivery month's upload folder,
     then the month before's, then inline-files since its script of 2
     November 2026. The months before were sold off inline-files, and the
-    folders also hold their drafts, so they are asked there alone."""
+    folders also hold their drafts, so they are asked there first."""
     contract = energyvision._CONTRACTS_BY_ID[_GSG]
     card = contract.cards[REGION_FLANDERS]
     files = "https://www.energyvision.be/sites/default/files/"
@@ -697,7 +702,37 @@ def test_from_november_2026_a_card_is_asked_in_the_upload_folders_first() -> Non
     )
     assert energyvision._month_urls(contract, card, date(2026, 10, 1)) == (
         f"{files}inline-files/EV-1026-GSG-nl.pdf",
+        f"{files}2026-10/EV-1026-GSG-nl.pdf",
+        f"{files}2026-09/EV-1026-GSG-nl.pdf",
     )
+
+
+async def test_ggsg_s_october_card_is_read_from_the_upload_folder_it_sits_in() -> None:
+    """Goedkope groene stroom's gas card of October 2026 is in 2026-09
+    alone: inline-files answers 404 for it. The card asked is GGSG's own."""
+    files = "https://www.energyvision.be/sites/default/files/"
+    folder = "2026-09/EV-1026-GGSG-nl.pdf"
+    read: list[str] = []
+
+    async def text(_session: object, url: str) -> str:
+        read.append(url)
+        if url != files + folder:
+            raise ExtractorError(f"HTTP 404 fetching {url}")
+        return _card("EV-1026-GGSG-nl.pdf")
+
+    with patch.object(energyvision, "fetch_pdf_text_layout", text):
+        snap = await energyvision.fetch_for_month(
+            AsyncMock(),
+            "energyvision_gas_goedkope_groene_stroom",
+            REGION_FLANDERS,
+            date(2026, 10, 1),
+        )
+    assert snap is not None and snap.publication_label == "2026-10"
+    assert read == [
+        f"{files}inline-files/EV-1026-GGSG-nl.pdf",
+        f"{files}2026-10/EV-1026-GGSG-nl.pdf",
+        f"{files}{folder}",
+    ]
 
 
 async def test_a_november_card_in_an_upload_folder_alone_is_read() -> None:

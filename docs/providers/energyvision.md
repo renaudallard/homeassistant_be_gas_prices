@@ -60,6 +60,8 @@ GGSG is GSG's card under the title "Goedkope groene stroom - Gas", sold
 only with the electricity product of that name (condition 4) and prints no
 welcome credit amount. Its cards start in October 2026 and the listing's
 script does not name it; the card is found by its name like the others.
+October's sits in the 2026-09 upload folder alone, `inline-files` answering
+404 for it.
 
 ## How each figure is read
 
@@ -131,7 +133,9 @@ the layout reader is used here too. Index name: `ZTP-RLP-M`.
   resolves for every month from November 2025 except January 2026 for
   GSG. From November 2026 the delivery month's upload folder and the month
   before's are tried first, as the listing tries them; the upload folders
-  also hold drafts of the earlier months, which stay on `inline-files`.
+  also hold drafts of the earlier months, which were sold off
+  `inline-files`, so there they are tried after it (GGSG's October 2026
+  card is in the folders alone).
   Where a month before November 2026 was uploaded again the plain name is
   the first upload, and it is the one read: October's cards were uploaded
   again on 1 and 2 November, after their month.
@@ -253,7 +257,9 @@ Not modelled: the one-off welcome credit the Flemish cards print
   does not answer, Brusol's page headed for Brussels.
 - From November 2026 the upload folders before `inline-files`, and the
   November GSG card (`EV-1126-GSG-nl.pdf`, the real one) read from its
-  upload folder alone, current and archived.
+  upload folder alone, current and archived; before, `inline-files` first,
+  and GGSG's October card (`EV-1026-GGSG-nl.pdf`, the real one) read from
+  2026-09.
 - `fetch_for_month`: the plain name, both Brusol folders in order, another
   month, a transient failure, no Brussels GS1JVG.
 - A card uploaded again within its month (the real November GS1JVG pair):
