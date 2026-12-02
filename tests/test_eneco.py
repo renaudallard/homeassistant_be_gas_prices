@@ -770,9 +770,10 @@ async def test_fetch_index_reads_the_indexation_pdf() -> None:
         eneco, "fetch_pdf_rendered", AsyncMock(return_value=_index_text())
     ) as fetched:
         table = await eneco.fetch_index(AsyncMock())
-    assert fetched.call_args.args[1] == (
-        "https://cdn.eneco.be/downloads/nl/b2c/acq/indexatieparameters-aardgas.pdf"
-    )
+    assert [call.args[1] for call in fetched.call_args_list] == [
+        "https://cdn.eneco.be/downloads/nl/b2c/acq/indexatieparameters-aardgas.pdf",
+        "https://cdn.eneco.be/downloads/nl/b2c/acq/indexatieparameters-aardgas-oud.pdf",
+    ]
     assert fetched.call_args.kwargs["render"] is eneco.index_table_text
     assert table["TTFDAW-RLP-M"]["2026-08"] == pytest.approx(61.64)
 
@@ -790,6 +791,20 @@ async def test_fetch_index_reads_the_months_the_current_pdf_dropped() -> None:
         lambda text: text.replace("Februari 2024 27,47 27,60", "Februari 2024 27,47 99,99")
     )
     assert altered["TTFDAW-RLP"]["2024-02"] == pytest.approx(27.60)
+
+
+async def test_the_older_pdf_failing_leaves_the_current_one_s_months() -> None:
+    """The older PDF only gives months before any priced today: one that
+    answers 404 or no longer reads costs those, not the current values."""
+
+    def missing(_text: str) -> str:
+        raise ExtractorError("HTTP 404 fetching it")
+
+    for old in (missing, lambda _text: "nothing like a table"):
+        table = await _fetched_index(old)
+        assert table["TTFDAW-RLP-M"]["2026-10"] == pytest.approx(88.29)
+        assert "2023-03" not in table["TTFDAW-RLP-M"]
+        assert table["TTFDAW-RLP"]["2025-10"] == pytest.approx(29.82)
 
 
 async def test_q4_2025_is_the_value_eneco_bills() -> None:

@@ -200,6 +200,10 @@ _INDEX_GRACE_DAYS = 10
 # Publications that run further behind by design: TotalEnergies' history
 # ends two months back (docs/providers/totalenergies.md).
 _INDEX_LAG_BY_SUPPLIER = {"totalenergies": 2}
+# Series a publication must reach back to, by supplier: Eneco's older
+# indexation PDF gives TTFDAW-RLP from January 2023, and fetch_index leaves
+# its months out when it fails, rather than the current PDF's.
+_INDEX_FIRST_MONTHS: dict[str, dict[str, str]] = {"eneco": {"TTFDAW-RLP": "2023-01"}}
 # Index publications behind even that, already looked at, by supplier and
 # index: the day the allowance lapses and why. Nothing here can make the
 # supplier publish, so until then the row is a notice; a publication still
@@ -461,6 +465,14 @@ def _index_checks(
         yield Check(f"{ex.id}: index publication", "fail", "the publication lists no value")
         return
     yield Check(f"{ex.id}: index publication", "ok", ", ".join(sorted(table)))
+    for index, first in sorted(_INDEX_FIRST_MONTHS.get(ex.id, {}).items()):
+        start = min(table.get(index) or {}, default=None)
+        if start is None or start > first:
+            yield Check(
+                f"{ex.id}: index {index} since {first}",
+                "fail",
+                f"the publication starts at {start or 'no month'}",
+            )
     named = sorted(
         {
             (card.snapshot.energy.index, card.snapshot.energy.period)

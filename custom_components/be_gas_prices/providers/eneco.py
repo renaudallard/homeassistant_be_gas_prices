@@ -81,6 +81,7 @@ as the DSO rows and scrambles the one DSO label that wraps.
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, replace
 from datetime import date
@@ -128,6 +129,7 @@ from ._parse import (
 )
 from ._pdf import (
     NL_MONTHS,
+    error_text,
     fetch_pdf_rendered,
     fetch_pdf_text,
     fetch_text,
@@ -148,6 +150,8 @@ from .base import (
     SupplierSnapshot,
     TaxOverlay,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 _BASE_URL = "https://cdn.eneco.be/downloads/nl/general/tk"
 # With the trailing slash: the bare path answers a 308 to this one.
@@ -672,17 +676,25 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """Eneco's published gas index values: the current indexation PDF's,
     over the older one's for the months it has dropped. A Flex contract
     signed before April 2023 is priced on the quarterly TTFDAW-RLP back to
-    January 2023."""
-    table: IndexTable = {}
-    for url in (_OLD_INDEX_URL, _INDEX_URL):
-        text = await fetch_pdf_rendered(
-            session, url, variant="eneco-index", timeout=30, render=index_table_text
-        )
-        for name, values in parse_index_text(text).items():
-            table.setdefault(name, {}).update(values)
+    January 2023. Those months are before any priced today, so the older
+    PDF failing leaves them out rather than the current one's."""
+    table = parse_index_text(await _index_text(session, _INDEX_URL))
+    try:
+        older = parse_index_text(await _index_text(session, _OLD_INDEX_URL))
+    except ExtractorError as err:
+        _LOGGER.debug("Eneco's older indexation PDF not read: %s", error_text(err))
+        older = {}
+    for name, values in older.items():
+        table[name] = {**values, **table.get(name, {})}
     for (name, month), value in _BILLED_INDEX.items():
         table.setdefault(name, {})[month] = value
     return table
+
+
+async def _index_text(session: aiohttp.ClientSession, url: str) -> str:
+    return await fetch_pdf_rendered(
+        session, url, variant="eneco-index", timeout=30, render=index_table_text
+    )
 
 
 EXTRACTOR = SupplierExtractor(

@@ -1347,6 +1347,22 @@ def test_a_quarterly_index_lags_its_quarter_and_ten_days(
     assert [c.status for c in checks] == ["ok", status]
 
 
+def test_eneco_s_older_months_must_still_be_published() -> None:
+    """Eneco's older indexation PDF gives TTFDAW-RLP from January 2023;
+    fetch_index leaves its months out when it fails, which only this row
+    shows."""
+    extractor = _extractor("eneco")
+    card = lc.Card(extractor, "x_var", "flanders", _snapshot("eneco", energy=_indexed("M")))
+    today = date(2026, 10, 5)
+    full = {"M": {"2026-09": 30.0}, "TTFDAW-RLP": {"2023-01": 55.18, "2026-09": 32.37}}
+    short = {"M": {"2026-09": 30.0}, "TTFDAW-RLP": {"2024-01": 30.0, "2026-09": 32.37}}
+    assert all(c.status == "ok" for c in lc._index_checks(extractor, full, [card], today))
+    failed = [c for c in lc._index_checks(extractor, short, [card], today) if c.status == "fail"]
+    assert [(c.label, c.detail) for c in failed] == [
+        ("eneco: index TTFDAW-RLP since 2023-01", "the publication starts at 2024-01")
+    ]
+
+
 def test_a_month_missing_inside_an_index_fails() -> None:
     """Trevion's February 2026 was missing for four days in October 2026:
     the newest value was recent, and the month could not be priced."""

@@ -127,12 +127,15 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
   https://cdn.eneco.be/downloads/nl/b2c/acq/indexatieparameters-aardgas.pdf
   and the months it has dropped from
   https://cdn.eneco.be/downloads/nl/b2c/acq/indexatieparameters-aardgas-oud.pdf,
-  the current one winning a month both print. In November 2026 the current
-  one has columns TTFDAW-RLP and TTFDAW-RLP-M from January 2024, the older
-  one TTF-DAHW, TTFDAW-RLP, TTFDAW-RLP-M, ZTP-S41, ZTP-S31, TTF103 and
-  TTF303 from January 2023 to September 2026 (the September 2026 fixture
-  of the current one still had those columns from January 2023). Every
-  column is returned, the quarterly ones month by month as printed.
+  the current one winning a month both print. The older one failing leaves
+  its months out (they are before any month priced today), never the
+  current one's, and the live check fails its row "eneco: index TTFDAW-RLP
+  since 2023-01" then. In November 2026 the current one has columns
+  TTFDAW-RLP and TTFDAW-RLP-M from January 2024, the older one TTF-DAHW,
+  TTFDAW-RLP, TTFDAW-RLP-M, ZTP-S41, ZTP-S31, TTF103 and TTF303 from
+  January 2023 to September 2026 (the September 2026 fixture of the
+  current one still had those columns from January 2023). Every column is
+  returned, the quarterly ones month by month as printed.
 - The PDF leaves cells empty (TTFDAW-RLP-M before March 2023, quarterly
   columns until the quarter closes), and its text layer cannot say which
   column a figure is in. `index_table_text` places each figure under the
@@ -240,7 +243,8 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
   `test_published_index_reproduces_the_cards`,
   `test_index_text_without_the_monthly_column_fails_loud`,
   `test_fetch_index_reads_the_indexation_pdf`, the older PDF's months:
-  `test_fetch_index_reads_the_months_the_current_pdf_dropped`.
+  `test_fetch_index_reads_the_months_the_current_pdf_dropped`,
+  `test_the_older_pdf_failing_leaves_the_current_one_s_months`.
 - A contract signed on October 2022's card, against Eneco's bills of 2024
   and 2025: `test_a_contract_on_the_october_2022_card_is_billed_its_quarter`,
   `test_the_october_2022_card_s_fee_is_billed`; still priced on it in 2025

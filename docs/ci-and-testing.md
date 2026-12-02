@@ -254,7 +254,11 @@ integration uses and checks:
   of January 2024 to November 2026 lies is 1,48, cards printing a forecast
   included, and a table or formula in another unit is ten times off: Engie's
   index page, read in c€/kWh from 13 November 2026, gave 8,5777 for October's
-  ZTPDAM where the cards named 85,777, and passed every other check;
+  ZTPDAM where the cards named 85,777, and passed every other check. A
+  publication must also reach back to the month a supplier's older figures
+  start (`_INDEX_FIRST_MONTHS`: Eneco's TTFDAW-RLP from 2023-01, which
+  `fetch_index` leaves out when the older PDF fails), else `<supplier>:
+  index <name> since <month>` fails;
 - an index three suppliers' readers or more publish reads alike at each of
   them (`against_same_index`, `<supplier>: index <name> against the same
   index elsewhere`): a value ten times off, a month filed under another, or
