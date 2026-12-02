@@ -56,8 +56,8 @@ which is what :func:`fetch_index` reads.
 
 The site's archive is two JSON endpoints: getTarifArchive names the cards a
 month had for a region, and getTariffSheet hands one back as a base64 data URL.
-The current template starts with the June 2026 cards. The ones from
-September 2025 to May 2026 are an older template, set in spaced glyphs, of
+The current template starts with the June 2026 cards. The ones before, back
+to December 2023 at least, are an older template, set in spaced glyphs, of
 which only the energy leg is read (:func:`parse_older`): it prices a
 contract signed on one, and no DSO row is.
 """
@@ -534,9 +534,12 @@ _OLDER_MONTH_RE = re.compile(
     r"^Clients résidentiels en (Flandre|Wallonie) - (\d{2})/(\d{4}) - Tarifs", re.MULTILINE
 )
 _OLDER_REGIONS = {"Flandre": REGION_FLANDERS, "Wallonie": REGION_WALLONIA}
-# Some Smart Variable cards leave "(€/an)" off the fee's label.
-_OLDER_FEE_RE = re.compile(r"edevancefixe(?:\(€/an\))?(\d+,\d{2})")
-_OLDER_PRICE_RE = re.compile(r"oûtdugaz(\d+,\d{2})")
+# Some Smart Variable cards leave "(€/an)" off the fee's label. The drop
+# capital swallows the letter before each label on the Walloon cards of
+# July 2024 to June 2025 ("d e v a n c e", "û t d u g a z"), so neither is
+# needed.
+_OLDER_FEE_RE = re.compile(r"devancefixe(?:\(€/an\))?(\d+,\d{2})")
+_OLDER_PRICE_RE = re.compile(r"ûtdugaz(\d+,\d{2})")
 _OLDER_FORMULA_RE = re.compile(
     rf"ZTP RLP(?: M)?\s*\*\s*(\d+(?:,\d+)?)\s*([{SIGN_CHARS}])\s*(\d+(?:,\d+)?)"
 )

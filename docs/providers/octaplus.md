@@ -192,18 +192,20 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
   ("2026-12 G OCTA+BASICONLINE RE VL FR.pdf"), so a product the listing does
   not name at all is asked for under that name (`_pick_archive_name`); a
   month with no such card answers "Ok": "False", which reads as no card.
-- Template: cards from June 2026 on are read whole. The cards from
-  September 2025 to May 2026 use an older template ("Tarif : Flux", "Clients
-  résidentiels en Wallonie - 05/2026 - Tarifs 6% TVAC") set in spaced glyphs
-  under drop capitals, which pdfplumber's layout text reads column by
-  column. `parse_older` reads its energy leg from pdfplumber's word rows
-  (`_pdf.extract_pdf_text_rows`, the "rows" render) with the spaces taken
-  out: "Redevance fixe (€/an)" (the label without "(€/an)" on some Smart
-  Variable cards), the first figure after "Coût du gaz", and the plain
-  formula line "ZTP RLP * 1,01 + 2,16 €/MWh." It reads no DSO row, so it
-  prices a contract signed on it and no month's network. Every Fixed, Eco
-  Fixed, Flux, Eco Flux and Smart Variable card the archive serves for those
-  months reads (78 in both regions, checked on 2026-10-27). Up to December
+- Template: cards from June 2026 on are read whole. The cards before, back
+  to December 2023 at least, use an older template ("Tarif : Flux",
+  "Clients résidentiels en Wallonie - 05/2026 - Tarifs 6% TVAC") set in
+  spaced glyphs under drop capitals, which pdfplumber's layout text reads
+  column by column. `parse_older` reads its energy leg from pdfplumber's
+  word rows (`_pdf.extract_pdf_text_rows`, the "rows" render) with the
+  spaces taken out: "Redevance fixe (€/an)" (the label without "(€/an)" on
+  some Smart Variable cards), the first figure after "Coût du gaz", both
+  without their first letter, which the drop capital also takes on the
+  Walloon cards of July 2024 to June 2025, and the plain formula line "ZTP
+  RLP * 1,01 + 2,16 €/MWh." It reads no DSO row, so it prices a contract
+  signed on it and no month's network. Every Fixed, Eco Fixed, Flux, Eco
+  Flux and Smart Variable card the archive serves from September 2025 to
+  May 2026 reads (78 in both regions, checked on 2026-10-27). Up to December
   2025 a variable card prints "Prix mensuels", the formula at the month
   before's ZTP RLP M (Flux September 2025: 3,67 at August's 32,18 with
   6 %), beside "Prix estimés"; from January 2026 only the estimate. Seen on
@@ -256,4 +258,5 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
   refused, the older template read for its energy leg, transient failure
   raised, Brussels not asked.
 - Older template: `test_an_older_fixed_card_gives_its_price_and_fee`,
-  `test_an_older_variable_card_is_priced_at_its_monthly_column`.
+  `test_an_older_variable_card_is_priced_at_its_monthly_column`,
+  `test_an_older_walloon_card_whose_drop_capitals_swallow_a_letter_is_read`.

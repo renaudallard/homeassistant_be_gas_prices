@@ -857,6 +857,16 @@ def test_an_older_fixed_card_gives_its_price_and_fee() -> None:
         _older("octaplus_fixed", REGION_WALLONIA, "2026-02 G OCTA+FIXED RE VL FR.pdf")
 
 
+def test_an_older_walloon_card_whose_drop_capitals_swallow_a_letter_is_read() -> None:
+    """The Walloon cards of July 2024 to June 2025 print "d e v a n c e fix e
+    (€ / a n ) 6 5 ,0 0" and "û t d u g a z 6 ,8 1": the drop capitals take
+    the letter before each label too. The Flemish card of the month prints
+    the same 6,81."""
+    snap = _older("octaplus_fixed", REGION_WALLONIA, "2024-07 G OCTA+FIXED RE WL FR.pdf")
+    assert snap.energy == FixedRates(price=approx(0.0681), yearly_fixed_fee=65.0)
+    assert snap.publication_label == "2024-07"
+
+
 @pytest.mark.parametrize(
     ("contract", "region", "name", "price", "fee"),
     [
