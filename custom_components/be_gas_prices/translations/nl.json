@@ -32,7 +32,7 @@
       },
       "contract": {
         "title": "Contract",
-        "description": "Kies je product. De startdatum is optioneel: voor een vast of geïndexeerd contract geeft de tariefkaart van de maand waarin de levering begon de prijs die je betaalt. Heb je getekend op de kaart van een eerdere maand, of op een kaart die binnen de maand opnieuw werd uitgegeven (de vaste kaart van Elegant, de vaste kaarten van Bolt en OCTA+ van maart 2026), vul dan de dag van je handtekening in onder Geavanceerd. Een product met † wordt niet meer verkocht: kies het alleen als je contract er nog op loopt. Het wordt dan berekend op zijn laatste tariefkaart, of, met een startdatum, op de kaart van de maand waarin je tekende.",
+        "description": "Kies je product. De startdatum is optioneel: voor een vast of geïndexeerd contract geeft de tariefkaart van de maand waarin de levering begon de prijs die je betaalt. Heb je getekend op de kaart van een eerdere maand, of op een kaart die binnen de maand opnieuw werd uitgegeven (de vaste kaart van Elegant, de vaste kaarten van Bolt en OCTA+ van maart 2026, die van EnergyVision van 10 november 2026), vul dan de dag van je handtekening in onder Geavanceerd. Een product met † wordt niet meer verkocht: kies het alleen als je contract er nog op loopt. Het wordt dan berekend op zijn laatste tariefkaart, of, met een startdatum, op de kaart van de maand waarin je tekende.",
         "data": {
           "contract": "Contract",
           "contract_start_date": "Startdatum contract"
@@ -179,7 +179,7 @@
       },
       "contract": {
         "title": "Contract",
-        "description": "Kies je product. De startdatum is optioneel: voor een vast of geïndexeerd contract geeft de tariefkaart van de maand waarin de levering begon de prijs die je betaalt. Heb je getekend op de kaart van een eerdere maand, of op een kaart die binnen de maand opnieuw werd uitgegeven (de vaste kaart van Elegant, de vaste kaarten van Bolt en OCTA+ van maart 2026), vul dan de dag van je handtekening in onder Geavanceerd. Een product met † wordt niet meer verkocht: kies het alleen als je contract er nog op loopt. Het wordt dan berekend op zijn laatste tariefkaart, of, met een startdatum, op de kaart van de maand waarin je tekende. Kies je een ander product, dan vallen de datums en bedragen van je huidige product weg, tenzij je ze wijzigt.",
+        "description": "Kies je product. De startdatum is optioneel: voor een vast of geïndexeerd contract geeft de tariefkaart van de maand waarin de levering begon de prijs die je betaalt. Heb je getekend op de kaart van een eerdere maand, of op een kaart die binnen de maand opnieuw werd uitgegeven (de vaste kaart van Elegant, de vaste kaarten van Bolt en OCTA+ van maart 2026, die van EnergyVision van 10 november 2026), vul dan de dag van je handtekening in onder Geavanceerd. Een product met † wordt niet meer verkocht: kies het alleen als je contract er nog op loopt. Het wordt dan berekend op zijn laatste tariefkaart, of, met een startdatum, op de kaart van de maand waarin je tekende. Kies je een ander product, dan vallen de datums en bedragen van je huidige product weg, tenzij je ze wijzigt.",
         "data": {
           "contract": "Contract",
           "contract_start_date": "Startdatum contract"
