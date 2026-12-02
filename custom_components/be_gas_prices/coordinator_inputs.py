@@ -73,6 +73,7 @@ from .contract_periods import (
     belgian_today,
     card_key_due,
     parse_date,
+    published_months,
     signing_keys,
     switch_day,
 )
@@ -249,6 +250,7 @@ class _InputsMixin:
         while f"{year}-{month:02d}" < current:
             months.append(f"{year}-{month:02d}")
             year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+        months = published_months(months, self.extractor, self.contract)
         due = belgian_today()
         months += [
             key
@@ -374,9 +376,8 @@ class _InputsMixin:
         # contract, which the check does not price.
         switched = switch_day(self._data)
         first = "" if switched is None else month_key(switched)
-        return [m for m in months_between(*period) if card_key_due(m, due) and m >= first][
-            -BILL_MONTHS:
-        ]
+        months = [m for m in months_between(*period) if card_key_due(m, due) and m >= first]
+        return published_months(months, self.extractor, self.contract)[-BILL_MONTHS:]
 
     def _bill_rates(self, month: str) -> MonthRates | str:
         """What ``month`` is billed on here, for the bill check: its own

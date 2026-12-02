@@ -44,7 +44,7 @@ from homeassistant.util.json import JsonValueType
 
 from .bill import bill_month, month_key
 from .bill_cost import _failed, _invalid, earliest_bill_day
-from .contract_periods import belgian_today, card_key_due
+from .contract_periods import belgian_today, card_key_due, published_months
 from .pricing import PricingError
 from .providers._pdf import shown_text
 from .providers._rates import FixedRates
@@ -96,7 +96,11 @@ async def energy_rates(
     months = months_between(start, end)
     due = belgian_today()
     await coordinator.async_fill_month_cards(
-        [month for month in months if card_key_due(month, due)]
+        published_months(
+            [month for month in months if card_key_due(month, due)],
+            coordinator.extractor,
+            coordinator.contract,
+        )
     )
     current = month_key(today)
     rates: list[JsonValueType] = []

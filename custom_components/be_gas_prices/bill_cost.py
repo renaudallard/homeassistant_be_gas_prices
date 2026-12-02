@@ -46,7 +46,7 @@ from homeassistant.util.json import JsonValueType
 
 from .bill import month_key
 from .const import DOMAIN, MEASURED_YEAR_GAP_DAYS
-from .contract_periods import belgian_today, card_key_due
+from .contract_periods import belgian_today, card_key_due, published_months
 from .gas_meter import RecorderUnavailable, consumption, daily_changes, statistic_kind
 from .pricing import PricingError
 from .providers._pdf import shown_text
@@ -109,8 +109,9 @@ async def window_cost(
     if meter is None:
         raise _failed("no_meter")
     due = belgian_today()
+    due_months = [month for month in months_between(start, end) if card_key_due(month, due)]
     await coordinator.async_fill_month_cards(
-        [month for month in months_between(start, end) if card_key_due(month, due)]
+        published_months(due_months, coordinator.extractor, coordinator.contract)
     )
     try:
         kind = await statistic_kind(coordinator.hass, meter)

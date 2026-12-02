@@ -1343,6 +1343,10 @@ async def test_a_withdrawn_contract_keeps_pricing_on_its_last_card(
     assert issue.translation_placeholders["contract"] == "OCTA+ Flux"
     for name in ("snapshot_stale", "extractor_failed", "card_missing"):
         assert issues.async_get_issue(DOMAIN, f"{name}_{entry.entry_id}") is None
+    # No card is published after its last one, so no later month is asked.
+    coordinator = entry.runtime_data
+    assert coordinator._months_needed(date(2026, 10, 25))[-1] == "2026-09"
+    assert coordinator._months_needed(date(2027, 3, 15)) == []
 
 
 def _stored_flux(release: str) -> dict[str, Any]:

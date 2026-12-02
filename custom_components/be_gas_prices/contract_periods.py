@@ -147,6 +147,13 @@ def last_month_sold(extractor: SupplierExtractor, contract: str) -> str | None:
     return None if withdrawn is None else month_key(withdrawn - timedelta(days=1))
 
 
+def published_months(months: list[str], extractor: SupplierExtractor, contract: str) -> list[str]:
+    """``months`` without those after a withdrawn contract's last card, for
+    which no card was published: its last one bills them."""
+    last = last_month_sold(extractor, contract)
+    return months if last is None else [month for month in months if month <= last]
+
+
 # Cards are Belgian, whatever zone Home Assistant keeps: a supplier dates its
 # card in Belgium, and EnergyVision's uploads are read there.
 _BELGIUM = ZoneInfo("Europe/Brussels")
