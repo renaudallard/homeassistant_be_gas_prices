@@ -1344,6 +1344,16 @@ def test_a_stored_figure_that_is_no_finite_number_is_refused(spoil: Any) -> None
         snapshot_from_json(blob)
 
 
+@pytest.mark.parametrize("count", [-1, 100, 10**6, 1.5, True, "12"])
+def test_a_stored_count_of_waived_months_out_of_range_is_refused(count: Any) -> None:
+    """Months past what the bill's dates can reach would raise when the
+    waiver's end is worked out, failing the tick."""
+    blob = snapshot_to_json(replace(_flow_card(), fee_waived_months=12))
+    assert snapshot_from_json(blob).fee_waived_months == 12
+    with pytest.raises(SnapshotDecodeError, match="waived months"):
+        snapshot_from_json({**blob, "fee_waived_months": count})
+
+
 def test_month_cards_of_an_older_schema_are_kept(monkeypatch: pytest.MonkeyPatch) -> None:
     card = replace(_flow_card(), publication_label="2026-07", valid_until=date(2026, 7, 31))
     stored = {

@@ -69,6 +69,21 @@ def _figure(value: Any) -> float:
     return number
 
 
+# Frank waives a year; the bound only keeps a row's count within the dates
+# the bill can reach.
+_MAX_WAIVED_MONTHS = 99
+
+
+def _waived_months(value: Any) -> int:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or not 0 <= value <= _MAX_WAIVED_MONTHS
+    ):
+        raise SnapshotDecodeError(f"not a count of waived months: {str(value)[:40]!r}")
+    return value
+
+
 # The fields of an indexed leg a parser may gross by an assumed VAT rate.
 _VAT_GROSSABLE = {"factor", "base", "price"}
 
@@ -218,7 +233,7 @@ def snapshot_from_json(blob: Any) -> SupplierSnapshot:
             source_url=str(blob["source_url"]),
             publication_label=str(blob.get("publication_label", "")),
             valid_until=None if valid_until is None else date.fromisoformat(valid_until),
-            fee_waived_months=int(blob.get("fee_waived_months", 0)),
+            fee_waived_months=_waived_months(blob.get("fee_waived_months", 0)),
             network_from_sheet=bool(blob.get("network_from_sheet", False)),
         )
     except (KeyError, IndexError, TypeError, ValueError, AttributeError) as err:

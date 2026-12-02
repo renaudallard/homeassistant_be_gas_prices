@@ -411,7 +411,7 @@ def _card_month(text: str, contract: _ContractDef) -> date:
 # The amount the subscription is lowered to is read with it: only a
 # subscription lowered to nothing is one waived.
 _FEE_WAIVER_RE = re.compile(
-    r"eerste\s+(\d+)\s+maanden\s+van\s+het\s+contract\s+ontvang\s+je\s+een\s+"
+    r"eerste\s+(\d{1,2})\s+maanden\s+van\s+het\s+contract\s+ontvang\s+je\s+een\s+"
     r"maandelijkse\s+korting\s+op\s+de\s+abonnementskosten\s*,\s*waardoor\s+deze\s+"
     r"worden\s+verlaagd\s+naar\s+€\s*(\d+,\d+)\s+per\s+maand"
 )

@@ -440,6 +440,25 @@ async def test_the_november_jn_card_bills_the_subscription_it_waives(
     assert snapshot_from_json({**older, "schema": 2}).fee_waived_months == 0
 
 
+@freeze_time("2026-11-04 12:00:00+01:00")
+async def test_a_waiver_over_more_months_than_two_digits_is_not_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A count no card prints would push the waiver's end past any date the
+    bill can reach: the card is refused as one whose footnote is not read."""
+    monkeypatch.setattr(frank, "_NAMED_FEES", {})
+    text, n = re.subn(
+        r"eerste(\s+)12(\s+)maanden", r"eerste\g<1>120\g<2>maanden", _card(JN_NOVEMBER)
+    )
+    assert n == 1
+    with (
+        patch.object(frank, "fetch_text", AsyncMock(return_value=_assets_nov())),
+        patch.object(frank, "fetch_pdf_text_layout", AsyncMock(return_value=text)),
+        pytest.raises(ExtractorError, match="footnote not read"),
+    ):
+        await frank.fetch(AsyncMock(), "frank_variable_jn", REGION_FLANDERS)
+
+
 @pytest.mark.parametrize(
     "named", ["Gas ZTP - HV - Oktober 2026", "Gas ZTP - JN - November 2026", "Gas ZTP - JN"]
 )
