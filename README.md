@@ -437,10 +437,11 @@ year, before VAT), and a status:
   0,001 c€/kWh for an energy price off an index printed to two decimals and
   for the law's levies;
 - `not_compared`, with the reason: a label not matched, a flat amount, a
-  month whose card is not held or whose energy price is not final yet, or a
-  line over months priced here at different rates, such as a network term
-  across 1 January or an excise line across a quarter. Those are never
-  averaged.
+  month whose card is not held or whose energy price is not final yet, a
+  line starting before a switch recorded with *Record a change of contract
+  this year*, billed under the earlier contract, or a line over months
+  priced here at different rates, such as a network term across 1 January
+  or an excise line across a quarter. Those are never averaged.
 
 The state counts the lines that are off, and a Repairs card says so while
 there is one. Lines are matched by label, as Eneco prints them on its French

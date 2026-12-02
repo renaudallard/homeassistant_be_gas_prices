@@ -253,7 +253,7 @@ def bill_period(attributes: Mapping[str, Any]) -> tuple[date, date] | None:
     return start, end
 
 
-def _check_line(raw: Any, rates_for: RatesFor) -> LineCheck:
+def _check_line(raw: Any, rates_for: RatesFor, since: date | None) -> LineCheck:
     line: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
     unit = line.get("unit")
     unit = unit if isinstance(unit, str) else None
@@ -283,6 +283,8 @@ def _check_line(raw: Any, rates_for: RatesFor) -> LineCheck:
         return result(NOT_COMPARED, reason="a flat amount")
     if start is None or end is None or end < start:
         return result(NOT_COMPARED, reason="no period")
+    if since is not None and start < since:
+        return result(NOT_COMPARED, reason="billed under an earlier contract")
     rates: list[tuple[str, Rate]] = []
     for month in months_between(start, end):
         held = rates_for(month)
@@ -298,10 +300,14 @@ def _check_line(raw: Any, rates_for: RatesFor) -> LineCheck:
     return result(status, priced=round(first.value, 7))
 
 
-def check_bill(attributes: Mapping[str, Any], rates_for: RatesFor) -> BillCheck | None:
+def check_bill(
+    attributes: Mapping[str, Any], rates_for: RatesFor, since: date | None = None
+) -> BillCheck | None:
     """Every line of a bill as the Eneco integration's last bill sensor
     shows it (``attributes``), held against ``rates_for``; None for a
-    sensor showing no bill. Each month is asked for once."""
+    sensor showing no bill. Each month is asked for once. A line starting
+    before ``since``, the day the contract priced here took over at a
+    switch, was billed under an earlier contract and is not compared."""
     lines = attributes.get("lines")
     if not isinstance(lines, list) or not lines:
         return None
@@ -318,5 +324,5 @@ def check_bill(attributes: Mapping[str, Any], rates_for: RatesFor) -> BillCheck 
         issued=None if issued is None else issued.isoformat(),
         period_start=None if period is None else period[0].isoformat(),
         period_end=None if period is None else period[1].isoformat(),
-        lines=tuple(_check_line(line, cached) for line in lines),
+        lines=tuple(_check_line(line, cached, since) for line in lines),
     )

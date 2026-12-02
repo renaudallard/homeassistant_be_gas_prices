@@ -69,7 +69,13 @@ from .const import (
     DEFAULT_CONVERSION_MODE,
     SUPPLIER_CUSTOM,
 )
-from .contract_periods import belgian_today, card_key_due, parse_date, signing_keys
+from .contract_periods import (
+    belgian_today,
+    card_key_due,
+    parse_date,
+    signing_keys,
+    switch_day,
+)
 from .coordinator_data import Conversion
 from .gas_meter import MeterKind
 from .month_cards import ArchiveUnavailable, MonthCardCache
@@ -364,7 +370,13 @@ class _InputsMixin:
         if period is None:
             return []
         due = belgian_today()
-        return [m for m in months_between(*period) if card_key_due(m, due)][-BILL_MONTHS:]
+        # The months before a switch recorded were billed on an earlier
+        # contract, which the check does not price.
+        switched = switch_day(self._data)
+        first = "" if switched is None else month_key(switched)
+        return [m for m in months_between(*period) if card_key_due(m, due) and m >= first][
+            -BILL_MONTHS:
+        ]
 
     def _bill_rates(self, month: str) -> MonthRates | str:
         """What ``month`` is billed on here, for the bill check: its own
@@ -394,4 +406,6 @@ class _InputsMixin:
         """The bill to check held against the rates priced here, or None
         without one."""
         attributes = self._bill_attributes()
-        return None if attributes is None else check_bill(attributes, self._bill_rates)
+        if attributes is None:
+            return None
+        return check_bill(attributes, self._bill_rates, switch_day(self._data))

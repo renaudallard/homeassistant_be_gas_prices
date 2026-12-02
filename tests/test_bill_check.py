@@ -76,6 +76,7 @@ from custom_components.be_gas_prices.const import (
     DSO_ORES,
     REGION_WALLONIA,
 )
+from custom_components.be_gas_prices.contract_periods import record_switch
 from custom_components.be_gas_prices.providers import eneco
 from custom_components.be_gas_prices.providers.base import (
     ExtractorError,
@@ -206,6 +207,18 @@ async def _check(lines: list[dict[str, Any]], **kwargs: Any) -> BillCheck:
     check = check_bill(_attributes(lines), _rates_for(await _fetched_index(), **kwargs))
     assert check is not None
     return check
+
+
+async def test_a_line_starting_before_a_switch_is_not_compared() -> None:
+    """A switch on 10 August 2025: the third quarter's lines began under the
+    earlier contract, the fourth's under this one."""
+    check = check_bill(
+        _attributes(BILL), _rates_for(await _fetched_index()), since=date(2025, 8, 10)
+    )
+    assert check is not None
+    third, fourth = check.lines[3], check.lines[4]
+    assert (third.status, third.reason) == (NOT_COMPARED, "billed under an earlier contract")
+    assert fourth.status == OK
 
 
 async def test_the_bill_of_december_2025() -> None:
@@ -490,6 +503,41 @@ async def test_the_bill_is_checked_on_the_cards_of_its_own_months(hass: HomeAssi
     assert state is not None
     assert state.state == "0"
     assert issues.async_get_issue(DOMAIN, f"bill_lines_off_{entry.entry_id}") is None
+
+
+@pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")
+async def test_the_months_before_a_switch_are_not_checked(hass: HomeAssistant) -> None:
+    """A switch recorded on 1 July 2025: the bill's first half was billed
+    under the earlier contract, so its lines, and the year's, are not held
+    against this contract's cards, nor are those months' cards fetched."""
+    hass.states.async_set(_BILL_ENTITY, "2000.00", _attributes(BILL))
+    data = {**record_switch(dict(DATA), date(2025, 7, 1)), CONF_TARIFF_CARD_DATE: "2022-10-01"}
+    entry = await _setup(hass, data)
+    coordinator = entry.runtime_data
+    entity = _check_entity(hass, entry)
+    assert entity is not None
+    state = hass.states.get(entity)
+    assert state is not None
+    earlier = "billed under an earlier contract"
+    shown = [(line["status"], line["reason"]) for line in state.attributes["lines"]]
+    assert shown == [
+        (NOT_COMPARED, earlier),
+        (NOT_COMPARED, earlier),
+        (NOT_COMPARED, earlier),
+        (OK, None),
+        (OK, None),
+        (NOT_COMPARED, earlier),
+        (NOT_COMPARED, earlier),
+        (NOT_COMPARED, earlier),
+        (NOT_COMPARED, earlier),
+        (NOT_COMPARED, earlier),
+        (NOT_COMPARED, earlier),
+        (OFF, None),
+        (OFF, None),
+        (NOT_COMPARED, earlier),
+    ]
+    assert state.state == "2"
+    assert coordinator._bill_months() == [f"2025-{m:02d}" for m in range(7, 13)]
 
 
 @pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")
