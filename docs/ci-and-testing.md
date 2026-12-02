@@ -238,8 +238,8 @@ integration uses and checks:
   month was over (in October 2026 Luminus's and Eneco's came between the
   2nd and the 7th). A publication already looked at that runs later still
   is a notice until its allowance lapses (`_KNOWN_INDEX_DELAYS`:
-  TotalEnergies' TTF_M_RLP history, still the 17 September 2026 upload in
-  November, to 1 December), and fails from then on. A series with a month
+  TotalEnergies' TTF_M_RLP history, still the 17 September 2026 upload on
+  2 December, to 1 January 2027), and fails from then on. A series with a month
   missing between its first and newest value fails on the same row (`no
   value for ...`), since that month is priced on an earlier one's value,
   like a month not published yet. None of the archive's

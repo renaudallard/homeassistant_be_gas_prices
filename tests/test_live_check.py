@@ -1549,8 +1549,8 @@ def test_an_index_a_stand_in_covers_is_a_notice() -> None:
 
 
 def test_an_index_known_to_run_late_is_a_notice_until_its_allowance_lapses() -> None:
-    """TotalEnergies' gas history still ended at August 2026 on 5 November:
-    known, so reported and not filed, until 1 December. Another of its
+    """TotalEnergies' gas history still ended at August 2026 on 2 December:
+    known, so reported and not filed, until 1 January 2027. Another of its
     indices as late fails, and so does this one from that day."""
     extractor = _extractor("totalenergies")
     cards = [
@@ -1567,7 +1567,8 @@ def test_an_index_known_to_run_late_is_a_notice_until_its_allowance_lapses() -> 
         "totalenergies: index M": "fail",
         "totalenergies: index TTF_M_RLP": "notice",
     }
-    assert statuses(date(2026, 12, 1))["totalenergies: index TTF_M_RLP"] == "fail"
+    assert statuses(date(2026, 12, 31))["totalenergies: index TTF_M_RLP"] == "notice"
+    assert statuses(date(2027, 1, 1))["totalenergies: index TTF_M_RLP"] == "fail"
     (late,) = [
         c
         for c in lc._index_checks(extractor, table, cards, date(2026, 11, 5))

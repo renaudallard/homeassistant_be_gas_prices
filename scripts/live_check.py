@@ -206,7 +206,7 @@ _INDEX_LAG_BY_SUPPLIER = {"totalenergies": 2}
 # behind on that day is news again and fails.
 _KNOWN_INDEX_DELAYS: dict[tuple[str, str], tuple[date, str]] = {
     ("totalenergies", "TTF_M_RLP"): (
-        date(2026, 12, 1),
+        date(2027, 1, 1),
         "its history is still the upload of 17 September 2026, so the months "
         "after its last value are billed at that value, marked provisional",
     ),
