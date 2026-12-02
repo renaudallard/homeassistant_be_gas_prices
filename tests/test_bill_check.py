@@ -360,10 +360,16 @@ def test_a_sensor_showing_no_bill_checks_nothing() -> None:
 
 
 async def test_unreadable_lines_are_not_compared() -> None:
-    lines = [{"label": 3}, "x", _line("Consommation", *_Q1, "kWh", float("nan"))]
+    lines = [
+        {"label": 3},
+        "x",
+        _line("Consommation", *_Q1, "kWh", float("nan")),
+        # An integer no float holds, as JSON can carry.
+        {**_line("Consommation", *_Q1, "kWh", 0.0), "unit_price": 10**400},
+    ]
     check = check_bill({**_attributes(BILL), "lines": lines}, _rates_for(await _fetched_index()))
     assert check is not None
-    assert [line.status for line in check.lines] == [NOT_COMPARED] * 3
+    assert [line.status for line in check.lines] == [NOT_COMPARED] * 4
 
 
 def test_only_an_eneco_entry_checks_its_bill() -> None:

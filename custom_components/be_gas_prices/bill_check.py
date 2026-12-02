@@ -60,6 +60,7 @@ from typing import Any, Final
 
 from .bill import IndexValue
 from .const import CONF_BILL_ENTITY, CONF_SUPPLIER, SUPPLIER_ENECO
+from .providers._parse import finite_number
 from .providers._resolve import effective_excise, tier_for, vat_factor
 from .providers.base import SupplierSnapshot
 from .running_costs import months_between
@@ -231,12 +232,6 @@ def _text(value: Any) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _number(value: Any) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    return float(value) if math.isfinite(value) else None
-
-
 def _day(value: Any) -> date | None:
     try:
         return date.fromisoformat(_text(value))
@@ -257,7 +252,7 @@ def _check_line(raw: Any, rates_for: RatesFor, since: date | None) -> LineCheck:
     line: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
     unit = line.get("unit")
     unit = unit if isinstance(unit, str) else None
-    billed = _number(line.get("unit_price"))
+    billed = finite_number(line.get("unit_price"))
     start, end = _day(line.get("start")), _day(line.get("end"))
 
     def result(status: str, priced: float | None = None, reason: str | None = None) -> LineCheck:
