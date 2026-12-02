@@ -135,7 +135,8 @@ electricity cards that day.
   the delivery month's mean in c EUR/kWh. Known after the month, so
   `settled` is False, and the card prints the formula at a VNR estimate
   ("Weergegeven prijs op basis van de ingeschatte index (VNR methodologie):
-  6,24 c€/kWh"). That estimate is the `price`.
+  6,24 c€/kWh"). The printed price is the formula at that estimate, and
+  it is the `price`; the estimate checks the formula.
 - The factor changes from card to card: 1,025 from December 2025 to August
   2026, 1,014 in September 2026. March 2026 printed a base of 0,10 instead
   of 0,16.

@@ -27,9 +27,10 @@
 
 The table comes from scripts/refresh_postcodes.py (bpost's postcode list and
 Synergrid's DSO lookup per locality). A postcode can name several DSOs when
-its localities differ, or none where no locality has gas; the setup flow
-then asks. Part of a postcode can also be on a DSO no Belgian card prices
-(Baarle-Hertog's Enexis), which the setup flow warns about.
+its localities differ, and the setup flow then asks which, or none where no
+locality has gas, which the setup flow refuses. Part of a postcode can also
+be on a DSO no Belgian card prices (Baarle-Hertog's Enexis), which the setup
+flow warns about.
 """
 
 from __future__ import annotations

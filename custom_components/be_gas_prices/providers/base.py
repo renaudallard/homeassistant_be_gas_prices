@@ -36,6 +36,8 @@ Each supplier exposes a module under ``providers/`` that:
 
 No SUPPLIER EUR values live in Python source: every price, fee and
 coefficient in :class:`SupplierSnapshot` comes from that supplier's own card.
+The one exception is an index value a supplier's own bill corrects
+(``_BILLED_INDEX`` in eneco.py).
 The only typed-in figures are regulated ones set by law for the whole country,
 which live in ``const.py`` with the months they are known to cover.
 """

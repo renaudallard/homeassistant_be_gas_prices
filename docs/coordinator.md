@@ -88,8 +88,10 @@ cards (`issues.sync_issues`).
    the same for an earlier such contract of the year, once its card is
    held (`PeriodBilling.sheet_cards`).
 4. **Past months' cards** (`async_fill_month_cards`) for every closed month
-   the current contract supplied this year and the signing month (and the
-   signing day, for a supplier with `fetch_on_day`), and
+   the current contract supplied this year, a withdrawn contract's months
+   after its last card excepted (`published_months`), the signing month
+   (and the signing day, for a supplier with `fetch_on_day`) and the closed
+   months of the bill to check (`_bill_months`), and
    (`PeriodBilling.fill`) the earlier contracts' own, each from the card
    archive, else the supplier's archive (`MonthCardCache.card`). A signing
    day or month, and an earlier contract's month, is asked for once it is

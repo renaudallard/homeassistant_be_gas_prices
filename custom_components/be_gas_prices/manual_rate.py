@@ -29,9 +29,10 @@ A signing card is read from the supplier's or the project's archive, and when
 neither reaches the month, or the offer had figures of its own, the household
 can type them. They are laid over the energy leg the card gives, each on its
 own: a fixed contract's price, an indexed contract's factor and base, and the
-yearly fee. Typed excluding VAT the way formulas are printed, they are put on
-the card's VAT-inclusive basis here, at the residential rate of the month
-billed (vat_rates.py).
+yearly fee. The price, factor and base are typed excluding VAT the way
+formulas are printed, and put on the card's VAT-inclusive basis here, at the
+residential rate of the month billed (vat_rates.py); the fee is typed VAT
+included, as the form asks.
 """
 
 from __future__ import annotations

@@ -23,7 +23,7 @@ the contract end date keep their device class's icon.
 | `rolling_year_consumption` | kWh | The 365 days before today. |
 | `contract_end_date` | timestamp | Only with an end date set; removed when it is cleared. |
 | `potential_saving` | EUR | Only with the daily ranking on, removed when it is turned off: the cheapest contract's saving against the household's own (on the custom supplier, its typed card, quoted beside the ranking), the ranking as an attribute. |
-| `bill_check` | | Only with an Eneco bill named in the options (`bill_entity`), removed when it is cleared: how many lines of the bill the Eneco integration's last bill sensor shows are `off` (`bill_check.py`). Attributes: `issued`, `period_start`, `period_end` and `lines`, each with `label`, `section`, `start`, `end`, `unit`, `billed` and `priced` (EUR per unit before VAT), `status` (`ok`, `off`, `not_compared`) and `reason`; `lines` is kept out of the recorder. Unknown while that sensor shows no bill. |
+| `bill_check` | | Only on an Eneco entry with an Eneco bill named in the options (`bill_entity`), removed when it is cleared: how many lines of the bill the Eneco integration's last bill sensor shows are `off` (`bill_check.py`). Attributes: `issued`, `period_start`, `period_end` and `lines`, each with `label`, `section`, `start`, `end`, `unit`, `billed` and `priced` (EUR per unit before VAT), `status` (`ok`, `off`, `not_compared`) and `reason`; `lines` is kept out of the recorder. Unknown while that sensor shows no bill. |
 
 The running costs report `unknown` until a gas meter is readable. Right after
 a restart they show the figures they showed before it, without their per-month
@@ -56,6 +56,20 @@ keep what they show.
   returning the rows written per statistic, `current_year_cost`'s included.
   It is registered with `async_register_admin_service`, so a user who is not
   an administrator is refused; an automation, which has no user, is not.
+- `be_gas_prices.bill_cost` (`entry_id`, `start`, `end`), response only and
+  admin only (`bill_cost.py`): the closed days from `start` to `end` billed
+  as the running costs bill the year, on the current contract only, from 1
+  January two years back at the earliest. It answers `cost` (VAT included),
+  `kwh`, `days`, `days_on_record`, `first_day_on_record`, `covered` (the
+  day before `start` and `end` on record, and no total started over in
+  between), `annual_kwh`, `months_on_stand_in_card`, `provisional_months`
+  and each month's `kwh`, `days`, `energy`, `network`, `taxes`, `fixed` and
+  `total`. The Eneco integration reads `cost` and `covered`.
+- `be_gas_prices.energy_rate` (`entry_id`, `start`, `end`), response only
+  and admin only (`energy_rate.py`): the energy price of each month from
+  `start`'s to `end`'s, VAT included, up to 14 months after this one, as
+  `months[]` of `month`, `eur_per_kwh`, `provisional` and `stand_in_card`.
+  The Eneco integration reads `month` and `eur_per_kwh`.
 
 ## Repairs
 

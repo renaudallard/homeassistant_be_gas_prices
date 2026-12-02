@@ -77,8 +77,12 @@ reloads the entry.
   and the earlier changes stay. A change recorded with the wrong date is
   corrected by removing it and recording it again; a new one cannot be
   earlier than the last.
-- **Check an Eneco bill**: an entity selector limited to the sensors of the
-  `eneco_be` integration, meant for its last bill sensor; saved as
-  `bill_entity`, removed when the field is cleared. It prices nothing, so it
-  is left out of the settings digest (`_settings_digest`) that held figures,
-  the stored ranking and the history stamps are keyed on.
+- **Check an Eneco bill**: offered on an Eneco entry only. An entity
+  selector limited to the sensors of the `eneco_be` integration; any sensor
+  but its Last yearly bill (`*_last_bill`) is refused
+  (`eneco_bill_not_a_bill`), and so is an electricity meter's
+  (`eneco_bill_other_energy`). Saved as `bill_entity`, removed when the
+  field is cleared, and dropped by a move to another supplier. It prices
+  nothing, so it is left out of the settings digest (`_settings_digest`)
+  that held figures, the stored ranking and the history stamps are keyed
+  on.

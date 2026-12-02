@@ -62,8 +62,8 @@ card prints its price at the last known value and none is settled:
     ("0,1004 x TTF DAHW + 0,0000 x TTF 1-0-3 + 2,0204", the forward term
     weighted zero).
   - MaxxFlex on TTF DAH M, the mean over the delivery month.
-  - BasicFlex on TTF DAH RLP M, the same month weighted by the RLP load
-    profiles Synergrid publishes.
+  - BasicFlex on TTF DAH M since November 2026, on TTF DAH RLP M (the same
+    month weighted by the RLP load profiles Synergrid publishes) before.
 
 Luminus publishes every value in one PDF, titled by month ("Septembre 2026"),
 linked from its indexation page. It is a CMS asset whose id changes with each

@@ -94,7 +94,7 @@ reader does). Tests: `tests/test_belvus.py`, fixtures in
   check fails. Smart Plus refused: its text names neither the product nor the
   month, only the page header "Tariefkaart Particulier Gas 1", so nothing
   holds it to the card asked for.
-- May to October 2026 read.
+- May 2026 on read.
 
 ## Known quirks and card errors
 

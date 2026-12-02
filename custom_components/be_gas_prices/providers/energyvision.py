@@ -107,9 +107,10 @@ Card errors this reads as printed and does not correct:
   - The Flemish GS1JVG card of April 2026 prints the excise the law set
     from August (1,09286 / 1,18296) and no energy contribution.
   - EnergyVision's cards before February 2026 print no transport term at
-    all, so they are refused; Brusol's January 2026 card prints it and is
-    read. The Walloon GSG cards of December 2025 and February 2026 also
-    exist in Dutch (``WAL-nl``); the French February card is read.
+    all, so they give no DSO row and are read for their energy leg alone,
+    which prices a contract signed on one; Brusol's January 2026 card prints
+    it and is read whole. The Walloon GSG cards of December 2025 and February
+    2026 also exist in Dutch (``WAL-nl``); the French February card is read.
 """
 
 from __future__ import annotations
