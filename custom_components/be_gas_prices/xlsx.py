@@ -220,3 +220,21 @@ def rows(
             cells[cell.get("r", "").rstrip("0123456789")] = text.strip()
         out.append(cells)
     return out
+
+
+def column(row: dict[str, str], header: str) -> str | None:
+    """The column of ``row`` whose cell reads ``header``, or None."""
+    return next((key for key, text in row.items() if text == header), None)
+
+
+def labelled(texts: list[str], label: str) -> bool:
+    """Whether a cell of ``texts`` starts with ``label``."""
+    return any(text.strip().startswith(label) for text in texts)
+
+
+def number(text: str) -> float | None:
+    """The cell as a number, or None where it is none."""
+    try:
+        return float(text)
+    except ValueError:
+        return None

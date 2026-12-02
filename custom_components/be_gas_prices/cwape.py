@@ -330,8 +330,8 @@ def parse_grid(payload: bytes) -> GridNetwork | None:
         (
             (t1, t2)
             for row in rows
-            for t1 in (_column(row, "T1"),)
-            for t2 in (_column(row, "T2"),)
+            for t1 in (xlsx.column(row, "T1"),)
+            for t2 in (xlsx.column(row, "T2"),)
             if t1 is not None and t2 is not None
         ),
         None,
@@ -343,9 +343,9 @@ def parse_grid(payload: bytes) -> GridNetwork | None:
     serviced = False
     for row in rows:
         texts = list(row.values())
-        values = [_number(row.get(column, "")) for column in columns]
+        values = [xlsx.number(row.get(column, "")) for column in columns]
         if _NETWORK_CODE in texts:
-            if _PER_YEAR in texts and _labelled(texts, "Fixe"):
+            if _PER_YEAR in texts and xlsx.labelled(texts, "Fixe"):
                 fixed = values
             elif _PER_KWH in texts and any(_PIPED in text for text in texts):
                 rate = values
@@ -380,18 +380,3 @@ def parse_grid(payload: bytes) -> GridNetwork | None:
             metering_per_year=0.0,
         ),
     )
-
-
-def _column(row: dict[str, str], header: str) -> str | None:
-    return next((column for column, text in row.items() if text == header), None)
-
-
-def _labelled(texts: list[str], label: str) -> bool:
-    return any(text.strip().startswith(label) for text in texts)
-
-
-def _number(text: str) -> float | None:
-    try:
-        return float(text)
-    except ValueError:
-        return None

@@ -307,8 +307,8 @@ def parse_area_network(payload: bytes, year: int) -> SheetNetwork | None:
         (
             (t1, t2)
             for row in rows
-            for t1 in (_column(row, "T1"),)
-            for t2 in (_column(row, "T2"),)
+            for t1 in (xlsx.column(row, "T1"),)
+            for t2 in (xlsx.column(row, "T2"),)
             if t1 is not None and t2 is not None
         ),
         None,
@@ -324,12 +324,12 @@ def parse_area_network(payload: bytes, year: int) -> SheetNetwork | None:
         if any(text.startswith("Opmerkingen") for text in texts):
             break
         unit = _PER_KWH if _PER_KWH in texts else _PER_YEAR if _PER_YEAR in texts else None
-        values = [_number(row.get(column, "")) for column in columns]
-        if unit == _PER_YEAR and _labelled(texts, "Vaste term") and fixed is None:
+        values = [xlsx.number(row.get(column, "")) for column in columns]
+        if unit == _PER_YEAR and xlsx.labelled(texts, "Vaste term") and fixed is None:
             fixed = values
-        elif unit == _PER_KWH and _labelled(texts, "Proportionele term"):
+        elif unit == _PER_KWH and xlsx.labelled(texts, "Proportionele term"):
             proportional = values
-        elif unit == _PER_YEAR and _labelled(texts, _FEE_LABEL):
+        elif unit == _PER_YEAR and xlsx.labelled(texts, _FEE_LABEL):
             fee = values[0]
         elif unit == _PER_KWH and proportional is not None:
             seen_charge = seen_charge or any(value is not None for value in values)
@@ -356,21 +356,6 @@ def parse_area_network(payload: bytes, year: int) -> SheetNetwork | None:
         t2_proportional=t2_kwh,
         metering_per_year=round(fee, 2),
     )
-
-
-def _column(row: dict[str, str], header: str) -> str | None:
-    return next((column for column, text in row.items() if text == header), None)
-
-
-def _labelled(texts: list[str], label: str) -> bool:
-    return any(text.strip().startswith(label) for text in texts)
-
-
-def _number(text: str) -> float | None:
-    try:
-        return float(text)
-    except ValueError:
-        return None
 
 
 def held_table() -> dict[str, float]:
