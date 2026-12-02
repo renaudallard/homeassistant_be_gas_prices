@@ -43,7 +43,9 @@ reads, with pypdf:
     "**€c7,67/kWh"; the Belvus layout puts the figure on the line above its
     "**".
   - the formula "(TTF_RLP x 1) + €15/MWh", excluding VAT, the index in EUR/MWh.
-    The card states no VAT rate, so it is grossed up at the residential rate.
+    Evident Energie's December 2026 card states its term in c EUR/kWh,
+    "(TTF_RLP x 1) + €c1,3/kWh". The card states no VAT rate, so it is
+    grossed up at the residential rate.
   - the excise bands and the energy contribution, VAT inclusive.
   - databeheer and transport, printed once for every Fluvius area: a lone
     "18,92 0,165" line out of a merged cell on the template, "€ 18,92/jaar"
@@ -131,8 +133,11 @@ _FEE_END_RE = re.compile("[€\n]")
 _LAST_KNOWN_PRICE_RE = re.compile(
     r"\*\*\s*€c\s*(\d+,\d+)\s*/kWh|^(\d+,\d+)[ \t]*\n\*\*[ \t]*$", re.MULTILINE
 )
+# "(TTF_RLP x 1) + €13/MWh", or "(TTF_RLP x 1) + €c1,3/kWh" on Evident
+# Energie's card from December 2026.
 _FORMULA_RE = re.compile(
-    r"\(\s*TTF_RLP\s*[x×]\s*(\d+(?:,\d+)?)\s*\)\s*\+\s*€\s*(\d+(?:,\d+)?)\s*/MWh"
+    r"\(\s*TTF_RLP\s*[x×]\s*(\d+(?:,\d+)?)\s*\)\s*\+\s*€\s*"
+    r"(?:(\d+(?:,\d+)?)\s*/MWh|c\s*(\d+(?:,\d+)?)\s*/kWh)"
 )
 
 
@@ -147,9 +152,13 @@ def _energy(text: str, label: str) -> IndexedRates:
     # The card prints the formula and its last price excluding VAT and states
     # no rate: grossed by the residential one, which the month billed moves.
     vat = 1.0 + VAT_RATE_REDUCED
+    if formula.group(2) is not None:
+        base = to_float(formula.group(2)) / 1000.0
+    else:
+        base = to_float(formula.group(3)) / 100.0
     return IndexedRates(
         factor=to_float(formula.group(1)) / 1000.0 * vat,
-        base=to_float(formula.group(2)) / 1000.0 * vat,
+        base=base * vat,
         index=INDEX,
         price=to_float(price.group(1) or price.group(2)) / 100.0 * vat,
         yearly_fixed_fee=to_float(fee.group(1)),

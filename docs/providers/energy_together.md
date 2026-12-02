@@ -80,7 +80,9 @@ Comfortflex (Marktflex), Smappee's Lite, Smart and Sunplus (Variabel Smiles).
   ("laatst gekende waarde van TTF-DAM 8/2026: €61,72903/MWh"). `price` is the
   "**" figure x 1,06.
 - Formula: "Formule (TTF_RLP x 1) + €15/MWh", excluding VAT, the index in
-  EUR/MWh: factor = 1 / 1000 x 1,06, base = 15 / 1000 x 1,06 (EUR/kWh). The
+  EUR/MWh: factor = 1 / 1000 x 1,06, base = 15 / 1000 x 1,06 (EUR/kWh).
+  Evident's December 2026 card states the term in c€/kWh, "(TTF_RLP x 1) +
+  €c1,3/kWh", read as 13 EUR/MWh. The
   card states no VAT rate, so the gross-up uses `const.VAT_RATE_REDUCED` and
   `card_vat_rate` is None.
 - Taxes: "Bijzondere accijns op Energie < 12.000 kWh €c0,8724", "> 12.000 kWh
@@ -184,6 +186,9 @@ printing it: those months are months with no card.
   4,51 c€/kWh and Prijspunten's July card states 45,076. Their "**" price for
   July is therefore June's again. The index table reprices the month.
 - Evident's August 2026 card reads "TTF-DAM 7/2036".
+- Evident's December 2026 card restates its 13 EUR/MWh as "€c1,3/kWh", but
+  its "**" 9,00 c€/kWh is November's 88,65214 plus 1,3 EUR/MWh; the formula
+  as printed gives 10,17. The formula is read as printed and billed.
 - Transport is labelled "€c/kW jaar"; the figure is c€/kWh.
 
 ## Tests
@@ -197,7 +202,8 @@ printing it: those months are months with no card.
   rows against the regulator's figures by position.
 - `test_the_label_limburg_carries_halle_vilvoorde`,
   `test_power2you_prints_three_decimals`: individual rows.
-- `test_levies_are_read_as_printed`, `test_august_card_and_evident_typo`.
+- `test_levies_are_read_as_printed`, `test_august_card_and_evident_typo`,
+  `test_evident_december_card_states_its_term_in_cents`.
 - `test_a_card_with_the_2025_table_is_refused`: a December 2025 card, whose
   rows carry their own labels' figures.
 - Refusals: another product's card, relabelled rows, a lost formula,

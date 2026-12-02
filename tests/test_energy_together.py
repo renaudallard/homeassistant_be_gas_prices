@@ -214,6 +214,24 @@ def test_august_card_and_evident_typo() -> None:
     assert nova.energy.at(53.07468) == pytest.approx(0.0681 * VAT, abs=0.00005 * VAT)
 
 
+def test_evident_december_card_states_its_term_in_cents() -> None:
+    """Evident's December 2026 card prints "(TTF_RLP x 1) + €c1,3/kWh", the
+    13 EUR/MWh of its cards before. Its "**" 9,00 is the index plus 1,3
+    EUR/MWh, so it is read as printed and the formula is billed."""
+    snap = _parse("evident", "Tariefkaart_Flexi_Gas_2026-12.pdf", "evident_flexi")
+    assert snap.publication_label == "2026-12"
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.formula == "(TTF_RLP x 1) + €c1,3/kWh"
+    assert energy.factor == pytest.approx(1.0 / 1000.0 * VAT)
+    assert energy.base == pytest.approx(13.0 / 1000.0 * VAT)
+    assert energy.price == pytest.approx(0.0900 * VAT)
+    assert energy.yearly_fixed_fee == pytest.approx(60.0)
+    text = fixture_text("evident", "Tariefkaart_Flexi_Gas_2026-12.pdf")
+    assert last_known_index(text) == (date(2026, 11, 1), pytest.approx(88.65214))
+    assert energy.at(88.65214) == pytest.approx(0.10165 * VAT, abs=0.00005 * VAT)
+
+
 def _crafted_card_path() -> object:
     return et.current_card_path("<h3>" * 20000, et._CONTRACTS_BY_ID["servolt_control"])
 
