@@ -150,7 +150,7 @@ from ._pdf import (
     fetch_text,
     head_freshness_key,
     head_or_raise,
-    is_transient_fetch_error,
+    is_not_filed_error,
 )
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
 from ._validity import card_or_none, end_of_month, made_by, month_card
@@ -343,6 +343,10 @@ async def _read_in_force(
     return None if url is None else await _read(session, contract.contract_id, region, url)
 
 
+class _UnreadTitle(ExtractorError):
+    """A variable version whose title the module does not read."""
+
+
 async def _titled_versions(
     session: aiohttp.ClientSession, contract: _ContractDef
 ) -> AsyncIterator[tuple[str, date]]:
@@ -352,8 +356,11 @@ async def _titled_versions(
     Walks down from the version the listing links, :data:`_MAX_VERSIONS` of
     them at most, reading each title with pypdf, several times faster than
     the layout reader. A number Bolt skipped (Plenty has no 12) answers 404
-    and is passed over; a title the module does not read stops the walk,
-    since the older versions are of the older template too.
+    and is passed over. Any other failure to fetch raises, a web page served
+    in a card's place included, since a walk past it would keep an older
+    version for good. A title the module does not read raises
+    :class:`_UnreadTitle`, which stops the walk, since the older versions are
+    of the older template too.
     """
     newest = int(await _current_suffix(session, contract))
     for version in range(newest, max(newest - _MAX_VERSIONS, 0), -1):
@@ -361,10 +368,14 @@ async def _titled_versions(
         try:
             text = await fetch_pdf_text(session, url, timeout=_PDF_TIMEOUT)
         except ExtractorError as err:
-            if is_transient_fetch_error(str(err)):
+            if not is_not_filed_error(str(err)):
                 raise
             continue
-        yield url, _card_month(text, contract)
+        try:
+            titled = _card_month(text, contract)
+        except ExtractorError as err:
+            raise _UnreadTitle(str(err)) from err
+        yield url, titled
 
 
 async def _url_in_force(
@@ -399,10 +410,10 @@ async def _read_on_day(
             elif titled < month:
                 earlier = url
                 break
-    except ExtractorError as err:
+    except _UnreadTitle:
         # A title not read ends the walk: below the month's versions it is
         # one of the older template (Bolt still serves version 10).
-        if is_transient_fetch_error(str(err)) or not named:
+        if not named:
             raise
     if len(named) > 1:
         belgium = await dt_util.async_get_time_zone(_BELGIUM)

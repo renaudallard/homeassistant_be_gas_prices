@@ -184,8 +184,13 @@ the layout reader is used here too. Index name: `ZTP-RLP-M`.
   - `fetch_on_day` reads the newest upload made by the day signed, the
     tariff card date, and the earliest upload of all where every one came
     later (a card published after its month began).
-  - An upload that does not read or names another month leaves the one
-    before it. Where an upload bears no Last-Modified, or one that is no
+  - An upload that names another month, or answers 404 or 410 since it
+    was listed, leaves the one before it. One that does not read or parse,
+    a web page served in its place included, gives the month or the day no
+    card for now, which the month cache asks again a day later, rather than
+    an older upload kept for good; a transient failure raises, so it is
+    asked again at the next tick.
+    Where an upload bears no Last-Modified, or one that is no
     date in Belgium (the last hour of year 9999), nothing tells which was
     in force: every upload is tried, each folder in the listing's order,
     its newest name first.
@@ -198,8 +203,8 @@ the layout reader is used here too. Index name: `ZTP-RLP-M`.
   GS1JVG card as "GSG 12/2025", a 404 for "EBM gas 03/2026", and for
   August 2026 in Wallonia the `_0` re-upload that has no connection fee.
 
-A card that does not parse or names another month moves on to the next
-candidate; a transient failure raises. Readable months: January 2026 on
+A card that names another month, or a name nothing is filed under, moves
+on to the next candidate; any other failure raises. Readable months: January 2026 on
 in Brussels, February 2026 on in Flanders and Wallonia, less the cards
 refused below; the months before are read for their energy leg only.
 

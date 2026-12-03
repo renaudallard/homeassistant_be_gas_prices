@@ -273,8 +273,12 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   end of that month. It walks down from the version the listing links, 36
   versions at most (`_MAX_VERSIONS`, three years at one a month), reading
   titles with pypdf (about 9 s a card on a Raspberry Pi, against 40
-  to 45 s for the layout reader), passes over a number that fails to download, and stops at a title
-  it does not read. A transient failure raises. Only the chosen card is read
+  to 45 s for the layout reader), passes over a number that answers 404 or
+  410, and stops at a title it does not read. Any other failure to download
+  a version, a web page served in its place included, ends the walk
+  without a card, so the month or the signing day has none for now and is
+  asked again a day later rather than taken off an older version for good;
+  a transient failure raises. Only the chosen card is read
   with the layout reader; when it does not parse, the month has no card. The
   month cache keeps a closed month's card, so the walk runs once for a month
   that has one. A month with none is asked again the next day, and one fill
@@ -334,7 +338,9 @@ pays pdfplumber's 45 s on a Raspberry Pi):
   formula heading restated in c€/kWh or TVAC, or without its unit, refused.
 - The version walk: September takes version 13; July takes the June card,
   version 12, passing over a missing number; a title not read stops the
-  walk; a transient failure raises; a listing linking version 1000 costs 36
+  walk; a transient failure raises, and a version served as a web page
+  gives a month and a signing day no card rather than the version below it;
+  a listing linking version 1000 costs 36
   downloads, not a thousand. A signing day in June takes version 11 up to
   the 21st and version 12 from the 22nd (the real version 11); a month of
   one version asks for no upload date.

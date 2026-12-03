@@ -874,6 +874,44 @@ async def test_a_signing_day_in_a_month_of_one_version_reads_it_unheaded() -> No
     head.assert_not_called()
 
 
+async def test_a_version_that_does_not_read_is_no_month_before_it() -> None:
+    """Version 12, June's, served as a web page: the month is not taken
+    off version 11, which would be kept for good, but has no answer and
+    is asked again; a number Bolt did not publish is still passed over."""
+    page = ExtractorError(f"expected a PDF at {_VAR_URL.format(12)}, got a web page")
+    snap, titles, layout = await _variable_month(
+        {14: _VAR_14, 12: page, 11: _VAR_11}, date(2026, 7, 1)
+    )
+    assert snap is None
+    assert [c.args[1] for c in titles.call_args_list] == [
+        _VAR_URL.format(14),
+        _VAR_URL.format(13),
+        _VAR_URL.format(12),
+    ]
+    layout.assert_not_called()
+
+
+async def test_a_signing_day_with_a_version_that_does_not_read_has_no_card() -> None:
+    """Of June's two versions, the 22nd's does not read: a day signed then
+    is not priced on version 11 for good but has no card for now, and is
+    asked again."""
+    page = ExtractorError(f"expected a PDF at {_VAR_URL.format(12)}, got a web page")
+    titles = _versions({14: _VAR_14, 13: _VAR_13, 12: page, 11: _VAR_11, 10: _FIX_202609})
+    with (
+        patch.object(
+            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202610))
+        ),
+        patch.object(bolt, "fetch_pdf_text", titles),
+        patch.object(bolt, "fetch_pdf_text_layout", layout := AsyncMock()),
+        patch.object(bolt, "head_or_raise", AsyncMock()),
+    ):
+        snap = await bolt.fetch_on_day(
+            AsyncMock(), "bolt_variable", REGION_WALLONIA, date(2026, 6, 25)
+        )
+    assert snap is None
+    layout.assert_not_called()
+
+
 async def test_a_title_not_read_stops_the_walk() -> None:
     snap, titles, layout = await _variable_month({14: _VAR_14, 13: _FIX_202609}, date(2026, 7, 1))
     assert snap is None

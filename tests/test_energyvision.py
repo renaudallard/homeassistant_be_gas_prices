@@ -1070,7 +1070,7 @@ async def test_uploads_without_a_date_are_read_in_the_order_asked(stamp: str) ->
 
     async def text(_session: object, url: str) -> str:
         read.append(url.removeprefix(_FILES))
-        raise ExtractorError("EnergyVision: energy price not found")
+        raise ExtractorError(f"HTTP 404 fetching {url}")
 
     stamps = dict.fromkeys(names, "Wed, 04 Nov 2026 11:28:55 GMT") | {names[2]: stamp}
     with (
@@ -1119,10 +1119,42 @@ async def test_an_upload_s_day_is_the_one_in_belgium() -> None:
     assert tenth is not None and tenth.source_url.endswith("EV-1126-GS1JVG-nl_1.pdf")
 
 
-async def test_an_upload_that_does_not_read_leaves_the_one_before_it() -> None:
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "EnergyVision: energy price not found",
+        "expected a PDF at https://x/card.pdf, got a web page",
+    ],
+)
+async def test_an_upload_that_does_not_read_is_asked_again(failure: str) -> None:
+    """A card that does not read, or a web page served in its place, may be
+    a passing fault: the month and the day have no card for now, which the
+    month cache asks again a day later, rather than being kept for good on
+    the upload before it."""
+
     async def text(session: object, url: str) -> str:
         if url.endswith("_1.pdf"):
-            raise ExtractorError("EnergyVision: energy price not found")
+            raise ExtractorError(failure)
+        return await _november_fixed(session, url)
+
+    with (
+        patch.object(energyvision, "head_or_raise", _dated(_NOVEMBER_FIXED)),
+        patch.object(energyvision, "fetch_pdf_text_layout", text),
+    ):
+        month = await energyvision.fetch_for_month(
+            AsyncMock(), _GS1JVG, REGION_FLANDERS, date(2026, 11, 1)
+        )
+        day = await energyvision.fetch_on_day(
+            AsyncMock(), _GS1JVG, REGION_FLANDERS, date(2026, 11, 20)
+        )
+    assert month is None
+    assert day is None
+
+
+async def test_an_upload_gone_since_it_was_listed_leaves_the_one_before_it() -> None:
+    async def text(session: object, url: str) -> str:
+        if url.endswith("_1.pdf"):
+            raise ExtractorError(f"HTTP 404 fetching {url}")
         return await _november_fixed(session, url)
 
     with (

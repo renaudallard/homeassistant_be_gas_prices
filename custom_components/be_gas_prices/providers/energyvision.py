@@ -165,11 +165,12 @@ from ._pdf import (
     head_freshness_key,
     head_or_raise,
     is_missing_card_error,
+    is_not_filed_error,
     on_site,
     printed_vat_rate,
 )
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
-from ._validity import end_of_month, made_by, month_card
+from ._validity import card_or_none, end_of_month, made_by
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -532,9 +533,11 @@ async def _fetch_in_force(
 ) -> SupplierSnapshot | None:
     """The card of ``day``'s month in force on ``day``, or None.
 
-    A name that does not resolve, a card that does not parse and a card for
-    another month all move on to the next candidate; a transient failure
-    raises so the month cache retries the month.
+    A name nothing is filed under (404 or 410) and a card for another month
+    move on to the next candidate. Any other failure raises, a card that
+    does not read or parse included, rather than an older upload being
+    taken and kept for good: the month or the day has no card for now and
+    is asked again.
 
     EnergyVision has uploaded a card again within its month at another
     price, the one-year fixed card of November 2026 on the 10th and of March
@@ -567,8 +570,16 @@ async def _fetch_in_force(
             uploads = [upload for found in places for upload in reversed(found)]
             names += made_by(uploads, day, belgium, or_earliest=number == 1)
     for name in names:
-        snapshot = await month_card(_read(session, contract_id, region, name), first)
-        if snapshot is not None:
+        try:
+            snapshot = await _read(session, contract_id, region, name)
+        except ExtractorError as err:
+            # Only a name nothing is filed under moves on: a card that does
+            # not read may be a passing fault, and the one before it would
+            # be kept for the month or the day for good.
+            if not is_not_filed_error(str(err)):
+                raise
+            continue
+        if snapshot.valid_until == end_of_month(first.year, first.month):
             return snapshot
     return None
 
@@ -581,17 +592,20 @@ async def fetch_for_month(
 ) -> SupplierSnapshot | None:
     """The card published for ``year_month``, or None: the one in force on
     its last day (:func:`_fetch_in_force`), which is the card :func:`fetch`
-    read while the month ran."""
+    read while the month ran. A card that does not read gives None, which
+    the month cache asks again a day later, and a transient failure raises
+    so it asks again at the next tick."""
     last = end_of_month(year_month.year, year_month.month)
-    return await _fetch_in_force(session, contract_id, region, last)
+    return await card_or_none(_fetch_in_force(session, contract_id, region, last))
 
 
 async def fetch_on_day(
     session: aiohttp.ClientSession, contract_id: str, region: str, day: date
 ) -> SupplierSnapshot | None:
     """The card in force on ``day``, for a contract signed that day in a
-    month whose card was uploaded again (:func:`_fetch_in_force`)."""
-    return await _fetch_in_force(session, contract_id, region, day)
+    month whose card was uploaded again (:func:`_fetch_in_force`), or None
+    as :func:`fetch_for_month` gives it."""
+    return await card_or_none(_fetch_in_force(session, contract_id, region, day))
 
 
 _INDEX_PDF_RE = re.compile(r"EV-\d{4}-Indexatieparameters-nl")

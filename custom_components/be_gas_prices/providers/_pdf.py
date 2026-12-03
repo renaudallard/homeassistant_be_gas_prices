@@ -157,6 +157,16 @@ def is_missing_card_error(message: str) -> bool:
     return _WEB_PAGE_INSTEAD_OF_CARD.match(message) is not None
 
 
+def is_not_filed_error(message: str) -> bool:
+    """Whether an ExtractorError message says nothing is filed at the
+    address: a 404 or a 410. A walk over a supplier's uploads or versions
+    moves past such a name alone. A web page served in the card's place, a
+    card that does not read or one that does not parse may be a passing
+    fault, and a walk that moved past it would keep the card before it for
+    good."""
+    return message.startswith("HTTP ") and is_missing_card_error(message)
+
+
 # How much of an address, or of an error, a message shows. A link read off a
 # page can be as long as the page, and aiohttp's error for a malformed answer
 # quotes the whole chunk the server sent; a message reaches last_error, the
