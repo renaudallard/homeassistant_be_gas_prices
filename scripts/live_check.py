@@ -222,8 +222,13 @@ _KNOWN_INDEX_DELAYS: dict[tuple[str, str], tuple[date, str]] = {
 # on it for the run instead.
 GIVE_UP_AFTER = 3
 # How far apart two suppliers' values of one index may be, in EUR/MWh: they
-# print it to one, two or three decimals, rounded or cut off.
-_INDEX_TOLERANCE = 0.1
+# print it to one, two or three decimals, rounded or cut off, and a card
+# made before its month began can state the month just closed before it
+# settled: November 2026's read 88,54 on Trevion's December card and 88,5
+# on energie.be's page, where Belvus's card, Bolt's and OCTA+'s tables give
+# 88,652. A value ten times off or filed under another month is still far
+# outside it.
+_INDEX_TOLERANCE = 0.2
 # How far the index a card's price implies may be from the publication's
 # value for the card's month or the three before it, as a ratio either way.
 # On the card archive's indexed rows of January 2024 to November 2026 the

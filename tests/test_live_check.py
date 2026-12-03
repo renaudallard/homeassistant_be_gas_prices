@@ -1455,17 +1455,32 @@ def test_a_value_that_leaves_its_index_s_group_fails() -> None:
 
 def test_the_month_just_closed_can_still_move_in_the_first_two_days() -> None:
     """Bolt's value for October 2026 read 87,87 on 1 November and 88,06 on
-    the 2nd: a notice on those days, and only for that month."""
-    moving = {"2026-08": 61.72, "2026-09": 75.35, "2026-10": 87.87}
+    the 2nd: a value of the month just closed further apart than that is a
+    notice on those days, and only for that month."""
+    moving = {"2026-08": 61.72, "2026-09": 75.35, "2026-10": 87.5}
     tables = _publishing("belvus", "evident", "trevion", trevion=moving)
     status, detail = _same_index_rows(tables, date(2026, 11, 2))["trevion"]
     assert status == "notice"
     assert detail.endswith("; the month's value can still move")
     assert _same_index_rows(tables, date(2026, 11, 3))["trevion"][0] == "fail"
-    older = {"2026-08": 61.72, "2026-09": 75.0, "2026-10": 87.87}
+    older = {"2026-08": 61.72, "2026-09": 75.0, "2026-10": 87.5}
     tables = _publishing("belvus", "evident", "trevion", trevion=older)
     status, detail = _same_index_rows(tables, date(2026, 11, 2))["trevion"]
     assert (status, detail.partition(":")[0]) == ("fail", "2026-09")
+
+
+def test_a_value_stated_before_the_month_settled_reads_alike() -> None:
+    """November 2026's TTF_RLP read 88,652 on Belvus's December card, 88,54
+    on Trevion's and 88,5 on energie.be's page: the last two stated before
+    the month settled, the same index all the same."""
+    today = date(2026, 12, 3)
+    printed = {
+        "belvus": {"2026-10": 88.059, "2026-11": 88.652},
+        "trevion": {"2026-10": 88.05, "2026-11": 88.54},
+        "energiebe": {"2026-10": 88.1, "2026-11": 88.5},
+    }
+    rows = _same_index_rows(_publishing(*printed, **printed), today)
+    assert {status for status, _detail in rows.values()} == {"ok"}
 
 
 def test_an_index_two_readers_or_fewer_publish_has_nothing_to_be_held_against() -> None:

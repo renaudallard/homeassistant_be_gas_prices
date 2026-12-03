@@ -273,20 +273,23 @@ integration uses and checks:
   in every month both give. That is one group, TTF_RLP at Belvus,
   energie.be, Trevion and the six Energy Together brands, which share a
   reader and count once: never more than 0,1 apart from December 2024 to
-  October 2026 (88,059, 88,05 and 88,0 for October). A value more than 0,1
-  from every other reader's, in a month two or more of them give, fails; on
-  the first two days of a month, for the month just closed, it is a notice,
-  since that value can still move (Bolt's for October 2026 read 87,87 on 1
-  November and 88,06 on the 2nd). On each of the 16 versions the archive
-  kept of its tables, 1 October to 4 November 2026, every row passes. Bolt's
-  TTF and OCTA+'s TTF RLP M give the same values today and are left out for
-  the months they did not: Bolt's was the series Elegant publishes as
-  TTFDAM until August 2025, and OCTA+'s February 2025 reads 50,272 for
-  51,27. Three more pairs agree in every month (EBEM's ZTP-RLP0 and
-  Elegant's TTFDAM with TotalEnergies' ZTP_M_RLP and TTF_M_RLP, Eneco's
-  TTFDAW-RLP-M with Luminus's TTF DAH RLP M), but two series that part do
-  not say which one left. A series in no group has no such row, so a value
-  ten times off in Luminus's TTF DAH M still passes;
+  October 2026 (88,059, 88,05 and 88,0 for October). The tolerance is 0,2,
+  since a card made before its month began can state the month just closed
+  before it settled: November 2026 read 88,652 on Belvus's December card, as
+  Bolt's and OCTA+'s tables give it, 88,54 on Trevion's and 88,5 on
+  energie.be's page. A value more than 0,2 from every other reader's, in a
+  month two or more of them give, fails; on the first two days of a month,
+  for the month just closed, it is a notice, since that value can still move
+  (Bolt's for October 2026 read 87,87 on 1 November and 88,06 on the 2nd).
+  On each of the 16 versions the archive kept of its tables, 1 October to 4
+  November 2026, every row passes. Bolt's TTF and OCTA+'s TTF RLP M give the
+  same values today and are left out for the months they did not: Bolt's was
+  the series Elegant publishes as TTFDAM until August 2025, and OCTA+'s
+  February 2025 reads 50,272 for 51,27. Three more pairs agree in every
+  month (EBEM's ZTP-RLP0 and Elegant's TTFDAM with TotalEnergies' ZTP_M_RLP
+  and TTF_M_RLP, Eneco's TTFDAW-RLP-M with Luminus's TTF DAH RLP M), but two
+  series that part do not say which one left. A series in no group has no
+  such row, so a value ten times off in Luminus's TTF DAH M still passes;
 - every supplier's list of the products it sells (`discover`: Frank's terms
   page, Eneco's and Mega's card listings, OCTA+'s tariff page) names the
   contracts registered for it, a withdrawn one left out: a product no contract is fails `<supplier>/catalog: no new products`,
