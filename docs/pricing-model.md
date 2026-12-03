@@ -84,8 +84,8 @@ its own month only; another month priced on it is provisional.
 Which card's leg (`bill.contract_leg`): the card of month M by default, or
 the signing card when the entry names a contract start date or a tariff card
 date and the contract is fixed or indexed. Where the supplier reissues its
-card within a month (Elegant's Zeker & Vast, EnergyVision's uploads from
-November 2026), the signing card is the one in force on the tariff card
+card within a month (Elegant's Zeker & Vast, EnergyVision's uploads), the
+signing card is the one in force on the tariff card
 date, once that day is over in Belgium, whatever zone Home Assistant keeps:
 the card found for a day is kept for good, and one uploaded later that day
 would never be read. A variable price is

@@ -116,8 +116,11 @@ this integration prices like any other.
   and 7,43. Without a day, March is the second card of each: the one in
   force when the month ended. EnergyVision uploaded its one-year fixed card
   of November 2026 again on the 10th: 9,95 c€/kWh up to 9 November and 9,20
-  from the 10th. The tariff card date picks the upload made by that day;
-  without one, a month is priced on its last upload.
+  from the 10th, and of March 2026 on the 2nd: 4,35 in Flanders and 3,94 in
+  Wallonia on the 1st, 4,77 from the 2nd. The tariff card date picks the
+  upload made by that day; without one, a month is priced on the last
+  upload made within it, of the card's latest version where EnergyVision
+  numbered a second one.
 - **Changed contract during the year?** Record the switch and each contract is
   billed on its own supplier's cards for its own days. A contract that
   counted the year from its start still opens the year there. A switch
@@ -350,31 +353,31 @@ runtime dependencies; Home Assistant installs them from the manifest.
    blank to pick both yourself. A postcode with no gas network is refused.
 2. **Supplier** and **contract**, with an optional **contract start date**:
    it prices a fixed or indexed contract on the card of the month supply
-   started, and can be neither in the future nor before a change of
-   contract recorded on the entry. The folded **Advanced** section holds
-   what most households leave alone: a **tariff card date**, the day you
-   signed, when you signed on another month's card or on a card reissued
-   within its month (Elegant's fixed card, Bolt's and OCTA+'s fixed cards
-   of March 2026, Bolt's variable cards of June 2026, EnergyVision's of 10
+   started, and can be neither in the future nor before a change of contract
+   recorded on the entry. The folded **Advanced** section holds what most
+   households leave alone: a **tariff card date**, the day you signed, when
+   you signed on another month's card or on a card reissued within its month
+   (Elegant's fixed card, Bolt's and OCTA+'s fixed cards of March 2026,
+   Bolt's variable cards of June 2026, EnergyVision's of 2 March and 10
    November 2026), not a day to come (a TotalEnergies renewal is priced on
    the card of three months before it, so give a day of that month), the
    **end date** for a renewal reminder, counting this year's cost from the
-   contract start, and a switch to type the figures of your contract
-   when they differ from the card or the card cannot be reached. Picking
-   another supplier or region in the settings empties these dates and
-   figures, since the new contract was signed on none of them, except a
-   start date on the day of a change of contract recorded this year. That
-   is also how a contract that started on 1 January is set, since a change
-   of contract cannot be recorded on that day. Another product of the same
-   supplier does the same with the figures and with every date left as
-   shown; a date you change is kept, and a start date you change keeps
-   counting this year's cost from it. An Eneco Flex bill is priced on the
-   card it names after "Carte tarifaire version: 01YYMM", which can be years
-   older than this month's (012210 is October 2022): set the tariff card date
-   to a day of that month, the one the `card_month` attribute of the tariff
-   card sensor of the
-   [Eneco Belgium](https://github.com/renaudallard/homeassistant_eneco)
-   integration gives too. Its cards before April 2022 are not read.
+   contract start, and a switch to type the figures of your contract when
+   they differ from the card or the card cannot be reached. Picking another
+   supplier or region in the settings empties these dates and figures, since
+   the new contract was signed on none of them, except a start date on the
+   day of a change of contract recorded this year. That is also how a
+   contract that started on 1 January is set, since a change of contract
+   cannot be recorded on that day. Another product of the same supplier does
+   the same with the figures and with every date left as shown; a date you
+   change is kept, and a start date you change keeps counting this year's
+   cost from it. An Eneco Flex bill is priced on the card it names after
+   "Carte tarifaire version: 01YYMM", which can be years older than this
+   month's (012210 is October 2022): set the tariff card date to a day of
+   that month, the one the `card_month` attribute of the tariff card sensor
+   of the [Eneco
+   Belgium](https://github.com/renaudallard/homeassistant_eneco) integration
+   gives too. Its cards before April 2022 are not read.
 3. **Network operator**, only asked without a postcode and outside
    Brussels. The expert custom supplier then asks for the figures of your
    card: the energy price and fee, then your network operator's terms, the

@@ -657,6 +657,23 @@ async def test_probe_follows_the_current_card() -> None:
     assert down is None
 
 
+async def test_the_probe_asks_where_the_listing_s_script_stops() -> None:
+    """Each version in the first place that holds it, as the script finds
+    it, and the second version in both upload folders: every upload is
+    asked only for the card in force on a day."""
+    head = _uploads("2026-12/EV-1226-GS1JVG-nl.pdf", root=_FILES)
+    with freeze_time(datetime(2026, 12, 3, 10)), patch.object(energyvision, "head_or_raise", head):
+        key = await energyvision.probe(AsyncMock(), _GS1JVG, REGION_FLANDERS)
+    assert key == f"{_FILES}2026-12/EV-1226-GS1JVG-nl.pdf stamp of 2026-12/EV-1226-GS1JVG-nl.pdf"
+    assert [call.args[1].removeprefix(_FILES) for call in head.call_args_list] == [
+        "2026-12/EV-1226-GS1JVG-nl.pdf",
+        "2026-12/EV-1226-GS1JVG-nl_0.pdf",
+        "2026-12/EV-1226-GS1JVG-nl_1.pdf",
+        "2026-12/EV-1226-GS1JVG-nl-2.pdf",
+        "2026-11/EV-1226-GS1JVG-nl-2.pdf",
+    ]
+
+
 async def test_brussels_probe_heads_brusols_page() -> None:
     head = AsyncMock(return_value=None)
     with patch.object(energyvision, "head_freshness_key", head):
@@ -666,7 +683,10 @@ async def test_brussels_probe_heads_brusols_page() -> None:
 
 async def test_fetch_for_month_builds_the_plain_name() -> None:
     fetched = AsyncMock(return_value=_card("EV-0826-GSG-WAL-fr.pdf"))
-    with patch.object(energyvision, "fetch_pdf_text_layout", fetched):
+    with (
+        patch.object(energyvision, "head_or_raise", _uploads("EV-0826-GSG-WAL-fr.pdf")),
+        patch.object(energyvision, "fetch_pdf_text_layout", fetched),
+    ):
         snap = await energyvision.fetch_for_month(
             AsyncMock(), _GSG, REGION_WALLONIA, date(2026, 8, 1)
         )
@@ -699,21 +719,35 @@ async def test_fetch_for_month_tries_both_brusol_upload_folders() -> None:
 def test_from_november_2026_a_card_is_asked_in_the_upload_folders_first() -> None:
     """EnergyVision's listing has asked the delivery month's upload folder,
     then the month before's, then inline-files since its script of 2
-    November 2026. The months before were sold off inline-files, and the
-    folders also hold their drafts, so they are asked there first."""
+    November 2026, and from its script of 16 November a later version in
+    the upload folders alone. The months before were sold off inline-files,
+    under the name the script lists where it is not the card's own, and the
+    folders also hold their drafts, so they are asked there only where
+    inline-files has none."""
     contract = energyvision._CONTRACTS_BY_ID[_GSG]
     card = contract.cards[REGION_FLANDERS]
     files = "https://www.energyvision.be/sites/default/files/"
-    assert energyvision._month_urls(contract, card, date(2026, 11, 1)) == (
-        f"{files}2026-11/EV-1126-GSG-nl.pdf",
-        f"{files}2026-10/EV-1126-GSG-nl.pdf",
-        f"{files}inline-files/EV-1126-GSG-nl.pdf",
+    assert energyvision._places(contract, card, date(2026, 11, 1)) == (
+        (
+            f"{files}2026-11/EV-1126-GSG-nl.pdf",
+            f"{files}2026-10/EV-1126-GSG-nl.pdf",
+            f"{files}inline-files/EV-1126-GSG-nl.pdf",
+        ),
     )
-    assert energyvision._month_urls(contract, card, date(2026, 10, 1)) == (
-        f"{files}inline-files/EV-1026-GSG-nl.pdf",
-        f"{files}2026-10/EV-1026-GSG-nl.pdf",
-        f"{files}2026-09/EV-1026-GSG-nl.pdf",
+    assert energyvision._places(contract, card, date(2026, 11, 1), 2) == (
+        (f"{files}2026-11/EV-1126-GSG-nl-2.pdf", f"{files}2026-10/EV-1126-GSG-nl-2.pdf"),
     )
+    assert energyvision._places(contract, card, date(2026, 10, 1)) == (
+        (f"{files}inline-files/EV-1026-GSG-nl.pdf",),
+        (f"{files}2026-10/EV-1026-GSG-nl.pdf", f"{files}2026-09/EV-1026-GSG-nl.pdf"),
+    )
+    assert energyvision._places(contract, card, date(2026, 10, 1), 2) == ()
+    assert energyvision._places(contract, card, date(2026, 1, 1))[0] == (
+        f"{files}inline-files/EV-0126-GSG-nl.pdf",
+        f"{files}inline-files/EV-0126-GSG-nl%20PDF.pdf",
+    )
+    brusol = contract.cards[REGION_BRUSSELS]
+    assert energyvision._places(contract, brusol, date(2026, 11, 1), 2) == ()
 
 
 async def test_ggsg_s_october_card_is_read_from_the_upload_folder_it_sits_in() -> None:
@@ -729,7 +763,10 @@ async def test_ggsg_s_october_card_is_read_from_the_upload_folder_it_sits_in() -
             raise ExtractorError(f"HTTP 404 fetching {url}")
         return _card("EV-1026-GGSG-nl.pdf")
 
-    with patch.object(energyvision, "fetch_pdf_text_layout", text):
+    with (
+        patch.object(energyvision, "head_or_raise", _uploads(folder, root=files)),
+        patch.object(energyvision, "fetch_pdf_text_layout", text),
+    ):
         snap = await energyvision.fetch_for_month(
             AsyncMock(),
             "energyvision_gas_goedkope_groene_stroom",
@@ -737,11 +774,7 @@ async def test_ggsg_s_october_card_is_read_from_the_upload_folder_it_sits_in() -
             date(2026, 10, 1),
         )
     assert snap is not None and snap.publication_label == "2026-10"
-    assert read == [
-        f"{files}inline-files/EV-1026-GGSG-nl.pdf",
-        f"{files}2026-10/EV-1026-GGSG-nl.pdf",
-        f"{files}{folder}",
-    ]
+    assert read == [f"{files}{folder}"]
 
 
 async def test_a_november_card_in_an_upload_folder_alone_is_read() -> None:
@@ -885,6 +918,54 @@ async def test_a_card_uploaded_again_is_read_by_the_day_signed(
     assert snap.energy.price == pytest.approx(price)
     assert snap.publication_label == "2026-11"
     assert energyvision.EXTRACTOR.fetch_on_day is energyvision.fetch_on_day
+
+
+# The one-year fixed card of November 2026 as energyvision.be holds it since
+# the 16th: the second version, "-2", up on the 10th at 9,20, and the first
+# at 9,95 under the plain name once more on the 16th.
+_NOVEMBER_VERSIONS = _NOVEMBER_FIXED | {
+    "2026-11/EV-1126-GS1JVG-nl-2.pdf": "Tue, 10 Nov 2026 14:59:09 GMT",
+    "2026-11/EV-1126-GS1JVG-nl-2_0.pdf": "Tue, 10 Nov 2026 15:20:00 GMT",
+    "2026-11/EV-1126-GS1JVG-nl-2_1.pdf": "Tue, 10 Nov 2026 15:24:33 GMT",
+    "2026-11/EV-1126-GS1JVG-nl_2.pdf": "Mon, 16 Nov 2026 09:55:40 GMT",
+}
+
+
+async def _november_versions(_session: object, url: str) -> str:
+    """The first version under the plain names, the second under "-2"."""
+    second = "-2" in url.rsplit("/", 1)[-1] or url.endswith("_1.pdf")
+    return _card(f"EV-1126-GS1JVG-nl{'_1' if second else ''}.pdf")
+
+
+@pytest.mark.parametrize(
+    ("day", "read", "price"),
+    [
+        (date(2026, 11, 9), "EV-1126-GS1JVG-nl_0.pdf", 0.0995),
+        (date(2026, 11, 10), "EV-1126-GS1JVG-nl-2_1.pdf", 0.092),
+        (date(2026, 11, 20), "EV-1126-GS1JVG-nl-2_1.pdf", 0.092),
+    ],
+)
+async def test_the_highest_version_of_a_card_is_the_one_in_force(
+    day: date, read: str, price: float
+) -> None:
+    """Not the newest upload: the first version put up again on the 16th
+    is below the second, which the listing goes on showing."""
+    with (
+        patch.object(energyvision, "head_or_raise", _dated(_NOVEMBER_VERSIONS)),
+        patch.object(energyvision, "fetch_pdf_text_layout", _november_versions),
+    ):
+        snap = await energyvision.fetch_on_day(AsyncMock(), _GS1JVG, REGION_FLANDERS, day)
+        month = await energyvision.fetch_for_month(
+            AsyncMock(), _GS1JVG, REGION_FLANDERS, date(2026, 11, 1)
+        )
+        with freeze_time(datetime(2026, 11, 20, 11)):
+            current = await energyvision.fetch(AsyncMock(), _GS1JVG, REGION_FLANDERS)
+    assert snap is not None
+    assert snap.source_url == f"{_FILES}2026-11/{read}"
+    assert isinstance(snap.energy, FixedRates)
+    assert snap.energy.price == pytest.approx(price)
+    assert month is not None and month.source_url == f"{_FILES}2026-11/EV-1126-GS1JVG-nl-2_1.pdf"
+    assert current.source_url == month.source_url
 
 
 # A card put up before its month began, as the November GSG cards were,
@@ -1055,26 +1136,104 @@ async def test_an_upload_that_does_not_read_leaves_the_one_before_it() -> None:
     assert snap.source_url == f"{_FILES}2026-11/EV-1126-GS1JVG-nl_0.pdf"
 
 
-async def test_a_month_before_november_2026_is_asked_by_its_plain_name() -> None:
-    """Sold off the list the listing's script carries, and October's cards
-    were uploaded again on 1 and 2 November: no upload is asked for."""
-    head = AsyncMock()
+async def test_a_month_before_november_2026_is_read_off_its_uploads_in_inline_files() -> None:
+    """Sold off inline-files, where a card was uploaded again within its
+    month and October's again on 1 and 2 November: the month is the newest
+    upload made in it, a day the newest made by then, an upload made after
+    the month none of its cards, and the upload folders, which hold drafts,
+    are not asked."""
+    stamps = {
+        "inline-files/EV-0926-GS1JVG-nl.pdf": "Tue, 01 Sep 2026 08:00:00 GMT",
+        "inline-files/EV-0926-GS1JVG-nl_0.pdf": "Tue, 15 Sep 2026 08:00:00 GMT",
+        "inline-files/EV-0926-GS1JVG-nl_1.pdf": "Mon, 02 Nov 2026 09:00:00 GMT",
+    }
+    head = _dated(stamps)
     fetched = AsyncMock(return_value=_card("EV-0926-GS1JVG-nl.pdf"))
+    asked = AsyncMock(), _GS1JVG, REGION_FLANDERS
     with (
         patch.object(energyvision, "head_or_raise", head),
         patch.object(energyvision, "fetch_pdf_text_layout", fetched),
     ):
-        snap = await energyvision.fetch_on_day(
-            AsyncMock(), _GS1JVG, REGION_FLANDERS, date(2026, 9, 20)
-        )
-    assert snap is not None and snap.publication_label == "2026-09"
-    head.assert_not_called()
-    assert fetched.call_args.args[1] == f"{_FILES}inline-files/EV-0926-GS1JVG-nl.pdf"
+        month = await energyvision.fetch_for_month(*asked, date(2026, 9, 1))
+        day = await energyvision.fetch_on_day(*asked, date(2026, 9, 10))
+    assert month is not None and month.publication_label == "2026-09"
+    assert month.source_url == f"{_FILES}inline-files/EV-0926-GS1JVG-nl_0.pdf"
+    assert day is not None and day.source_url == f"{_FILES}inline-files/EV-0926-GS1JVG-nl.pdf"
+    assert not any("/2026-0" in call.args[1] for call in head.call_args_list)
+
+
+# The Flemish one-year fixed card of March 2026 as energyvision.be holds it:
+# up on the 1st at 4,35 c EUR/kWh under its own name, and on the 2nd at 4,77
+# under the name the listing's script lists, " (1)", uploaded again on 1
+# April; the Walloon one at 3,94 and again on the 2nd at 4,77 under its own
+# name.
+_MARCH_FIXED = {
+    "inline-files/EV-0326-GS1JVG-nl.pdf": "Sun, 01 Mar 2026 11:35:12 GMT",
+    "inline-files/EV-0326-GS1JVG-nl_0.pdf": "Sun, 01 Mar 2026 11:40:00 GMT",
+    "inline-files/EV-0326-GS1JVG-nl%20%281%29.pdf": "Mon, 02 Mar 2026 14:03:19 GMT",
+    "inline-files/EV-0326-GS1JVG-nl%20%281%29_0.pdf": "Mon, 02 Mar 2026 14:03:30 GMT",
+    "inline-files/EV-0326-GS1JVG-nl%20%281%29_1.pdf": "Mon, 02 Mar 2026 14:05:00 GMT",
+    "inline-files/EV-0326-GS1JVG-nl%20%281%29_2.pdf": "Wed, 01 Apr 2026 13:58:14 GMT",
+    "inline-files/EV-0326-GS1JVG-WAL-fr.pdf": "Sun, 01 Mar 2026 11:36:06 GMT",
+    "inline-files/EV-0326-GS1JVG-WAL-fr_0.pdf": "Sun, 01 Mar 2026 11:36:20 GMT",
+    "inline-files/EV-0326-GS1JVG-WAL-fr_1.pdf": "Mon, 02 Mar 2026 16:06:00 GMT",
+    "inline-files/EV-0326-GS1JVG-WAL-fr_2.pdf": "Mon, 02 Mar 2026 16:06:30 GMT",
+    "inline-files/EV-0326-GS1JVG-WAL-fr_3.pdf": "Mon, 02 Mar 2026 16:07:05 GMT",
+    "inline-files/EV-0326-GS1JVG-WAL-fr_4.pdf": "Wed, 01 Apr 2026 14:01:10 GMT",
+}
+
+
+async def _march_fixed(_session: object, url: str) -> str:
+    """The cards of the 1st under the plain names and _0, those of the 2nd
+    under every later upload: September 2026's cards of each region, read
+    for their month and price alone."""
+    first = url.endswith(
+        ("GS1JVG-nl.pdf", "GS1JVG-nl_0.pdf", "GS1JVG-WAL-fr.pdf", "GS1JVG-WAL-fr_0.pdf")
+    )
+    if "WAL" in url:
+        text = _card("EV-0926-GS1JVG-WAL-fr.pdf").replace("septembre 2026", "mars 2026")
+        return text.replace("7,96", "3,94" if first else "4,77")
+    text = _card(f"EV-1126-GS1JVG-nl{'' if first else '_1'}.pdf")
+    return text.replace("november 2026", "maart 2026").replace(
+        "9,95" if first else "9,20", "4,35" if first else "4,77"
+    )
+
+
+@pytest.mark.parametrize(
+    ("region", "day", "read", "price"),
+    [
+        (REGION_FLANDERS, date(2026, 3, 1), "EV-0326-GS1JVG-nl_0.pdf", 0.0435),
+        (REGION_FLANDERS, date(2026, 3, 20), "EV-0326-GS1JVG-nl%20%281%29_1.pdf", 0.0477),
+        (REGION_FLANDERS, date(2026, 3, 31), "EV-0326-GS1JVG-nl%20%281%29_1.pdf", 0.0477),
+        (REGION_WALLONIA, date(2026, 3, 1), "EV-0326-GS1JVG-WAL-fr_0.pdf", 0.0394),
+        (REGION_WALLONIA, date(2026, 3, 20), "EV-0326-GS1JVG-WAL-fr_3.pdf", 0.0477),
+    ],
+)
+async def test_march_2026_s_fixed_card_is_the_one_in_force_on_the_day(
+    region: str, day: date, read: str, price: float
+) -> None:
+    """Read at 4,35 and 3,94 for the whole month off the plain names, where
+    the listing shows the cards of the 2nd at 4,77: the Flemish one under
+    the name it lists, the Walloon one uploaded again."""
+    with (
+        patch.object(energyvision, "head_or_raise", _dated(_MARCH_FIXED)),
+        patch.object(energyvision, "fetch_pdf_text_layout", _march_fixed),
+    ):
+        snap = await energyvision.fetch_on_day(AsyncMock(), _GS1JVG, region, day)
+    assert snap is not None
+    assert snap.source_url == f"{_FILES}inline-files/{read}"
+    assert isinstance(snap.energy, FixedRates)
+    assert snap.energy.price == pytest.approx(price)
 
 
 async def test_fetch_for_month_refuses_a_card_for_another_month() -> None:
-    with patch.object(
-        energyvision, "fetch_pdf_text_layout", AsyncMock(return_value=_card("EV-0926-GSG-nl.pdf"))
+    with (
+        patch.object(energyvision, "head_or_raise", _uploads("EV-0826-GSG-nl.pdf")),
+        patch.object(
+            energyvision,
+            "fetch_pdf_text_layout",
+            AsyncMock(return_value=_card("EV-0926-GSG-nl.pdf")),
+        ),
     ):
         assert (
             await energyvision.fetch_for_month(AsyncMock(), _GSG, REGION_FLANDERS, date(2026, 8, 1))
@@ -1084,6 +1243,7 @@ async def test_fetch_for_month_refuses_a_card_for_another_month() -> None:
 
 async def test_fetch_for_month_raises_on_a_transient_failure() -> None:
     with (
+        patch.object(energyvision, "head_or_raise", _uploads("EV-0826-GSG-nl.pdf")),
         patch.object(
             energyvision,
             "fetch_pdf_text_layout",

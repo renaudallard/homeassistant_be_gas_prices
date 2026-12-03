@@ -28,7 +28,15 @@ Tests: `tests/test_energyvision.py`, fixtures in
   gone and its corrected card sat in `2026-11` alone. The fetch and the
   archive ask the same folders in the same order from November 2026
   (`_UPLOAD_FOLDERS_FROM`); the November GSG cards sit in `2026-10` and in
-  `inline-files`, byte for byte the same.
+  `inline-files`, byte for byte the same. Since its version of 16 November
+  2026 the script also asks for later versions of the month's card,
+  `EV-<MMYY>-<CODE>-<token>-<N>.pdf` with N from 2 up to the first that is
+  not there (at most 9), in the upload folders alone and only where the
+  plain name of the version answers, and shows the newest upload of the
+  highest: the one-year fixed cards of November 2026 went up as `-2` on
+  the 10th at 9,20 c€/kWh, and the first version at 9,95 once more under
+  the plain name (`_2`) on the 16th. The fetch and the probe take the same
+  card (`_MAX_VERSION`).
 - Brusol (Brussels): https://www.brusol.be/nl/elektriciteit-en-gas/schrijf-je-in-voor-goedkope-stroom-van-brusol
   links `https://www.brusol.be/sites/default/files/<upload YYYY-MM>/EV-<MMYY>-GSG-BXL-nl.pdf`,
   from October 2026 with a space before the closing quote. The page sends no ETag or Last-Modified, so Brussels has no probe key.
@@ -139,22 +147,32 @@ the layout reader is used here too. Index name: `ZTP-RLP-M`.
 ## Archive
 
 - EnergyVision: the plain name `inline-files/EV-<MMYY>-<CODE>-<token>.pdf`
-  resolves for every month from November 2025 except January 2026 for
-  GSG. From November 2026 the delivery month's upload folder and the month
-  before's are tried first, as the listing tries them; the upload folders
-  also hold drafts of the earlier months, which were sold off
-  `inline-files`, so there they are tried after it (GGSG's October 2026
-  card is in the folders alone).
-  Where a month before November 2026 was uploaded again the plain name is
-  the first upload, and it is the one read: October's cards were uploaded
-  again on 1 and 2 November, after their month.
-- From November 2026 a card uploaded again within its month can carry
-  another price. The Flemish and Walloon GS1JVG cards of November 2026 went
-  up on the 4th (plain name and `_0`, the same file, 9,95 c€/kWh) and again
-  on the 10th (`_1`, titled "Tariefkaart november 2026 V10/11/2026", 9,20).
-  The uploads of every folder are listed with HEAD requests as the current
-  card's are, and dated by their Last-Modified read in Belgium
-  (`_made_by`). Every folder, not the first that holds any: Drupal files an
+  and its uploads, for every month from November 2025. For the months
+  before October 2026 the listing's script names the file it shows; where
+  that is under another name, its uploads are read as well (`_LISTED`):
+  `EV-GSG-1025` for GSG's October 2025, `EV-0126-GSG-nl PDF` for its
+  January 2026, neither under the plain name, and `EV-0326-GS1JVG-nl (1)`
+  for the Flemish one-year fixed card of March 2026, put up on the 2nd at
+  4,77 c€/kWh while the plain name holds the one of the 1st at 4,35. Its
+  other entries name the plain name's uploads, a GS1JVG card for GSG's
+  December 2025, and WAL-nl copies of the Walloon GSG cards that are gone
+  or do not read, so they are left out. From November 2026 the delivery
+  month's upload folder and the month before's are tried first, as the
+  listing tries them; the upload folders also hold drafts of the earlier
+  months, which were sold off `inline-files`, so there they are tried only
+  where `inline-files` holds no upload (GGSG's October 2026 card is in the
+  folders alone).
+- A card uploaded again within its month can carry another price. The
+  Walloon GS1JVG card of March 2026 went up on the 1st at 3,94 c€/kWh and
+  again on the 2nd (`_1` to `_3`) at 4,77, and the Flemish and Walloon
+  GS1JVG cards of November 2026 on the 4th (plain name and `_0`, the same
+  file, 9,95) and again on the 10th (`_1`, titled "Tariefkaart november
+  2026 V10/11/2026", 9,20), and as the second version (`-2`), which the
+  listing shows over the first version put up again on the 16th.
+  The uploads of every place of the first group holding one are listed with
+  HEAD requests as the current card's are, and dated by their Last-Modified
+  read in Belgium (`made_by`), the highest version with an upload made by
+  the day first. Every folder, not the first that holds any: Drupal files an
   upload under the month it is made in, so a card put up before its month
   began sits in the month before's folder (the November GSG cards, in
   `2026-10`) and one uploaded again within the month lands under the plain
@@ -204,9 +222,10 @@ refused below; the months before are read for their energy leg only.
   month the law has not been read for cannot be priced. The August card
   also has no connection fee row, which reads as zero, so it still prices
   an August signing (7,00 c€/kWh, 75 € a year).
-- The August 2026 Walloon GSG re-upload (`_0`, the one the history page
-  links) has no connection fee row; the plain name, the only one read,
-  prints 0,00750 with the old excise and contribution.
+- The August 2026 Walloon GSG re-upload (`_0`, the one the listing shows)
+  has no connection fee row, which the law's fee stands in for; the plain
+  name prints 0,00750 with the old excise and contribution. The re-upload
+  is the newest made in the month, and the one read.
 - Walloon DSO terms are cut to two decimals: ORES 4,28 / 2,20 / 1,63 against
   the CWaPE 4,28944 / 2,20574 / 1,63882, RESA 4,63 / 2,52 against 4,63912 /
   2,52946.
@@ -272,7 +291,11 @@ Not modelled: the one-off welcome credit the Flemish cards print
   and GGSG's October card (`EV-1026-GGSG-nl.pdf`, the real one) read from
   2026-09.
 - `fetch_for_month`: the plain name, both Brusol folders in order, another
-  month, a transient failure, no Brussels GS1JVG.
+  month, a transient failure, no Brussels GS1JVG. A month before November
+  2026 off its uploads in `inline-files`, one made after the month left
+  out; March 2026's one-year fixed cards by the day signed, the Flemish one
+  under the name the listing lists; November 2026's second version over
+  the first put up again, for a day, the month and the current card.
 - A card uploaded again within its month (the real November GS1JVG pair):
   `fetch_on_day` by the day signed, the upload's day read in Belgium,
   `fetch_for_month` on the newest upload of the month, an upload that does

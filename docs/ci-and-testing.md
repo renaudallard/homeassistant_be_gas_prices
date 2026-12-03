@@ -512,7 +512,7 @@ integration reads where it moved still fails here.
 | --- | --- | --- |
 | Elegant | the listing's `/Current/<product>_Residential.pdf` links, matched on the archive key | the renamed `Flex Gas` files |
 | Engie | the residential prices pages, French and Dutch, which name every document code; the same product under any term, else a sibling of its family | Empty House's `_36_` code for `_00_` |
-| EnergyVision | the files its `tariefkaart-2` page links, then where its listing's script looks (`_month_urls`) | nothing for the one-year fixed card, which was late, not moved |
+| EnergyVision | the files its `tariefkaart-2` page links, then where its listing's script looks (`_places`) | nothing for the one-year fixed card, which was late, not moved |
 | Luminus | the price-list archive's product id for the month and for the month before, each asked for the month's card | the old id's early copy, titled November, reported as coming from October's id |
 | Belvus | the cards its services page and its history page link for the month | the services page's November cards, the history page still ending earlier |
 | Dots | the card its product page links or embeds, at its new address then its old one | `/api/tariefkaarten/dots-connect-gas-digital` on the rebuilt site |

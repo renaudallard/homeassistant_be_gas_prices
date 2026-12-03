@@ -92,13 +92,19 @@ async def month_card(
     return snapshot
 
 
-def made_by(uploads: list[tuple[str, str | None]], day: date, belgium: tzinfo) -> list[str]:
+def made_by(
+    uploads: list[tuple[str, str | None]],
+    day: date,
+    belgium: tzinfo,
+    *,
+    or_earliest: bool = True,
+) -> list[str]:
     """The uploads of a card, each with its Last-Modified, made by the end of
     ``day`` in Belgium, the newest first: the cards the supplier showed by
     then. The earliest upload alone where every one came later, a card
-    published after its month began; all of them as they come where one
-    bears no date to tell by, or one no zone can hold: the last hour of year
-    9999 has no day in Belgium."""
+    published after its month began, unless ``or_earliest`` is off; all of
+    them as they come where one bears no date to tell by, or one no zone can
+    hold: the last hour of year 9999 has no day in Belgium."""
     dated: list[tuple[datetime, str]] = []
     for url, modified in uploads:
         try:
@@ -108,6 +114,6 @@ def made_by(uploads: list[tuple[str, str | None]], day: date, belgium: tzinfo) -
         dated.append((stamp, url))
     made = [upload for upload in dated if upload[0].date() <= day]
     made.sort(key=lambda upload: upload[0], reverse=True)
-    if not made and dated:
+    if not made and dated and or_earliest:
         made = [min(dated, key=lambda upload: upload[0])]
     return [url for _, url in made]

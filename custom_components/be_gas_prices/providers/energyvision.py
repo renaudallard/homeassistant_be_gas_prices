@@ -46,12 +46,17 @@ last, taking the first that holds an upload; the cards are asked in the
 same order from November 2026 (``_UPLOAD_FOLDERS_FROM``).
 
 A card uploaded again within its month can carry another price: the
-one-year fixed card of November 2026 went up on the 4th at 9,95 c EUR/kWh
-and again on the 10th, stamped "V10/11/2026", at 9,20. From November 2026 a
-past month's card is the newest upload made by its last day, which is what
-the listing showed while the month ran, and a contract signed on a given
-day is priced on the newest one made by that day (``fetch_on_day``), each
-upload dated by its Last-Modified read in Belgium.
+one-year fixed card of March 2026 went up on the 1st at 4,35 c EUR/kWh and
+on the 2nd at 4,77, the one of November 2026 on the 4th at 9,95 and on the
+10th, stamped "V10/11/2026", at 9,20. A past month's card is the newest
+upload made by its last day, which is what the listing showed while the
+month ran, and a contract signed on a given day is priced on the newest one
+made by that day (``fetch_on_day``), each upload dated by its Last-Modified
+read in Belgium. From its script of 16 November 2026 the listing also shows
+a later version of a month's card, ``-2`` before the extension, over the
+first: November's at 9,20 went up as ``-2``, and the first at 9,95 once more
+under the plain name on the 16th. The highest version with an upload made
+by the day is read.
 
 In Brussels the company sells as Brusol, on brusol.be, and only GSG,
 alongside its "Goedkope Stroom" electricity, which is "exclusief
@@ -72,16 +77,18 @@ The realised values are published in that parameter document,
 https://www.energyvision.be/nl-be/indexatieparameters: page 5, "Fossiel gas
 ZTP-RLP-M (EUR/MWh)", one row per month with the VNR estimate beside it.
 
-Past cards resolve under their plain name: EnergyVision's for every month
-from November 2025 on but GSG's January 2026, Brusol's in the upload folder
-of the delivery month or of the month before. Where a month was uploaded
-twice the two differ. EnergyVision's history page links a re-upload of the
-August 2026 Walloon card (``_0``) that has the new excise but no connection
-fee row, while the plain name has both old federal levies and the fee;
-Brusol's August card sits in both folders and the later upload has the new
-excise. The later Brusol one is tried first, the plain EnergyVision one is
-the only one tried, and the law corrects the federal levies of both either
-way.
+Past cards resolve under their plain name and its uploads, EnergyVision's
+in inline-files, Brusol's in the upload folder of the delivery month or of
+the month before. For a month before October 2026 the listing's script
+names the card it shows, and where that is under another name its uploads
+are read too (``_LISTED``): GSG's October 2025 and January 2026 cards, and
+the Flemish one-year fixed card of March 2026. Where a month was uploaded
+twice the two differ. The re-upload of the August 2026 Walloon GSG card
+(``_0``), which the listing shows, has the new excise but no connection fee
+row, while the plain name has both old federal levies and the fee; Brusol's
+August card sits in both folders and the later upload has the new excise.
+The later one is read, and the law corrects the federal levies and bills
+the fee either way.
 
 Card errors this reads as printed and does not correct:
 
@@ -119,7 +126,8 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, timedelta
-from urllib.parse import urljoin
+from typing import Final
+from urllib.parse import quote, urljoin
 
 import aiohttp
 from homeassistant.util import dt as dt_util
@@ -306,7 +314,9 @@ def _linked_card(html: str, contract: _ContractDef, token: str, page: str) -> tu
 _MAX_SUFFIX = 9
 
 
-async def _uploads(session: aiohttp.ClientSession, url: str) -> list[tuple[str, str | None]]:
+async def _uploads(
+    session: aiohttp.ClientSession, url: str, *, plain_first: bool = False
+) -> list[tuple[str, str | None]]:
     """Every upload of the card filed at ``url`` that answers, the first
     one first, each with its Last-Modified.
 
@@ -314,9 +324,10 @@ async def _uploads(session: aiohttp.ClientSession, url: str) -> list[tuple[str, 
     and so on, and keeps the earlier files. The listing's script takes the
     newest of the plain name, ``_0`` and ``_1`` that answers and, past
     ``_1``, each next one for as long as it answers; the same names are
-    asked here in the same order. A failure other than a name that is not
-    there raises, so a site that is down is not taken for a month without
-    a card.
+    asked here in the same order. With ``plain_first`` none is asked once
+    the plain name is missing, as the script asks a later version of a
+    card. A failure other than a name that is not there raises, so a site
+    that is down is not taken for a month without a card.
     """
     stem = url.removesuffix(".pdf")
     names = (url, *(f"{stem}_{n}.pdf" for n in range(_MAX_SUFFIX + 1)))
@@ -328,29 +339,68 @@ async def _uploads(session: aiohttp.ClientSession, url: str) -> list[tuple[str, 
             if not is_missing_card_error(str(err)):
                 raise
             # From _1 on, the first name missing ends the walk.
-            if asked >= 2:
+            if asked >= 2 or (asked == 0 and plain_first):
                 break
             continue
         found.append((name, modified))
     return found
 
 
+async def _versions(
+    session: aiohttp.ClientSession, contract: _ContractDef, card: _Card, month: date
+) -> list[list[list[tuple[str, str | None]]]]:
+    """The uploads of each version of the card for ``month`` (a first of the
+    month), by place of the first group of :func:`_places` that holds one,
+    the first version first, up to the last that has one."""
+    versions: list[list[list[tuple[str, str | None]]]] = []
+    for version in range(1, _MAX_VERSION + 1):
+        held: list[list[tuple[str, str | None]]] = []
+        for group in _places(contract, card, month, version):
+            places = [await _uploads(session, url, plain_first=version > 1) for url in group]
+            if any(places):
+                held = places
+                break
+        if version > 1 and not held:
+            break
+        versions.append(held)
+    return versions
+
+
+async def _first_uploads(
+    session: aiohttp.ClientSession, contract: _ContractDef, card: _Card, month: date, version: int
+) -> list[tuple[str, str | None]]:
+    """The uploads of version ``version`` of the card for ``month`` in the
+    first place of :func:`_places` that holds one, where the listing's
+    script stops, or none."""
+    for group in _places(contract, card, month, version):
+        for url in group:
+            found = await _uploads(session, url, plain_first=version > 1)
+            if found:
+                return found
+    return []
+
+
 async def _current_upload(
     session: aiohttp.ClientSession, contract: _ContractDef, card: _Card
 ) -> tuple[str, str | None]:
     """The card the listing shows today and its Last-Modified: the newest
-    upload of this month's card, else of last month's, which the listing
-    goes on showing until this month's is up.
+    upload of the highest version of this month's card, else of last
+    month's, which the listing goes on showing until this month's is up.
 
     The month is Home Assistant's, which the coordinator holds a card's
     validity to; the listing's script takes the one in Brussels.
     """
     first = dt_util.now().date().replace(day=1)
     for month in (first, (first - timedelta(days=1)).replace(day=1)):
-        for url in _month_urls(contract, card, month):
-            found = await _uploads(session, url)
+        shown: tuple[str, str | None] | None = None
+        for version in range(1, _MAX_VERSION + 1):
+            found = await _first_uploads(session, contract, card, month, version)
             if found:
-                return found[-1]
+                shown = found[-1]
+            elif version > 1:
+                break
+        if shown is not None:
+            return shown
     raise ExtractorError(
         f"EnergyVision: no {contract.code} {card.token} card for {first:%Y-%m} or the month before"
     )
@@ -422,24 +472,59 @@ async def probe(session: aiohttp.ClientSession, contract_id: str, region: str) -
 # inline-files first, and in the folders only where inline-files has no
 # card: GGSG's October 2026 card sits in 2026-09 alone.
 _UPLOAD_FOLDERS_FROM = date(2026, 11, 1)
+# From its script of 16 November 2026 the listing also asks for later
+# versions of a month's card, "-2" up to "-9" before the extension and
+# Drupal's suffix, in the upload folders alone, from 2 up to the first that
+# is not there, and shows the highest: the one-year fixed cards of November
+# 2026 went up again as "-2" on the 10th at 9,20 c EUR/kWh, and on the 16th
+# the first version, at 9,95, once more under the plain name, which the
+# listing went on showing below the second.
+_MAX_VERSION = 9
+# The cards of the months before those the listing's script builds names
+# for (from October 2026, from August for GS1JVG) are the ones it lists by
+# name. Where that name is not the card's own, its uploads are asked as
+# well: GSG's October 2025 and January 2026 cards answer under no other,
+# and the Flemish one-year fixed card of March 2026 at 4,77 c EUR/kWh, put
+# up on the 2nd, only under this one, the plain name holding the one of the
+# 1st at 4,35. Its December 2025 entry for GSG names a GS1JVG card, and
+# those of the Walloon GSG cards a WAL-nl copy that is gone or does not
+# read, so they are left out.
+_LISTED: Final[Mapping[tuple[str, str, date], str]] = {
+    ("GSG", "nl", date(2025, 10, 1)): "EV-GSG-1025",
+    ("GSG", "nl", date(2026, 1, 1)): "EV-0126-GSG-nl PDF",
+    ("GS1JVG", "nl", date(2026, 3, 1)): "EV-0326-GS1JVG-nl (1)",
+}
 
 
-def _month_urls(contract: _ContractDef, card: _Card, month: date) -> tuple[str, ...]:
-    """Where the card for ``month`` (a first of the month) can sit, in the
-    order to try them: the delivery month's upload folder, the month
-    before's, then for EnergyVision ``inline-files``, which comes first for
-    EnergyVision before ``_UPLOAD_FOLDERS_FROM``."""
-    name = f"EV-{month:%m%y}-{contract.code}-{card.token}.pdf"
-    inline = f"{card.site}/sites/default/files/inline-files/{name}"
+def _places(
+    contract: _ContractDef, card: _Card, month: date, version: int = 1
+) -> tuple[tuple[str, ...], ...]:
+    """Where version ``version`` of the card for ``month`` (a first of the
+    month) can sit, as groups of places in the order to ask them; the
+    first group that holds an upload has the card.
+
+    The delivery month's upload folder, then the month before's, then for
+    EnergyVision ``inline-files``, which comes first, and as a group of its
+    own with the name the listing gives (``_LISTED``), before
+    ``_UPLOAD_FOLDERS_FROM``. A later version is asked in the upload
+    folders alone, from ``_UPLOAD_FOLDERS_FROM`` on and never for Brusol.
+    """
+    files = f"{card.site}/sites/default/files"
+    later = f"-{version}" if version > 1 else ""
+    name = f"EV-{month:%m%y}-{contract.code}-{card.token}{later}.pdf"
     previous = month - timedelta(days=1)
-    folders = tuple(
-        f"{card.site}/sites/default/files/{folder:%Y-%m}/{name}" for folder in (month, previous)
-    )
+    folders = tuple(f"{files}/{folder:%Y-%m}/{name}" for folder in (month, previous))
+    if version > 1:
+        return () if card.upload_folders or month < _UPLOAD_FOLDERS_FROM else (folders,)
     if card.upload_folders:
-        return folders
+        return (folders,)
+    inline: tuple[str, ...] = (f"{files}/inline-files/{name}",)
     if month < _UPLOAD_FOLDERS_FROM:
-        return (inline, *folders)
-    return (*folders, inline)
+        listed = _LISTED.get((contract.code, card.token, month))
+        if listed is not None:
+            inline += (f"{files}/inline-files/{quote(listed)}.pdf",)
+        return (inline, folders)
+    return (folders + inline,)
 
 
 async def _fetch_in_force(
@@ -451,31 +536,36 @@ async def _fetch_in_force(
     another month all move on to the next candidate; a transient failure
     raises so the month cache retries the month.
 
-    From November 2026 EnergyVision's listing shows the newest upload of a
-    month's card, and it has uploaded one again within its month at another
-    price: the one-year fixed card of November 2026 on the 10th. So there
-    the uploads of every folder are read, those made by ``day``, the newest
-    first. Drupal files an upload under the month it is made in: a card put
-    up before its month began sits in the month before's folder, and one
-    uploaded again within the month under the plain name in the delivery
-    month's, so the folder asked first can hold nothing made by ``day``. An
-    earlier month, sold off the list the listing's script carries, and a
-    Brusol card, which its page links by name, are asked by the plain name
-    as they always were.
+    EnergyVision has uploaded a card again within its month at another
+    price, the one-year fixed card of November 2026 on the 10th and of March
+    2026 on the 2nd, and the listing shows the newest upload of the highest
+    version. So the uploads of every place of the first group holding one
+    are read, of the highest version with one made by ``day``, then of the
+    versions below: those made by ``day``, the newest first, or of the first
+    version the earliest where all came later. Drupal files an upload under
+    the month it is made in: a card put up before its month began sits in
+    the month before's folder, and one uploaded again within the month under
+    the plain name in the delivery month's, so the folder asked first can
+    hold nothing made by ``day``. An upload made after the month, as the
+    October 2026 cards got on 1 and 2 November, is no card of the month's. A
+    Brusol card, which its page links by name, is asked by its plain name.
     """
     contract = _CONTRACTS_BY_ID.get(contract_id)
     card = None if contract is None else contract.cards.get(region)
     if contract is None or card is None:
         return None
     first = day.replace(day=1)
-    by_upload = card.page is None and first >= _UPLOAD_FOLDERS_FROM
-    belgium = await dt_util.async_get_time_zone(_BELGIUM) or UTC
-    names = list(_month_urls(contract, card, first))
-    if by_upload:
-        # Each folder's newest name first, the order uploads of one moment
-        # and uploads without a date are read in.
-        uploads = [upload for url in names for upload in reversed(await _uploads(session, url))]
-        names = made_by(uploads, day, belgium)
+    if card.page is not None:
+        names = [url for group in _places(contract, card, first) for url in group]
+    else:
+        belgium = await dt_util.async_get_time_zone(_BELGIUM) or UTC
+        versions = await _versions(session, contract, card, first)
+        names = []
+        for number, places in reversed(list(enumerate(versions, start=1))):
+            # Each place's newest name first, the order uploads of one
+            # moment and uploads without a date are read in.
+            uploads = [upload for found in places for upload in reversed(found)]
+            names += made_by(uploads, day, belgium, or_earliest=number == 1)
     for name in names:
         snapshot = await month_card(_read(session, contract_id, region, name), first)
         if snapshot is not None:

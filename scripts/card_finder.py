@@ -140,8 +140,9 @@ async def _energyvision(
         if named.search(url):
             found.setdefault(url, "its card page")
     # Where its listing's script looks for the month's name.
-    for url in energyvision._month_urls(contract, card, month):
-        found.setdefault(url, "its upload folders")
+    for group in energyvision._places(contract, card, month):
+        for url in group:
+            found.setdefault(url, "its upload folders")
     return [(url, where, True) for url, where in found.items()]
 
 
