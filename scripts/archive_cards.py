@@ -1264,7 +1264,10 @@ class _Offline:
     EnergyVision's does, comes to the card the row read. A GET for a card
     the row read, asked under another folder, answers 404 as the site did
     when the row was read: Brusol files each card under the month it
-    uploaded it, and the parse asks the delivery month's folder first.
+    uploaded it, and the parse asks the delivery month's folder first. So
+    does a GET for a number between two the row read of one name: the walk
+    that wrote the row moved past it, which only a name nothing is filed
+    under lets it do, as Bolt's Plenty cards have no version 12.
     Anything else the parse asks for is refused as a network error, which
     the readers wrap the way they wrap a real one, and the row is left as it
     was and reported. A parse that gives up on these answers before it has
@@ -1278,6 +1281,10 @@ class _Offline:
 
     def get(self, url: str, **_kw: Any) -> Any:
         if url not in self._cards and _file_name(url) in self._names:
+            return _Answer(404)
+        plain, upload = _upload(url)
+        read = [number for name, number in self._uploads if name == plain]
+        if url not in self._cards and read and min(read) < upload < max(read):
             return _Answer(404)
         raise aiohttp.ClientConnectionError(f"a replay is offline: {url}")
 

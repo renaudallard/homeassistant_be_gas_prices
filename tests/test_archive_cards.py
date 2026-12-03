@@ -1449,6 +1449,18 @@ async def test_a_replay_answers_the_names_a_parse_asks_for(
     assert len(web.asked) == asked
 
 
+def test_a_replay_answers_a_number_the_walk_moved_past_with_a_404() -> None:
+    """Bolt's Plenty cards have no version 12: the walk read 14, 13 and 11,
+    and moved past 12 on its 404. Offline, 12 answers 404 again and the row
+    replays; a number outside those read is never asked of a site."""
+    files = "https://files.boltenergie.be/pricelists/var/plenty_res_ng_fr_{}.pdf"
+    offline = ac._Offline(files.format(n) for n in (11, 13, 14))
+    assert offline.get(files.format(12)).status == 404
+    for outside in (10, 15):
+        with pytest.raises(aiohttp.ClientConnectionError):
+            offline.get(files.format(outside))
+
+
 _FRANK_JN = Path(__file__).parent / "fixtures" / "archive_replay" / "frank_jn"
 _FRANK_JN_ROW = Path("cards/frank/frank_variable_jn/flanders/2026-12.json")
 

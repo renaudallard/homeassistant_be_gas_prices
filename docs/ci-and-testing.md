@@ -632,7 +632,12 @@ and 404 for any other name, so EnergyVision's fetch, which asks for the
 names in turn, comes to the card the row read. A GET for a card the row
 read, asked under another folder, answers 404 as the site did when the row
 was read: Brusol files each card under the month it uploaded it and the
-parse asks the delivery month's folder first. A card that arrived inside JSON (OCTA+'s archive) stores a
+parse asks the delivery month's folder first. So does a GET for a number
+between two the row read of one name, which the walk could only move past
+on a 404: Bolt's Plenty cards have no version 12, and their June 2026 rows,
+which read versions 14, 13 and 11, were reported not replayable on every
+run before (`test_a_replay_answers_a_number_the_walk_moved_past_with_a_404`).
+A card that arrived inside JSON (OCTA+'s archive) stores a
 `{{card:<sha256>}}` reference and gets its bytes back from the release.
 
 The parse is the supplier's own `fetch` (`inspect.unwrap`), as in the live
