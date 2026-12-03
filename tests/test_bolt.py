@@ -849,6 +849,31 @@ async def test_a_signing_day_takes_the_version_uploaded_by_then(
     assert layout.call_args.args[1] == _VAR_URL.format(version)
 
 
+@pytest.mark.parametrize("day", [date(2026, 6, 25), date(2026, 8, 20)])
+async def test_a_flemish_signing_day_on_a_card_without_its_network_has_none(day: date) -> None:
+    """Version 12, June's second, prints no Flemish network, so it does not
+    parse in Flanders: a day signed on it has no card of its own, as a month
+    has, and is not asked again every hour for good."""
+    uploaded = {
+        _VAR_URL.format(12): "Mon, 22 Jun 2026 09:37:12 GMT",
+        _VAR_URL.format(11): "Thu, 04 Jun 2026 07:50:42 GMT",
+    }
+    titles = _versions({14: _VAR_14, 13: _VAR_13, 12: _VAR_12, 11: _VAR_11, 10: _FIX_202609})
+    layout = AsyncMock(side_effect=lambda _s, url, **_kw: _card(url.rsplit("/", 1)[1]))
+    with (
+        patch.object(
+            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202610))
+        ),
+        patch.object(bolt, "fetch_pdf_text", titles),
+        patch.object(bolt, "fetch_pdf_text_layout", layout),
+        patch.object(bolt, "head_or_raise", AsyncMock(side_effect=lambda _s, url: uploaded[url])),
+    ):
+        flanders = await bolt.fetch_on_day(AsyncMock(), "bolt_variable", REGION_FLANDERS, day)
+        wallonia = await bolt.fetch_on_day(AsyncMock(), "bolt_variable", REGION_WALLONIA, day)
+    assert flanders is None
+    assert wallonia is not None and _indexed(wallonia).formula == "TTF * 1,09 + 10,90"
+
+
 async def test_a_signing_day_in_a_month_of_one_version_reads_it_unheaded() -> None:
     """September 2026 has one version: it is read, and no upload date is
     asked for."""
@@ -891,10 +916,10 @@ async def test_a_version_that_does_not_read_is_no_month_before_it() -> None:
     layout.assert_not_called()
 
 
-async def test_a_signing_day_with_a_version_that_does_not_read_has_no_card() -> None:
+async def test_a_signing_day_with_a_version_served_as_a_page_raises() -> None:
     """Of June's two versions, the 22nd's does not read: a day signed then
-    is not priced on version 11 for good but has no card for now, and is
-    asked again."""
+    is not priced on version 11 but fails, so the month cache asks again at
+    the next tick and the services name the month as not read."""
     page = ExtractorError(f"expected a PDF at {_VAR_URL.format(12)}, got a web page")
     titles = _versions({14: _VAR_14, 13: _VAR_13, 12: page, 11: _VAR_11, 10: _FIX_202609})
     with (
@@ -904,11 +929,9 @@ async def test_a_signing_day_with_a_version_that_does_not_read_has_no_card() -> 
         patch.object(bolt, "fetch_pdf_text", titles),
         patch.object(bolt, "fetch_pdf_text_layout", layout := AsyncMock()),
         patch.object(bolt, "head_or_raise", AsyncMock()),
+        pytest.raises(ExtractorError, match="got a web page"),
     ):
-        snap = await bolt.fetch_on_day(
-            AsyncMock(), "bolt_variable", REGION_WALLONIA, date(2026, 6, 25)
-        )
-    assert snap is None
+        await bolt.fetch_on_day(AsyncMock(), "bolt_variable", REGION_WALLONIA, date(2026, 6, 25))
     layout.assert_not_called()
 
 

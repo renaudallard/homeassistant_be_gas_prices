@@ -65,10 +65,11 @@ keep what they show.
   between, and the signing card read), `annual_kwh`,
   `months_on_stand_in_card`, `signing_month_not_read` (the closed month a
   fixed or indexed contract was signed in, where reading its card failed
-  just now, the site or the card archive not answering, so each month was
-  billed off its own card, or off the signing month's where only the
-  signing day's read failed; a card that does not parse counts as none
-  published, the month asked again a day later; null otherwise),
+  just now, the site or the card archive not answering, or a page answered
+  at the signing day's card's own address, so each month was billed off its
+  own card, or off the signing month's where only the signing day's read
+  failed; a card that does not parse counts as none published, asked again
+  a day later; null otherwise),
   `provisional_months`
   and each month's `kwh`, `days`, `energy`, `network`, `taxes`, `fixed` and
   `total`. The Eneco integration reads `cost` and `covered`, and adds

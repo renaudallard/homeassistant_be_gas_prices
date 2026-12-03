@@ -105,7 +105,7 @@ from ._pdf_render import (
     extract_pdf_text_rows,
 )
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
-from ._validity import end_of_month, month_card
+from ._validity import day_card, end_of_month, month_card
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -384,14 +384,14 @@ async def fetch_on_day(
     16 March, and still serves the cards of the days before under the plain
     names it no longer lists: Fixed at 5,50 c€/kWh before the 16th and 6,39
     from it, Eco Fixed at 6,46 and 7,43. Any other month is its card
-    (:func:`fetch_for_month`).
+    (:func:`fetch_for_month`). A failure that may pass raises (``day_card``).
     """
     contract = _CONTRACTS_BY_ID.get(contract_id)
     code = _REGION_TO_CODE.get(region)
     if contract is None or code is None:
         return None
     month = day.replace(day=1)
-    return await month_card(_read_on(session, contract, code, region, day), month)
+    return await day_card(_read_on(session, contract, code, region, day), month)
 
 
 async def _read_on(

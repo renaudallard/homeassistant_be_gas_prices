@@ -275,10 +275,14 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   titles with pypdf (about 9 s a card on a Raspberry Pi, against 40
   to 45 s for the layout reader), passes over a number that answers 404 or
   410, and stops at a title it does not read. Any other failure to download
-  a version, a web page served in its place included, ends the walk
-  without a card, so the month or the signing day has none for now and is
-  asked again a day later rather than taken off an older version for good;
-  a transient failure raises. Only the chosen card is read
+  a version, a web page served in its place included, ends the walk rather
+  than taking an older version for good: the month has no card for now and
+  is asked again a day later, and a signing day served a page raises
+  (`day_card`), so it is asked again at the next tick and named not read;
+  a transient failure raises. A signing day whose version does not parse
+  has no card of its own: version 12 prints no Flemish network, and the
+  days from 22 June 2026 in Flanders are the month's. Only the chosen card
+  is read
   with the layout reader; when it does not parse, the month has no card. The
   month cache keeps a closed month's card, so the walk runs once for a month
   that has one. A month with none is asked again the next day, and one fill
@@ -339,7 +343,9 @@ pays pdfplumber's 45 s on a Raspberry Pi):
 - The version walk: September takes version 13; July takes the June card,
   version 12, passing over a missing number; a title not read stops the
   walk; a transient failure raises, and a version served as a web page
-  gives a month and a signing day no card rather than the version below it;
+  gives a month no card and makes a signing day raise, rather than taking
+  the version below it, while a Flemish day on version 12, which does not
+  parse there, has none;
   a listing linking version 1000 costs 36
   downloads, not a thousand. A signing day in June takes version 11 up to
   the 21st and version 12 from the 22nd (the real version 11); a month of

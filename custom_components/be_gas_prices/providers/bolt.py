@@ -153,7 +153,7 @@ from ._pdf import (
     is_not_filed_error,
 )
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
-from ._validity import card_or_none, end_of_month, made_by, month_card
+from ._validity import card_or_none, day_card, end_of_month, made_by, month_card
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -313,15 +313,18 @@ async def fetch_on_day(
     name and 14 to 31 March under it with "_2". A fixed card naming the days
     it is for is read on when ``day`` is not among them; any other fixed card
     is the month's (:func:`fetch_for_month`). A variable card is the version
-    uploaded by ``day`` (:func:`_read_on_day`).
+    uploaded by ``day`` (:func:`_read_on_day`), and None where only versions
+    of the older template, whose titles are not read, are left. A failure
+    that may pass raises (``day_card``).
     """
     contract = _CONTRACTS_BY_ID.get(contract_id)
     if contract is None or region not in REGIONS:
         return None
     month = day.replace(day=1)
-    if contract.folder != "fix":
-        return await card_or_none(_read_on_day(session, contract, region, day))
-    return await month_card(_read_on(session, contract, region, day), month)
+    if contract.folder == "fix":
+        return await day_card(_read_on(session, contract, region, day), month)
+    # A title not read, the older template's, is no failure that may pass.
+    return await day_card(_read_on_day(session, contract, region, day), None)
 
 
 async def _read_on(

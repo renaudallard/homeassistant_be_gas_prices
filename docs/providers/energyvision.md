@@ -193,10 +193,11 @@ the layout reader is used here too. Index name: `ZTP-RLP-M`.
     later (a card published after its month began).
   - An upload that names another month, or answers 404 or 410 since it
     was listed, leaves the one before it. One that does not read or parse,
-    a web page served in its place included, gives the month or the day no
-    card for now, which the month cache asks again a day later, rather than
-    an older upload kept for good; a transient failure raises, so it is
-    asked again at the next tick.
+    a web page served in its place included, is not taken for an older
+    upload: the month has no card for now, which the month cache asks again
+    a day later. A signing day served a page raises (`day_card`), asked
+    again at the next tick and named not read, and one whose upload does not
+    parse has no card of its own; a transient failure raises too.
     Where an upload bears no Last-Modified, or one that is no
     date in Belgium (the last hour of year 9999), nothing tells which was
     in force: every upload is tried, each folder in the listing's order,

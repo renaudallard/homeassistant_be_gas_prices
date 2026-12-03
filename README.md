@@ -553,7 +553,9 @@ Every hour, each entry runs one refresh:
   price history backfill also read the earlier years they price. A failure
   waits six hours.
 - **Past months' cards**, once each: a month read is kept for good, one no
-  archive holds is asked again a day later.
+  archive holds is asked again a day later. The card of the day you signed
+  is asked again at the next hourly tick where its supplier's site did not
+  answer or served a page in its place.
 - **The card archive's VAT and law tables**, once a day each, for an entry
   with the card archive option on, and its network table too where a
   contract of the year takes its network from a sheet; a failure keeps what
@@ -669,14 +671,15 @@ energy, network, taxes and fixed costs, whether the meter's history covers
 every day (`covered`, with `days_on_record`), the months billed on another
 month's card and those whose energy price is not final yet. Where the card a
 fixed or indexed contract was signed on, in a month now closed, could not be
-read just now, its site or the card archive not answering, every month is
-billed off its own card meanwhile, or off the signing month's where only the
-signing day's read failed: the month is named (`signing_month_not_read`) and
-the answer is not covered. It reads the meter's history, so only an
-administrator can call it. The first day can be as early as 1 January two
-years back, so a yearly bill can be priced until the next one comes; with the
-calorific values of a reception station, which are read from January of last
-year, an older month is refused for having no conversion factor.
+read just now, its site or the card archive not answering, or a page answered
+in place of the signing day's card, every month is billed off its own card
+meanwhile, or off the signing month's where only the signing day's read
+failed: the month is named (`signing_month_not_read`) and the answer is not
+covered. It reads the meter's history, so only an administrator can call it.
+The first day can be as early as 1 January two years back, so a yearly bill
+can be priced until the next one comes; with the calorific values of a
+reception station, which are read from January of last year, an older month is
+refused for having no conversion factor.
 
 `energy_rate` only answers as well. It gives each month's energy price in EUR
 per kWh VAT included, the leg the contract is billed on, on the month's own

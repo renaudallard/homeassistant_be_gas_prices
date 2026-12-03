@@ -1127,10 +1127,11 @@ async def test_an_upload_s_day_is_the_one_in_belgium() -> None:
     ],
 )
 async def test_an_upload_that_does_not_read_is_asked_again(failure: str) -> None:
-    """A card that does not read, or a web page served in its place, may be
-    a passing fault: the month and the day have no card for now, which the
-    month cache asks again a day later, rather than being kept for good on
-    the upload before it."""
+    """A card that does not read, or a web page served in its place, is not
+    taken for the upload before it: the month has no card for now, which
+    the month cache asks again a day later. A signing day served a page
+    fails, asked again at the next tick and named not read; one whose card
+    does not parse has no card of its own."""
 
     async def text(session: object, url: str) -> str:
         if url.endswith("_1.pdf"):
@@ -1144,11 +1145,17 @@ async def test_an_upload_that_does_not_read_is_asked_again(failure: str) -> None
         month = await energyvision.fetch_for_month(
             AsyncMock(), _GS1JVG, REGION_FLANDERS, date(2026, 11, 1)
         )
-        day = await energyvision.fetch_on_day(
-            AsyncMock(), _GS1JVG, REGION_FLANDERS, date(2026, 11, 20)
-        )
+        if "web page" in failure:
+            with pytest.raises(ExtractorError, match=failure):
+                await energyvision.fetch_on_day(
+                    AsyncMock(), _GS1JVG, REGION_FLANDERS, date(2026, 11, 20)
+                )
+        else:
+            day = await energyvision.fetch_on_day(
+                AsyncMock(), _GS1JVG, REGION_FLANDERS, date(2026, 11, 20)
+            )
+            assert day is None
     assert month is None
-    assert day is None
 
 
 async def test_an_upload_gone_since_it_was_listed_leaves_the_one_before_it() -> None:

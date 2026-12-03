@@ -175,7 +175,7 @@ from ._pdf import (
     printed_vat_rate,
 )
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
-from ._validity import card_or_none, end_of_month, made_by
+from ._validity import card_or_none, day_card, end_of_month, made_by
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -610,8 +610,8 @@ async def fetch_on_day(
 ) -> SupplierSnapshot | None:
     """The card in force on ``day``, for a contract signed that day in a
     month whose card was uploaded again (:func:`_fetch_in_force`), or None
-    as :func:`fetch_for_month` gives it."""
-    return await card_or_none(_fetch_in_force(session, contract_id, region, day))
+    where none is: a failure that may pass raises (``day_card``)."""
+    return await day_card(_fetch_in_force(session, contract_id, region, day), day.replace(day=1))
 
 
 _INDEX_PDF_RE = re.compile(r"EV-\d{4}-Indexatieparameters-nl")

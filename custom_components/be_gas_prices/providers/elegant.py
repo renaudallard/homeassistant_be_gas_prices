@@ -112,7 +112,7 @@ from ._pdf import (
     printed_vat_rate,
 )
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
-from ._validity import end_of_month, month_card
+from ._validity import day_card, end_of_month, month_card
 from .base import (
     CardNotListedError,
     DsoOverlay,
@@ -288,7 +288,11 @@ async def fetch_for_month(
     is a card that names another month. A transient failure raises so the
     month cache retries it.
     """
-    return await fetch_on_day(session, contract_id, region, year_month.replace(day=1))
+    contract = _CONTRACTS_BY_ID.get(contract_id)
+    if contract is None or region != REGION_FLANDERS:
+        return None
+    first = year_month.replace(day=1)
+    return await month_card(_read_on(session, contract, region, first), first)
 
 
 async def fetch_on_day(
@@ -298,11 +302,11 @@ async def fetch_on_day(
     day: date,
 ) -> SupplierSnapshot | None:
     """The card in force on ``day``, or None, as :func:`fetch_for_month`
-    gives the first day's."""
+    gives the first day's, but a failure that may pass raises (``day_card``)."""
     contract = _CONTRACTS_BY_ID.get(contract_id)
     if contract is None or region != REGION_FLANDERS:
         return None
-    return await month_card(_read_on(session, contract, region, day), day.replace(day=1))
+    return await day_card(_read_on(session, contract, region, day), day.replace(day=1))
 
 
 async def _read_on(
