@@ -197,7 +197,13 @@ against what the cards print for the DSO (see
   the "Vaste term" and "Proportionele term" of the T1 and T2 columns, every
   other row in EUR/kWh down to the remarks, and the "Jaaropname" fee. On
   Antwerpen for 2026: 14,79 and 78,51 EUR a year, 0,0212869 and 0,0085442
-  EUR/kWh, 17,85 EUR a year.
+  EUR/kWh, 17,85 EUR a year. The eight areas date from the merger of 1
+  January 2025. Antwerpen, Limburg and West had sheets before it under the
+  same names, for areas of another shape (West took in Gaselwest), and a
+  2024 month reads them: a household then on another network, Gaselwest or
+  Iveka, gets that area's figures, which no DSO key can tell apart. The
+  other five areas list no sheet before 2025, so their months keep the
+  card's figures. Only `bill_cost` reaches 2024, until 31 December 2026.
 - **Brussels** (`brugel.py`): Brugel's final sheet,
   `https://brugel.brussels/publication/document/notype/<year-1>/fr/Tarif-distribution-Gaz-<year>.pdf`,
   "prix hors TVA": the "X = EUR / an" and "Y = EUR / kWh" rows, every row in
