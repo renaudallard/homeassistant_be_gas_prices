@@ -189,7 +189,10 @@ changes (`scripts/gate_pytest.sh`). The text
 cache and the two mypy caches are the main checkout's, so a gate after the
 first reuses them. The interpreter is `GATE_PYTHON`, else
 `.venv/bin/python`; actionlint runs over the workflows when its binary sits
-at `tmp/actionlint`.
+at `tmp/actionlint`. mypy checks against Python 3.13, as test.yml does, on
+any interpreter (`python_version` in `pyproject.toml`), but pytest runs on
+the venv's own: a venv on 3.14 can pass a test that fails on test.yml's
+3.13. `test-current-ha` runs in CI only.
 
 With `GATE_REMOTE=<host>` pytest runs on that host instead, on the same
 commit shipped with `git archive`, and the other checks stay local. The host

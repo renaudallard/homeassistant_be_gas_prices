@@ -25,6 +25,10 @@ exclude = ["*.md"]
 # custom_components/be_gas_prices and tests/ would otherwise resolve both as
 # 'be_gas_prices.*' and 'custom_components.be_gas_prices.*'.
 explicit_package_bases = true
+# The Python test.yml checks on, the oldest Home Assistant 2026.2.3 runs on,
+# whatever interpreter runs mypy: one on 3.14 took 3.14's standard library
+# for granted.
+python_version = "3.13"
 
 [[tool.mypy.overrides]]
 module = [
