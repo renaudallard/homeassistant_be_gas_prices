@@ -30,19 +30,21 @@ Run on the real recorder, as the entry it prices with reads its meter there.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 
-from custom_components.be_gas_prices.const import DOMAIN
+from custom_components.be_gas_prices.const import CONF_CONTRACT_START_DATE, DOMAIN
 from custom_components.be_gas_prices.providers._rates import FixedRates, VariableRates
+from custom_components.be_gas_prices.providers.base import ExtractorError
 from tests.harness import MockUser
 from tests.recorder.test_bill_cost import _meter
-from tests.recorder.test_gas_meter import _setup_entry
+from tests.recorder.test_gas_meter import _card, _setup_entry
 
 pytestmark = pytest.mark.timeout(method="thread")
 
@@ -88,6 +90,51 @@ async def test_each_month_is_priced_as_the_year_prices_its_energy(
     # No card of their own: July and August are on the card in hand, which
     # is September's own and the months to come's only one.
     assert [m for m, row in months.items() if row["stand_in_card"]] == ["2026-07", "2026-08"]
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+@pytest.mark.parametrize(
+    ("ticks", "now", "named"),
+    [
+        (True, True, "2026-05"),
+        (True, False, None),
+        (False, False, None),
+    ],
+    ids=["read failed", "read when asked again", "held"],
+)
+async def test_a_signing_card_not_read_is_named(
+    recorder_mock: Any,
+    hass: HomeAssistant,
+    enable_custom_integrations: None,
+    ticks: bool,
+    now: bool,
+    named: str | None,
+) -> None:
+    """Flow, indexed, signed in May: every rate is billed off May's card. A
+    read of it that failed at the tick is asked again, and named where it
+    fails again: no rate is then on the contract's signed figures."""
+    card = _card()
+    failing = ticks
+
+    async def months(_session: object, _contract: str, _region: str, first: date) -> Any:
+        if first != date(2026, 5, 1):
+            return None
+        if failing:
+            raise ExtractorError("network error fetching https://x/may.pdf: reset")
+        return replace(card, publication_label="2026-05")
+
+    await _meter(hass)
+    entry = await _setup_entry(
+        hass,
+        extra={CONF_CONTRACT_START_DATE: "2026-05-10"},
+        fetch_for_month=AsyncMock(side_effect=months),
+    )
+    failing = now
+
+    got = await _rates(hass, entry.entry_id, "2026-07-01", "2026-08-31")
+
+    assert got["signing_month_not_read"] == named
 
 
 @pytest.mark.timeout(300, method="thread")

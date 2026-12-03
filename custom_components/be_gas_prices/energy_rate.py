@@ -43,8 +43,8 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonValueType
 
 from .bill import bill_month, month_key
-from .bill_cost import _failed, _invalid, earliest_bill_day
-from .contract_periods import belgian_today, card_key_due, published_months
+from .bill_cost import _failed, _invalid, earliest_bill_day, signing_month_not_read
+from .contract_periods import belgian_today, card_key_due, published_months, signing_keys_due
 from .pricing import PricingError
 from .providers._pdf import shown_text
 from .providers._rates import FixedRates
@@ -86,7 +86,8 @@ async def energy_rates(
 ) -> dict[str, JsonValueType]:
     """The energy price of every month from ``start``'s to ``end``'s, in EUR
     per kWh VAT included, with whether it is final and whether the month
-    was priced on the card in hand rather than its own."""
+    was priced on the card in hand rather than its own, and the signing
+    month whose card could not be read just now, if any."""
     today = dt_util.now().date()
     check_months(coordinator, start, end, today)
     snapshot = coordinator._snapshot
@@ -95,12 +96,10 @@ async def energy_rates(
         raise _failed("nothing_priced_yet")
     months = months_between(start, end)
     due = belgian_today()
+    due_months = [month for month in months if card_key_due(month, due)]
     await coordinator.async_fill_month_cards(
-        published_months(
-            [month for month in months if card_key_due(month, due)],
-            coordinator.extractor,
-            coordinator.contract,
-        )
+        published_months(due_months, coordinator.extractor, coordinator.contract)
+        + signing_keys_due(coordinator._data, coordinator.extractor, due, due_months)
     )
     current = month_key(today)
     rates: list[JsonValueType] = []
@@ -142,4 +141,11 @@ async def energy_rates(
                 "stand_in_card": month < current and card is not own,
             }
         )
-    return {"start": start.isoformat(), "end": end.isoformat(), "months": rates}
+    return {
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+        # The month the contract was signed in, where reading its card failed
+        # just now: no rate is then on the contract's signed figures.
+        "signing_month_not_read": signing_month_not_read(coordinator, due),
+        "months": rates,
+    }

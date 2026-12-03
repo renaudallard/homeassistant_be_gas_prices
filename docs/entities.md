@@ -77,7 +77,11 @@ keep what they show.
 - `be_gas_prices.energy_rate` (`entry_id`, `start`, `end`), response only
   and admin only (`energy_rate.py`): the energy price of each month from
   `start`'s to `end`'s, VAT included, up to 14 months after this one, as
-  `months[]` of `month`, `eur_per_kwh`, `provisional` and `stand_in_card`.
+  `months[]` of `month`, `eur_per_kwh`, `provisional` and `stand_in_card`,
+  and `signing_month_not_read` as `bill_cost` gives it: the rates are then
+  not on the contract's signed figures, but each month's card's as
+  `stand_in_card` and `provisional` say (the card in hand for a month to
+  come), or the signing month's where only the signing day's read failed.
   The Eneco integration reads `month` and `eur_per_kwh`.
 
 ## Repairs

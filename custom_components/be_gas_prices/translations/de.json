@@ -551,7 +551,7 @@
     },
     "energy_rate": {
       "name": "Energiepreis",
-      "description": "Gibt den Energiepreis jedes Monats inklusive MwSt. an, wie der Vertrag auf seinen Tarifkarten und seinem Index abgerechnet wird, um die kommende Rechnung eines Lieferanten hochzurechnen. Ein Monat, dessen Index noch nicht veröffentlicht ist, wird mit dem letzten berechnet und als vorläufig markiert.",
+      "description": "Gibt den Energiepreis jedes Monats inklusive MwSt. an, wie der Vertrag auf seinen Tarifkarten und seinem Index abgerechnet wird, um die kommende Rechnung eines Lieferanten hochzurechnen. Ein Monat, dessen Index noch nicht veröffentlicht ist, wird mit dem letzten berechnet und als vorläufig markiert. Nennt den Monat der Vertragsunterzeichnung, wenn dessen Karte gerade nicht gelesen werden konnte.",
       "fields": {
         "entry_id": {
           "name": "Eintrag",

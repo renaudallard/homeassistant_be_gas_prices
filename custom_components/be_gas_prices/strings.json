@@ -551,7 +551,7 @@
     },
     "energy_rate": {
       "name": "Energy rate",
-      "description": "Give the energy price of each month, VAT included, the way the contract is billed on its cards and index, to project a supplier's coming bill with. A month whose index is not out yet is priced at the latest one and marked provisional.",
+      "description": "Give the energy price of each month, VAT included, the way the contract is billed on its cards and index, to project a supplier's coming bill with. A month whose index is not out yet is priced at the latest one and marked provisional. Names the month the contract was signed in when its card could not be read just now.",
       "fields": {
         "entry_id": {
           "name": "Entry",

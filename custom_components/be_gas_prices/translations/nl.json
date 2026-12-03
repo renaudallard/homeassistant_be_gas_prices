@@ -551,7 +551,7 @@
     },
     "energy_rate": {
       "name": "Energieprijs",
-      "description": "Geeft de energieprijs van elke maand, btw inbegrepen, zoals het contract op zijn tariefkaarten en index gefactureerd wordt, om de komende factuur van een leverancier te ramen. Een maand waarvan de index nog niet gepubliceerd is, krijgt de laatste en is voorlopig.",
+      "description": "Geeft de energieprijs van elke maand, btw inbegrepen, zoals het contract op zijn tariefkaarten en index gefactureerd wordt, om de komende factuur van een leverancier te ramen. Een maand waarvan de index nog niet gepubliceerd is, krijgt de laatste en is voorlopig. Noemt de maand waarin het contract werd ondertekend als de kaart daarvan nu niet gelezen kon worden.",
       "fields": {
         "entry_id": {
           "name": "Item",
