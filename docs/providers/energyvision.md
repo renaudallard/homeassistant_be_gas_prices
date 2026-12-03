@@ -36,7 +36,14 @@ Tests: `tests/test_energyvision.py`, fixtures in
   highest: the one-year fixed cards of November 2026 went up as `-2` on
   the 10th at 9,20 c€/kWh, and the first version at 9,95 once more under
   the plain name (`_2`) on the 16th. The fetch and the probe take the same
-  card (`_MAX_VERSION`).
+  card (`_MAX_VERSION`). Its script of 25 November 2026
+  (`tariefkaarten-new.min.js`, v2.29) finds the versions through a document
+  index instead (`/nl-be/document/<id>`), and a version's name can carry
+  the day it applies from: November's second Flemish card is shown as
+  `EV-1126-GS1JVG-nl-2_1011_1.pdf` (put up on the 25th, the same 9,20 as
+  `-2_1`), whose base names answer 404. The names are still asked here; the
+  live check reads the index and fails where the card it shows differs from
+  the one read (`scripts/energyvision_listing.py`).
 - Brusol (Brussels): https://www.brusol.be/nl/elektriciteit-en-gas/schrijf-je-in-voor-goedkope-stroom-van-brusol
   links `https://www.brusol.be/sites/default/files/<upload YYYY-MM>/EV-<MMYY>-GSG-BXL-nl.pdf`,
   from October 2026 with a space before the closing quote. The page sends no ETag or Last-Modified, so Brussels has no probe key.

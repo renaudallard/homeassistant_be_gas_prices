@@ -56,7 +56,12 @@ read in Belgium. From its script of 16 November 2026 the listing also shows
 a later version of a month's card, ``-2`` before the extension, over the
 first: November's at 9,20 went up as ``-2``, and the first at 9,95 once more
 under the plain name on the 16th. The highest version with an upload made
-by the day is read.
+by the day is read. Its script of 25 November 2026 finds the versions
+through a document index instead, and a version's name can carry the day
+it applies from ("-2_1011_1.pdf", whose base names answer 404): the names
+are still asked here, and the live check reads the index and fails where
+the card it shows differs from the one read
+(scripts/energyvision_listing.py).
 
 In Brussels the company sells as Brusol, on brusol.be, and only GSG,
 alongside its "Goedkope Stroom" electricity, which is "exclusief
@@ -479,7 +484,8 @@ _UPLOAD_FOLDERS_FROM = date(2026, 11, 1)
 # is not there, and shows the highest: the one-year fixed cards of November
 # 2026 went up again as "-2" on the 10th at 9,20 c EUR/kWh, and on the 16th
 # the first version, at 9,95, once more under the plain name, which the
-# listing went on showing below the second.
+# listing went on showing below the second. Its script of 25 November finds
+# them through a document index (scripts/energyvision_listing.py).
 _MAX_VERSION = 9
 # The cards of the months before those the listing's script builds names
 # for (from October 2026, from August for GS1JVG) are the ones it lists by

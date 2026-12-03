@@ -118,6 +118,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 # scripts/ is not a package, so it is put on sys.path above rather than
 # imported by dotted path; mypy cannot follow that.
 import card_finder  # type: ignore[import-not-found]  # noqa: E402
+import energyvision_listing  # type: ignore[import-not-found]  # noqa: E402
 from card_texts import (  # type: ignore[import-not-found]  # noqa: E402
     ROWS,
     StoredTexts,
@@ -1282,6 +1283,14 @@ async def check_fleet(
     checks.extend(consensus(fleet, today, sheet_unread=sheet_unread))
     checks.extend(against_sheets(fleet, sheets or {}, today))
     checks.extend(against_month_before(fleet, archive))
+    # EnergyVision's listing finds later versions of a card through a
+    # document index, which the integration's walk by name does not read.
+    checks.extend(
+        Check(label, status, detail)
+        for label, status, detail in await energyvision_listing.against_listing(
+            session, fleet, today
+        )
+    )
     return checks
 
 

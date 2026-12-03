@@ -98,6 +98,8 @@ most of it Home Assistant and the recorder.
   those to the tokens it may see.
 - `test_card_finder.py`: the live check's search for a card that moved,
   replayed on November 2026's moves with the real pages and cards.
+- `test_energyvision_listing.py`: the live check's reading of EnergyVision's
+  document index, the version it shows and the comparison with the card read.
 - `test_moved.py`: `providers/_moved.py`, the registry reading a moved card
   where its supplier lists it, on the same moves, and never at an address
   its page links on another host, and a search over thousands of links or
@@ -490,6 +492,24 @@ the archive, and `backslashreplace` on the fingerprint): the issue job posts
 the labels and hashes the file, so it stays UTF-8 and the same bytes on
 every run
 (`test_main_reports_a_failure_quoting_half_a_surrogate_pair`).
+
+### The card EnergyVision's listing shows (`scripts/energyvision_listing.py`)
+
+Since its script of 25 November 2026 (`tariefkaarten-new.min.js`, v2.29)
+EnergyVision's listing finds a month's later versions through a document
+index: the ids and files of a snapshot built into the script, and the ids
+after it, each `/nl-be/document/<id>` redirecting to its file, asked eight
+at a time until twelve in a row answer nothing. A version's name can carry
+the day it applies from (`EV-1126-GS1JVG-nl-2_1011_1.pdf`), and its base
+names answer 404, so the integration's walk by name cannot reach it. The
+live check reads the index (`read_files`, `build_index`), takes the card
+the listing shows for the month of every EnergyVision card the run read
+(`shown`: the newest document per version, one with a day over one without,
+the highest version from the first, one with a day only from that day in
+the running month), and reads it where it is another file than the one
+read. `energyvision/<contract>/<region>: the card the listing shows` fails
+where the figures differ, and is transient where the index or the card did
+not answer. On 3 December 2026 the index ran to document 8561 in 1.6 s.
 
 ### Where a moved card went (`scripts/card_finder.py`)
 
