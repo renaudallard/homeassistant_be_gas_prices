@@ -491,10 +491,11 @@ Repairs card fetches the card again, and says so when the fetch worked but the
 supplier still serves the card of a month that ended over a week ago: the
 repair stays until a newer card is out. `extractor_failed` appears after two
 failures in a row that a retry will not fix, and `card_missing` in its place
-when the last of them found no card at the address (a 404 or 410, or a web
-page served instead), which is a card not published yet or moved rather than
-a layout change. From the 1st to the 5th of a month both are held back while
-a card still prices the entry, as told under
+when the last of them found no card at the address (a 404 or 410, a web page
+served instead, or a supplier listing that names no card for the product),
+which is a card not published yet or moved rather than a layout change. From
+the 1st to the 5th of a month both are held back while a card still prices
+the entry, as told under
 [Suppliers are often late](#suppliers-are-often-late). A card that states its
 formula, its price or its fee in a unit its supplier's cards never used, or
 whose formula no longer gives back the price it prints at the index it names,

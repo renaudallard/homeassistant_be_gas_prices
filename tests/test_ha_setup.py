@@ -117,7 +117,11 @@ from custom_components.be_gas_prices.markdown_text import escape_markdown
 from custom_components.be_gas_prices.month_cards import MonthCard
 from custom_components.be_gas_prices.providers import _pdf, eneco, engie, octaplus, social
 from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
-from custom_components.be_gas_prices.providers.base import CardNotReadableError, ExtractorError
+from custom_components.be_gas_prices.providers.base import (
+    CardNotListedError,
+    CardNotReadableError,
+    ExtractorError,
+)
 from custom_components.be_gas_prices.running_costs import Household
 from custom_components.be_gas_prices.snapshot_codec import snapshot_to_json
 from tests import fixture_text
@@ -291,18 +295,21 @@ async def test_a_network_failure_keeps_an_unreadable_card_marked(
 @pytest.mark.parametrize(
     "error",
     [
-        "HTTP 404 fetching https://x/card.pdf",
-        "HTTP 410 fetching https://x/card.pdf",
-        "expected a PDF at https://x/card.pdf, got a web page",
+        ExtractorError("HTTP 404 fetching https://x/card.pdf"),
+        ExtractorError("HTTP 410 fetching https://x/card.pdf"),
+        ExtractorError("expected a PDF at https://x/card.pdf, got a web page"),
+        # The supplier's listing names no card for the product, as
+        # Elegant's can.
+        CardNotListedError("Engie: no Flow gas card on the listing"),
     ],
 )
 async def test_a_card_gone_from_its_address_is_no_layout_change(
-    hass: HomeAssistant, fetch: AsyncMock, hass_storage: dict[str, Any], error: str
+    hass: HomeAssistant, fetch: AsyncMock, hass_storage: dict[str, Any], error: ExtractorError
 ) -> None:
     entry = await _setup(hass)
     coordinator = entry.runtime_data
     issues = ir.async_get(hass)
-    fetch.side_effect = ExtractorError(error)
+    fetch.side_effect = error
     await coordinator.async_force_refresh(wait=True)
     assert issues.async_get_issue(DOMAIN, f"card_missing_{entry.entry_id}") is None
     await coordinator.async_force_refresh(wait=True)

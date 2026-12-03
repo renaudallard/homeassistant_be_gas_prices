@@ -43,6 +43,7 @@ from .contract_periods import last_month_sold
 from .month_cards import ArchiveUnavailable, MonthCardCache, current_card, fetch_archived_row
 from .providers._pdf import is_missing_card_error, is_transient_fetch_error, shown_text
 from .providers.base import (
+    CardNotListedError,
     CardNotReadableError,
     ExtractorError,
     SupplierExtractor,
@@ -236,10 +237,13 @@ class _CardMixin:
             transient = is_transient_fetch_error(str(err))
             # A network failure says nothing about the card: one known to be
             # unreadable or missing stays so, rather than its count of
-            # failures being read as a layout change.
+            # failures being read as a layout change. A listing naming no
+            # card is a card missing too.
             if not transient:
                 self.card_unreadable = False
-                self.card_missing = is_missing_card_error(str(err))
+                self.card_missing = is_missing_card_error(str(err)) or isinstance(
+                    err, CardNotListedError
+                )
             self._fetch_failed(str(err), transient=transient)
         except TimeoutError:
             # Like a network failure: it says nothing about the card, and
