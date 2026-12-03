@@ -47,6 +47,6 @@ def test_every_integration_module_stays_under_a_thousand_lines() -> None:
         if path.name in _DATA:
             continue
         lines = path.read_text(encoding="utf-8").count("\n")
-        if lines > _MAX_LINES:
+        if lines >= _MAX_LINES:
             too_long[str(path.relative_to(_PACKAGE))] = lines
     assert not too_long, too_long
