@@ -582,9 +582,10 @@ class PeriodBilling:
             if end_card is None and last is not None:
                 # A contract no longer sold has no card of today's: its last
                 # one is the card of the months after it, as it is for an
-                # entry on it.
+                # entry on it, and stands in for an earlier month whose own
+                # card is not held, which is named so.
                 end_card = month_card(last)
-                end_on_current = False
+                end_on_current = end_on_current and month_key(end) < last
             elif end_card is None:
                 end_card = await self._current_card(
                     session, extractor, contract, region, today, use_archive

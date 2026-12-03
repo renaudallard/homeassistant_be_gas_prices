@@ -410,11 +410,13 @@ async def test_an_earlier_withdrawn_contract_is_billed_on_its_last_card() -> Non
 
 
 @pytest.mark.freeze_time("2026-10-23 12:00:00+02:00")
-async def test_an_earlier_withdrawn_contract_falls_back_on_its_last_card() -> None:
+@pytest.mark.parametrize("august", ["no network", "no card"])
+async def test_an_earlier_withdrawn_contract_falls_back_on_its_last_card(august: str) -> None:
     """Flow withdrawn on 1 October and left on 20 August, August's card
-    lacking the household's network: September's, the last card it was sold
-    on, stands in for August, as today's would for a contract still sold;
-    today's is not asked for, since none exists."""
+    lacking the household's network or not held at all: September's, the
+    last card it was sold on, stands in for August and is named so, as
+    today's would for a contract still sold; today's is not asked for,
+    since none exists."""
     base = _flow_card()
 
     async def fetch_for_month(_s: object, _c: str, _r: str, first: date) -> SupplierSnapshot | None:
@@ -422,6 +424,8 @@ async def test_an_earlier_withdrawn_contract_falls_back_on_its_last_card() -> No
             return None
         card = replace(base, energy=FixedRates(price=0.09 if first.month == 9 else 0.07))
         if first.month == 8:
+            if august == "no card":
+                return None
             card = replace(card, dsos={})
         return card
 
