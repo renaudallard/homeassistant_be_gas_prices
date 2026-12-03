@@ -41,7 +41,6 @@ from cryptography.x509.verification import PolicyBuilder, Store, VerificationErr
 
 from custom_components.be_gas_prices import calorific
 from custom_components.be_gas_prices.calorific import CalorificError, Station, parse_gcv_file
-from custom_components.be_gas_prices.providers import _pdf
 from tests.local_https import client_context, device, https_site, malformed_status_line, raw_site
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "atrias"
@@ -219,18 +218,17 @@ async def test_a_folder_list_nested_past_the_decoder_s_depth_is_a_calorific_erro
     assert len(str(err.value)) < 200
 
 
-async def test_a_malformed_answer_from_atrias_reaches_the_error_cut(
+async def test_a_malformed_answer_from_atrias_keeps_its_text_out_of_the_error(
     socket_enabled: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """aiohttp quotes the whole chunk a status line it cannot parse came in:
-    60 kB of a host's choosing, before the cut."""
+    """aiohttp quotes the whole chunk a status line it cannot parse came in,
+    60 kB of a host's choosing: the error names aiohttp's error alone."""
     async with raw_site(malformed_status_line, tmp_path) as site:
         monkeypatch.setattr(calorific, "ATRIAS_API_URL", site.url(""))
         with pytest.raises(CalorificError, match=r"^network error fetching ") as err:
             await calorific.fetch_month(site.session, client_context(), "0123abcd", "x.txt")
-        prefix = f"network error fetching {site.url('/download/x.txt')}: "
-    assert str(err.value).startswith(prefix)
-    assert len(str(err.value)) <= len(prefix) + _pdf._SHOWN + len("...")
+        url = site.url("/download/x.txt")
+    assert str(err.value) == f"network error fetching {url}: ClientResponseError 400"
 
 
 async def test_a_redirect_from_atrias_is_checked_before_it_is_followed(

@@ -225,6 +225,19 @@ async def malformed_status_line(reader: asyncio.StreamReader, writer: asyncio.St
     writer.close()
 
 
+async def cut_short_head(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    """A :func:`raw_site` reply that hangs up inside its header block, after
+    a reason phrase and a header with markup in them: aiohttp hands back what
+    it parsed of the head in its error."""
+    await reader.read(2048)
+    writer.write(
+        b"HTTP/1.1 200 Your card moved: https://example.com/login\r\n"
+        b"X-Note: ![pixel](https://example.com/p.png)\r\n"
+    )
+    await writer.drain()
+    writer.close()
+
+
 @dataclass
 class Device:
     """A plain http server on 127.0.0.1 that logs every request it gets."""

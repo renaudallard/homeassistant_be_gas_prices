@@ -129,9 +129,17 @@ kilobyte past a BOM and blank space (`_HEAD_BYTES`): a pattern that skipped
 A fetch error names its address through `shown_url`, percent-encoded where
 a URL may not hold the character and cut at 500 characters, and never quotes
 what a server sent: a payload that is no card is called a web page or named
-by its size, its first bytes going to the debug log. The text of an aiohttp
-error, which quotes a malformed answer whole, is cut at 500 characters too
-(`error_text`). An error reaches last_error, the Repairs cards and the
+by its size, its first bytes going to the debug log. An aiohttp error is
+named by its class (`error_text`): a `ClientResponseError`,
+`TooManyRedirects` among them, with its status (`ClientResponseError 400`,
+a status of 0 left out), since on an answer aiohttp could not parse it
+quotes the offending status line, header or chunk, and a
+`ServerDisconnectedError` alone, since a server that hangs up inside its
+header block leaves the reason phrase and headers parsed so far in it, and
+a `ClientPayloadError` alone, which aiohttp's parser without its C
+extensions writes with the chunk of a body it could not parse. The text of
+any other is cut at 500 characters. An error reaches last_error,
+the Repairs cards and the
 diagnostics, and last_error is cut at 500 characters where it is stored
 (`shown_text`), whatever a parser's message quotes of the card. A reader's
 message is the reader's to word, and can quote a row, a line or a cell as

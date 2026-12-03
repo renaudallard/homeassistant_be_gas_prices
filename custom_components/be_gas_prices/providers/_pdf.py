@@ -191,10 +191,22 @@ def error_text(err: BaseException) -> str:
     Naming the class is the smallest thing that stays informative: the
     caller's own prefix already says what was being attempted.
 
-    Cut like an address (:func:`shown_text`): aiohttp's error for a malformed
-    status or header line carries the chunk the server sent, as long as the
-    server makes it.
+    A ClientResponseError, TooManyRedirects among them, gives its class and
+    status alone: on an answer it could not parse, aiohttp quotes the
+    offending status line, header or chunk, which is the server's to choose.
+    A status of 0 is aiohttp's default, TooManyRedirects', and is left out.
+    A ServerDisconnectedError quotes a head cut short, reason phrase and
+    headers, and a ClientPayloadError the chunk of a body it could not
+    parse, so each is named alone. Anything else is cut like an address
+    (:func:`shown_text`).
     """
+    if isinstance(err, aiohttp.ClientResponseError) and err.status:
+        return f"{type(err).__name__} {err.status}"
+    if isinstance(
+        err,
+        aiohttp.ClientResponseError | aiohttp.ServerDisconnectedError | aiohttp.ClientPayloadError,
+    ):
+        return type(err).__name__
     return shown_text(str(err) or type(err).__name__)
 
 
@@ -214,7 +226,10 @@ async def guarded[T](label: str, call: Awaitable[T]) -> T:
         raise
     except Exception as err:
         name = type(err).__name__
-        message = f"{label}: {name}: {error_text(err)}" if str(err) else f"{label}: {name}"
+        # error_text names an error without a message, and some aiohttp
+        # errors, by their class already.
+        detail = error_text(err)
+        message = f"{label}: {detail}" if detail.startswith(name) else f"{label}: {name}: {detail}"
         _LOGGER.warning("%s", message)
         _LOGGER.debug("%s: traceback", label, exc_info=True)
         raise ExtractorError(message) from err

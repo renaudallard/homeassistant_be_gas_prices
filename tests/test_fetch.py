@@ -38,6 +38,8 @@ from unittest.mock import patch
 import aiohttp
 import pytest
 from aiohttp import web
+from multidict import CIMultiDict, CIMultiDictProxy
+from yarl import URL
 
 from custom_components.be_gas_prices import month_cards
 from custom_components.be_gas_prices.archive_table import ArchiveTable
@@ -54,7 +56,13 @@ from custom_components.be_gas_prices.providers._pdf import (
     parse_json,
 )
 from custom_components.be_gas_prices.providers.base import ExtractorError
-from tests.local_https import device, https_site, malformed_status_line, raw_site
+from tests.local_https import (
+    cut_short_head,
+    device,
+    https_site,
+    malformed_status_line,
+    raw_site,
+)
 
 
 def _app(handler: Any, path: str = "/") -> web.Application:
@@ -594,19 +602,39 @@ async def test_an_address_in_a_message_is_escaped_and_cut(
 
 
 @pytest.mark.parametrize("fetch", [fetch_text, fetch_bytes, head_or_raise])
-async def test_a_malformed_answer_reaches_the_message_cut(
-    socket_enabled: None, tmp_path: Path, fetch: Any
+@pytest.mark.parametrize(
+    ("answer", "named"),
+    [
+        (malformed_status_line, "ClientResponseError 400"),
+        (cut_short_head, "ServerDisconnectedError"),
+    ],
+)
+async def test_a_malformed_answer_keeps_its_text_out_of_the_message(
+    socket_enabled: None, tmp_path: Path, fetch: Any, answer: Any, named: str
 ) -> None:
     """aiohttp's error for a status line it cannot parse quotes the whole
-    chunk the server sent. Before the cut it put 60 kB of a host's choosing
-    into last_error and the log."""
-    async with raw_site(malformed_status_line, tmp_path) as site:
+    chunk the server sent, 60 kB of a host's choosing in last_error and the
+    log, and a head cut short its reason phrase and headers. The message
+    names the error, and its status, alone."""
+    async with raw_site(answer, tmp_path) as site:
         url = site.url("/card.pdf")
         with pytest.raises(ExtractorError, match=r"^network error fetching ") as err:
             await fetch(site.session, url)
-    prefix = f"network error fetching {url}: "
-    assert str(err.value).startswith(prefix)
-    assert len(str(err.value)) <= len(prefix) + _pdf._SHOWN + len("...")
+    assert str(err.value) == f"network error fetching {url}: {named}"
+    assert is_transient_fetch_error(str(err.value))
+
+
+def test_a_redirect_loop_is_named_without_a_status() -> None:
+    """TooManyRedirects carries no status of its own: aiohttp leaves it at
+    0, which the message would show as if a server had answered it."""
+    info = aiohttp.RequestInfo(URL("https://x.test/a"), "GET", CIMultiDictProxy(CIMultiDict()))
+    assert _pdf.error_text(aiohttp.TooManyRedirects(info, ())) == "TooManyRedirects"
+    # aiohttp's own parser, without its C extensions, quotes a malformed
+    # chunk of the body in its ClientPayloadError.
+    payload = aiohttp.ClientPayloadError("400, message: ZZ ![pixel](https://example.com/p.png)")
+    assert _pdf.error_text(payload) == "ClientPayloadError"
+    error = aiohttp.ClientResponseError(info, (), status=400)
+    assert _pdf.error_text(error) == "ClientResponseError 400"
 
 
 @pytest.mark.parametrize(
@@ -662,3 +690,32 @@ async def test_an_unexpected_parser_error_is_logged_and_raised_cut(
     assert caplog.records
     assert all(record.exc_info is None for record in caplog.records)
     assert max(len(record.getMessage()) for record in caplog.records) < 600
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (KeyError("tier"), "Frank: KeyError: 'tier'"),
+        (TimeoutError(), "Frank: TimeoutError"),
+        (
+            aiohttp.ClientResponseError(
+                aiohttp.RequestInfo(
+                    URL("https://x.test/a"), "GET", CIMultiDictProxy(CIMultiDict())
+                ),
+                (),
+                status=400,
+            ),
+            "Frank: ClientResponseError 400",
+        ),
+    ],
+)
+async def test_an_unexpected_error_names_its_class_once(error: Exception, message: str) -> None:
+    """error_text names some errors by their class already: the message
+    does not name it twice."""
+
+    async def parse() -> None:
+        raise error
+
+    with pytest.raises(ExtractorError) as raised:
+        await guarded("Frank", parse())
+    assert str(raised.value) == message
