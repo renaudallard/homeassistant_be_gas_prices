@@ -81,10 +81,10 @@ Comfortflex (Marktflex), Smappee's Lite, Smart and Sunplus (Variabel Smiles).
   "**" figure x 1,06.
 - Formula: "Formule (TTF_RLP x 1) + €15/MWh", excluding VAT, the index in
   EUR/MWh: factor = 1 / 1000 x 1,06, base = 15 / 1000 x 1,06 (EUR/kWh).
-  Evident's December 2026 card states the term in c€/kWh, "(TTF_RLP x 1) +
-  €c1,3/kWh", read as 13 EUR/MWh. The
-  card states no VAT rate, so the gross-up uses `const.VAT_RATE_REDUCED` and
-  `card_vat_rate` is None.
+  The six brands' cards state the term in c€/kWh from December 2026,
+  Evident's "(TTF_RLP x 1) + €c1,3/kWh", read as 13 EUR/MWh; Belvus's still
+  in EUR/MWh. The card states no VAT rate, so the gross-up uses
+  `const.VAT_RATE_REDUCED` and `card_vat_rate` is None.
 - Taxes: "Bijzondere accijns op Energie < 12.000 kWh €c0,8724", "> 12.000 kWh
   €c0,9457", "Bijdrage op Energie €c0,1057", VAT inclusive, read as printed.
   The two excise rates are read in order between the first label and the
@@ -186,9 +186,11 @@ printing it: those months are months with no card.
   4,51 c€/kWh and Prijspunten's July card states 45,076. Their "**" price for
   July is therefore June's again. The index table reprices the month.
 - Evident's August 2026 card reads "TTF-DAM 7/2036".
-- Evident's December 2026 card restates its 13 EUR/MWh as "€c1,3/kWh", but
-  its "**" 9,00 c€/kWh is November's 88,65214 plus 1,3 EUR/MWh; the formula
-  as printed gives 10,17. The formula is read as printed and billed.
+- Evident's first December 2026 card restated its 13 EUR/MWh as
+  "€c1,3/kWh", but its "**" 9,00 c€/kWh was November's 88,65214 plus 1,3
+  EUR/MWh; the formula as printed gives 10,17. The formula is read as
+  printed and billed. The card was reissued by 3 December with "**" 10,17
+  (the fixture is the first edition).
 - Transport is labelled "€c/kW jaar"; the figure is c€/kWh.
 
 ## Tests

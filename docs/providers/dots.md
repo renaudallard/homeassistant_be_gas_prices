@@ -10,6 +10,9 @@ Module: `custom_components/be_gas_prices/providers/dots.py`. Tests:
   https://www.dotsenergy.be/api/tariefkaarten/dots-connect-gas-digital
   (`_CARD_URL`), inline or as an attachment with `?download=1`, the same
   bytes either way ("Tariefkaart NG Dots Connect - Digital 11_2026.pdf").
+  By 3 December 2026 it answers a 302 to a month-named file,
+  `/documents/tariefkaarten/tariefkaart-dots-gas-connect-digital-12-2026.pdf`,
+  which the fetch follows; the 11-2026 and 10-2026 names answer 404.
   The product page, now /nl/tariefkaarten/dots-connect-gas-digital (the old
   /dots-connect-gas-digital answers a 301 to it), embeds that address, and
   `fetch` reads the card there.
