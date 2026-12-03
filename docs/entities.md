@@ -61,10 +61,19 @@ keep what they show.
   as the running costs bill the year, on the current contract only, from 1
   January two years back at the earliest. It answers `cost` (VAT included),
   `kwh`, `days`, `days_on_record`, `first_day_on_record`, `covered` (the
-  day before `start` and `end` on record, and no total started over in
-  between), `annual_kwh`, `months_on_stand_in_card`, `provisional_months`
+  day before `start` and `end` on record, no total started over in
+  between, and the signing card read), `annual_kwh`,
+  `months_on_stand_in_card`, `signing_month_not_read` (the closed month a
+  fixed or indexed contract was signed in, where reading its card failed
+  just now, the site or the card archive not answering, so each month was
+  billed off its own card, or off the signing month's where only the
+  signing day's read failed; a card that does not parse counts as none
+  published, the month asked again a day later; null otherwise),
+  `provisional_months`
   and each month's `kwh`, `days`, `energy`, `network`, `taxes`, `fixed` and
-  `total`. The Eneco integration reads `cost` and `covered`.
+  `total`. The Eneco integration reads `cost` and `covered`, and adds
+  `months_on_stand_in_card` and `signing_month_not_read` to the reason it
+  gives for a bill not covered.
 - `be_gas_prices.energy_rate` (`entry_id`, `start`, `end`), response only
   and admin only (`energy_rate.py`): the energy price of each month from
   `start`'s to `end`'s, VAT included, up to 14 months after this one, as

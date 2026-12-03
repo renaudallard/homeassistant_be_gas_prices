@@ -533,7 +533,7 @@
     },
     "bill_cost": {
       "name": "Bill cost",
-      "description": "Price the gas the meter recorded over a closed run of days the way the year's cost is priced, to hold a supplier's bill against. Returns the cost with VAT, the kWh and how much of the days the meter covers.",
+      "description": "Price the gas the meter recorded over a closed run of days the way the year's cost is priced, to hold a supplier's bill against. Returns the cost with VAT, the kWh, how much of the days the meter covers and the month the contract was signed in when its card could not be read just now.",
       "fields": {
         "entry_id": {
           "name": "Entry",

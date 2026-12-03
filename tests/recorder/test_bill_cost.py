@@ -42,10 +42,12 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.be_gas_prices import bill_cost
 from custom_components.be_gas_prices.const import (
+    CONF_CONTRACT_START_DATE,
     CONF_CONVERSION_FACTOR,
     DOMAIN,
     DSO_FLUVIUS_ANTWERPEN,
 )
+from custom_components.be_gas_prices.providers.base import ExtractorError
 from tests.harness import (
     MockUser,
     async_wait_recording_done,
@@ -271,6 +273,82 @@ async def test_days_that_cannot_be_priced_are_refused(
             "2026-07-31",
             Context(user_id=hass_read_only_user.id),
         )
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+@pytest.mark.parametrize(
+    ("may", "named"),
+    [
+        (ExtractorError("network error fetching https://x/may.pdf: reset"), "2026-05"),
+        (None, None),
+        ("card", None),
+    ],
+    ids=["read failed", "no card published", "held"],
+)
+async def test_a_signing_card_not_read_is_named_and_not_covered(
+    recorder_mock: Any,
+    hass: HomeAssistant,
+    enable_custom_integrations: None,
+    may: Exception | str | None,
+    named: str | None,
+) -> None:
+    """Flow, indexed, signed in May: its energy is billed off May's card.
+    A read of it that failed just now billed every month off its own card
+    while the answer said covered; it is named and the window is not
+    covered. A month no card is published for is an answer, not a
+    failure, and a card held is billed off."""
+    card = _card()
+
+    async def months(_session: object, _contract: str, _region: str, first: date) -> Any:
+        if first == date(2026, 5, 1):
+            if isinstance(may, Exception):
+                raise may
+            return None if may is None else replace(card, publication_label="2026-05")
+        return None
+
+    await _meter(hass)
+    entry = await _setup_entry(
+        hass,
+        extra={CONF_CONTRACT_START_DATE: "2026-05-10"},
+        fetch_for_month=AsyncMock(side_effect=months),
+    )
+
+    got = await _cost(hass, entry.entry_id, "2026-07-01", "2026-08-31")
+
+    assert got["signing_month_not_read"] == named
+    assert got["covered"] is (named is None)
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+async def test_a_signing_card_the_tick_failed_on_is_asked_again(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """May's card failed to read at every tick and reads when the action
+    asks: the window is billed off it and covered."""
+    card = _card()
+    ticking = True
+
+    async def months(_session: object, _contract: str, _region: str, first: date) -> Any:
+        if first != date(2026, 5, 1):
+            return None
+        if ticking:
+            raise ExtractorError("network error fetching https://x/may.pdf: reset")
+        return replace(card, publication_label="2026-05")
+
+    await _meter(hass)
+    entry = await _setup_entry(
+        hass,
+        extra={CONF_CONTRACT_START_DATE: "2026-05-10"},
+        fetch_for_month=AsyncMock(side_effect=months),
+    )
+    ticking = False
+
+    got = await _cost(hass, entry.entry_id, "2026-07-01", "2026-08-31")
+
+    assert got["signing_month_not_read"] is None
+    assert got["covered"] is True
 
 
 @pytest.mark.timeout(300, method="thread")

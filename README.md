@@ -662,17 +662,21 @@ is called; the button is there for everyone else.
 
 `bill_cost` is there to hold a supplier's bill against: it only answers (tick
 *Return response* under *Developer tools > Actions*) and changes nothing. The
-days are billed as the year's cost bills them, each month on its own card,
-at the volume the entry prices its tier and excise on now, and on the current
+days are billed as the year's cost bills them, each month on its own card, at
+the volume the entry prices its tier and excise on now, and on the current
 contract only. The answer has the cost VAT included, the kWh, each month's
 energy, network, taxes and fixed costs, whether the meter's history covers
 every day (`covered`, with `days_on_record`), the months billed on another
-month's card and those whose energy price is not final yet. It reads the
-meter's history, so only an administrator can call it. The first day can be
-as early as 1 January two years back, so a yearly bill can be priced until
-the next one comes; with the calorific values of a reception station, which
-are read from January of last year, an older month is refused for having no
-conversion factor.
+month's card and those whose energy price is not final yet. Where the card a
+fixed or indexed contract was signed on, in a month now closed, could not be
+read just now, its site or the card archive not answering, every month is
+billed off its own card meanwhile, or off the signing month's where only the
+signing day's read failed: the month is named (`signing_month_not_read`) and
+the answer is not covered. It reads the meter's history, so only an
+administrator can call it. The first day can be as early as 1 January two
+years back, so a yearly bill can be priced until the next one comes; with the
+calorific values of a reception station, which are read from January of last
+year, an older month is refused for having no conversion factor.
 
 `energy_rate` only answers as well. It gives each month's energy price in EUR
 per kWh VAT included, the leg the contract is billed on, on the month's own

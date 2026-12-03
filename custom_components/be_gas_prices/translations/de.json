@@ -533,7 +533,7 @@
     },
     "bill_cost": {
       "name": "Rechnungskosten",
-      "description": "Berechnet den Preis des Gases, das der Zähler über eine Reihe abgeschlossener Tage erfasst hat, wie die Kosten des Jahres, um die Rechnung eines Lieferanten damit zu vergleichen. Gibt die Kosten inkl. MwSt., die kWh und den Anteil dieser Tage zurück, den der Zähler abdeckt.",
+      "description": "Berechnet den Preis des Gases, das der Zähler über eine Reihe abgeschlossener Tage erfasst hat, wie die Kosten des Jahres, um die Rechnung eines Lieferanten damit zu vergleichen. Gibt die Kosten inkl. MwSt., die kWh, den Anteil dieser Tage, den der Zähler abdeckt, und den Monat der Vertragsunterzeichnung zurück, wenn dessen Karte gerade nicht gelesen werden konnte.",
       "fields": {
         "entry_id": {
           "name": "Eintrag",

@@ -533,7 +533,7 @@
     },
     "bill_cost": {
       "name": "Kosten van een factuur",
-      "description": "Berekent de prijs van het gas dat de meter over een reeks afgesloten dagen registreerde, zoals de kosten van het jaar, om de factuur van een leverancier ermee te vergelijken. Geeft de kosten incl. btw, de kWh en welk deel van die dagen de meter dekt.",
+      "description": "Berekent de prijs van het gas dat de meter over een reeks afgesloten dagen registreerde, zoals de kosten van het jaar, om de factuur van een leverancier ermee te vergelijken. Geeft de kosten incl. btw, de kWh, welk deel van die dagen de meter dekt en de maand waarin het contract werd ondertekend als de kaart daarvan nu niet gelezen kon worden.",
       "fields": {
         "entry_id": {
           "name": "Item",

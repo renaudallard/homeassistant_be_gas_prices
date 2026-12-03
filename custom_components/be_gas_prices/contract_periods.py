@@ -140,6 +140,17 @@ def signing_keys(data: Mapping[str, Any], extractor: SupplierExtractor) -> list[
     return [month]
 
 
+def signing_keys_due(
+    data: Mapping[str, Any], extractor: SupplierExtractor, due: date, asked: list[str]
+) -> list[str]:
+    """The keys of the card the contract was signed on (:func:`signing_keys`)
+    due on ``due`` (:func:`card_key_due`) and not among ``asked``: a read of
+    one that failed is asked again with the months."""
+    return [
+        key for key in signing_keys(data, extractor) if card_key_due(key, due) and key not in asked
+    ]
+
+
 def last_month_sold(extractor: SupplierExtractor, contract: str) -> str | None:
     """The month of a withdrawn contract's last card, that of the last day
     the supplier sold it, or None for a contract still sold."""

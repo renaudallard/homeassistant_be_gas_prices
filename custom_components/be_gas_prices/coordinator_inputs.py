@@ -76,6 +76,7 @@ from .contract_periods import (
     parse_date,
     published_months,
     signing_keys,
+    signing_keys_due,
     switch_day,
 )
 from .coordinator_data import Conversion
@@ -253,12 +254,7 @@ class _InputsMixin:
             year, month = (year + 1, 1) if month == 12 else (year, month + 1)
         months = published_months(months, self.extractor, self.contract)
         due = belgian_today()
-        months += [
-            key
-            for key in signing_keys(self._data, self.extractor)
-            if card_key_due(key, due) and key not in months
-        ]
-        return months
+        return months + signing_keys_due(self._data, self.extractor, due, months)
 
     async def async_fill_month_cards(self, months: list[str]) -> None:
         if self.extractor.id == SUPPLIER_CUSTOM:

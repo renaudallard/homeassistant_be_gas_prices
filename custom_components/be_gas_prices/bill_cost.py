@@ -46,8 +46,20 @@ from homeassistant.util.json import JsonValueType
 
 from . import fluvius, network_sheet
 from .bill import month_key
-from .const import DOMAIN, FLUVIUS_KEYS, MEASURED_YEAR_GAP_DAYS
-from .contract_periods import belgian_today, card_key_due, published_months
+from .const import (
+    DOMAIN,
+    FLUVIUS_KEYS,
+    MEASURED_YEAR_GAP_DAYS,
+    SUPPLIER_CUSTOM,
+)
+from .contract_periods import (
+    belgian_today,
+    card_key_due,
+    published_months,
+    signing_keys,
+    signing_keys_due,
+    signing_month,
+)
 from .gas_meter import RecorderUnavailable, consumption, daily_changes, statistic_kind
 from .pricing import PricingError
 from .providers._pdf import shown_text
@@ -94,6 +106,43 @@ def check_window(coordinator: GasCoordinator, start: date, end: date, today: dat
         raise _invalid("window_before_switch", switched=switched.isoformat())
 
 
+def signing_month_not_read(coordinator: GasCoordinator, due: date) -> str | None:
+    """The closed month the contract was signed in, where reading its card
+    failed just now: a fixed or indexed contract's energy is billed off that
+    card (``bill.contract_leg``), and meanwhile off each month's own, or off
+    the month's card where the day's, for a supplier that reissues within a
+    month, failed. None where the entry names no signing month, its card is
+    held or no card of it is published (an answer, not a failure), the
+    month is not closed in Belgium, or the contract's energy is no signed
+    figure: a variable product's or the custom supplier's. Figures the
+    household typed in full do not clear it: the signing card also says
+    which months a fee is waived for (``bill.fee_waiver``)."""
+    data = coordinator._data
+    month = signing_month(data)
+    if month is None or month >= month_key(due) or coordinator.extractor.id == SUPPLIER_CUSTOM:
+        return None
+    kind = next(
+        (c.kind for c in coordinator.extractor.contracts if c.id == coordinator.contract), None
+    )
+    if kind is None or kind == "variable":
+        return None
+    keys = signing_keys(data, coordinator.extractor)
+
+    def failed(key: str) -> bool:
+        # A read that failed leaves no row; one that found no card leaves
+        # an empty one.
+        return card_key_due(key, due) and (
+            coordinator._months.get(
+                coordinator.extractor.id, coordinator.contract, coordinator.region, key
+            )
+            is None
+        )
+
+    if len(keys) > 1 and failed(keys[0]):
+        return month
+    return month if coordinator._signing_card() is None and failed(keys[-1]) else None
+
+
 async def window_cost(
     coordinator: GasCoordinator, start: date, end: date
 ) -> dict[str, JsonValueType]:
@@ -113,6 +162,9 @@ async def window_cost(
     due_months = [month for month in months_between(start, end) if card_key_due(month, due)]
     await coordinator.async_fill_month_cards(
         published_months(due_months, coordinator.extractor, coordinator.contract)
+        # And the card the contract was signed on, which every month's
+        # energy is billed off: a read of it that failed is asked again.
+        + signing_keys_due(coordinator._data, coordinator.extractor, due, due_months)
     )
     # The tick reads this year's sheets only: the window's earlier years
     # need theirs for the data management fee a Flemish card may leave out
@@ -170,6 +222,7 @@ async def window_cost(
         raise _failed("window_not_priced", error=shown_text(str(error)))
 
     on_record = sorted(day for day in changes if start <= day <= end)
+    signing_not_read = signing_month_not_read(coordinator, due)
     stand_ins: list[JsonValueType] = list(costs.months_on_current_card)
     if stand_in and end_month not in stand_ins:
         stand_ins.append(end_month)
@@ -183,14 +236,18 @@ async def window_cost(
         # puts gas of days before it on the day back), its last day, and no
         # day in between whose total the recorder started over, losing its
         # gas.
+        # The card the contract was signed on not held is no figure to hold
+        # a bill against either: every month was billed off its own card.
         "covered": start - timedelta(days=1) in changes
         and end in changes
-        and all(changes[day] >= 0.0 for day in on_record),
+        and all(changes[day] >= 0.0 for day in on_record)
+        and signing_not_read is None,
         "days": (end - start).days + 1,
         "days_on_record": len(on_record),
         "first_day_on_record": on_record[0].isoformat() if on_record else None,
         "annual_kwh": round(household.annual_kwh, 1),
         "months_on_stand_in_card": stand_ins,
+        "signing_month_not_read": signing_not_read,
         "provisional_months": [bill.month for bill in costs.months if bill.provisional],
         "months": [
             {
