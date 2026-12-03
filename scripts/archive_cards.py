@@ -164,7 +164,7 @@ from custom_components.be_gas_prices.const import (  # noqa: E402
     GAS_EXCISE_KNOWN_FROM,
     GAS_EXCISE_KNOWN_UNTIL,
 )
-from custom_components.be_gas_prices.providers import all_extractors  # noqa: E402
+from custom_components.be_gas_prices.providers import all_extractors, frank  # noqa: E402
 from custom_components.be_gas_prices.providers._pdf import (  # noqa: E402
     fetch_pdf_bytes,
     memoise_text_fetches,
@@ -1365,6 +1365,16 @@ def _settle_refusal(path: Path, label: str, why: str, kept: str | None, summary:
         summary.unreplayable.append(f"{label}: {kept}: {why}")
 
 
+def _forget_named_fees() -> None:
+    """Forget the subscriptions Frank's waived-fee cards were read for
+    (providers/frank.py ``_NAMED_FEES``). The cache saves an installation a
+    render of the card a waiver names; here a row read after that card in
+    the same run would name neither its query nor the card, and every run
+    that replayed the rows rewrote Frank's JN cards of November 2026 with
+    two sources of their four."""
+    frank._NAMED_FEES.clear()
+
+
 async def _replay_row(
     path: Path,
     registry: dict[str, SupplierExtractor],
@@ -1449,6 +1459,7 @@ async def _replay_row(
         else:
             cards.readers[key] = source.get("readers", "")
     cards.calls.clear()
+    _forget_named_fees()
     offline: Any = _Offline(s["url"] for s in sources if "pdf" in s)
     with memoise_text_fetches(memo), render_through(cards.render):
         try:
@@ -1576,6 +1587,7 @@ async def archive(
         memo.touched.clear()
         cards.calls.clear()
         cards.seen.clear()
+        _forget_named_fees()
         try:
             got = await fetch_with_retry(fetch, sleep=sleep)
         except Exception as err:  # one card must not stop the walk

@@ -54,6 +54,7 @@ from unittest.mock import AsyncMock, patch
 import aiohttp
 import pytest
 import yaml  # type: ignore[import-untyped]
+from freezegun import freeze_time
 from homeassistant.util import dt as dt_util
 
 from custom_components.be_gas_prices import excise_law, tarbel
@@ -64,6 +65,7 @@ from custom_components.be_gas_prices.providers import (
     _pdf_bound,
     _pdf_bound_pdfminer,
     _pdf_render,
+    frank,
 )
 from custom_components.be_gas_prices.providers._network import excise_bands
 from custom_components.be_gas_prices.providers._rates import Contract, FixedRates
@@ -1445,6 +1447,38 @@ async def test_a_replay_answers_the_names_a_parse_asks_for(
     row = json.loads((out / ROW / "2026-09.json").read_text())
     assert row["energy"]["price"] == pytest.approx(0.16)
     assert len(web.asked) == asked
+
+
+_FRANK_JN = Path(__file__).parent / "fixtures" / "archive_replay" / "frank_jn"
+_FRANK_JN_ROW = Path("cards/frank/frank_variable_jn/flanders/2026-12.json")
+
+
+async def test_a_replay_names_the_card_a_waiver_takes_its_fee_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Frank's JN card of December 2026 waives its subscription and bills the
+    fee of October's card, which its row names with October's query among
+    its four sources. Frank keeps the fee it read in a cache, which the live
+    walk had filled by the time the rows were replayed in the same run: the
+    replay read no October card and rewrote the row with two sources."""
+    out = tmp_path / "gas"
+    shutil.copytree(_FRANK_JN, out)
+    path = out / _FRANK_JN_ROW
+    before = json.loads(path.read_text())
+    readers = next(s["readers"] for s in before["_sources"] if "readers" in s)
+    monkeypatch.setattr(ac, "readers_line", lambda: readers)
+    monkeypatch.setattr(frank, "_NAMED_FEES", {("frank_variable_jn", date(2026, 10, 1)): 26.04})
+
+    async def kept(_digest: str) -> bytes:
+        raise AssertionError("every text is the readers' own: no card is rendered again")
+
+    summary = ac._Summary()
+    registry = {ex.id: ex for ex in ac.all_extractors()}
+    # The clock pinned to the row's capture day, as the replay pins it.
+    with freeze_time("2026-12-02T12:00:00+01:00", tick=True):
+        await ac._replay_row(path, registry, ac._Cards(out, None), kept, summary)
+    assert not summary.unreplayable
+    assert json.loads(path.read_text()) == before
 
 
 # The folders of the month a card prices and of the month before.

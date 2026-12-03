@@ -651,7 +651,13 @@ files, asked the listing stored with October's rows for names it never
 held, and the replay removed three good rows of a closed month. A row that
 asks for something it never read is left as it was too, and so is the row
 of a contract no longer sold in its region, whose region the parser refuses
-outright.
+outright. A row names only what its parse read, so a provider's own cache
+of a card it read before would leave that card out: Frank's subscription of
+the card a waiver names (`frank._NAMED_FEES`) is forgotten before every
+fetch of the walk and every replayed row (`_forget_named_fees`), since
+every run that replayed the rows rewrote Frank's JN cards of November 2026
+with two sources of their four
+(`test_a_replay_names_the_card_a_waiver_takes_its_fee_off`).
 
 A withdrawn contract's rows are replayed as well, where they were skipped
 before and stayed on the parse of the day they were written (OCTA+'s Flux
