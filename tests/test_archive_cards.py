@@ -64,6 +64,7 @@ from custom_components.be_gas_prices.providers import (
     _pdf,
     _pdf_bound,
     _pdf_bound_pdfminer,
+    _pdf_bound_pypdf,
     _pdf_render,
     frank,
 )
@@ -2473,7 +2474,7 @@ def test_the_render_stamp_covers_every_reader_and_no_download_code() -> None:
     for reader in readers:
         source = inspect.getsourcefile(reader)
         assert source is not None and Path(source).resolve() in hashed, reader.__name__
-    for bound in (_pdf_bound, _pdf_bound_pdfminer):
+    for bound in (_pdf_bound, _pdf_bound_pdfminer, _pdf_bound_pypdf):
         source = inspect.getsourcefile(bound)
         assert source is not None and Path(source).resolve() in hashed, bound.__name__
     source = inspect.getsourcefile(_pdf.fetch_pdf_text)

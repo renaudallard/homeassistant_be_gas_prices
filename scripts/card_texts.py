@@ -72,6 +72,7 @@ _RENDER_CODE = (
     _PROVIDERS / "_pdf_render.py",
     _PROVIDERS / "_pdf_bound.py",
     _PROVIDERS / "_pdf_bound_pdfminer.py",
+    _PROVIDERS / "_pdf_bound_pypdf.py",
 )
 # The engine that reads a card published as page images. Its version is
 # recorded on each source it read, so a new engine reads those cards again
