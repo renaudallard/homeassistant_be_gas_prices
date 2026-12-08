@@ -407,6 +407,33 @@ def test_card_of_another_product_is_refused() -> None:
         )
 
 
+_ELECTRICITY_CARD = "2026_2_MYCOMFORT-FIXED_GAS_WAL_FR.pdf"
+
+
+def test_an_electricity_card_under_the_gas_name_is_refused() -> None:
+    """The archived February 2026 myComfort Fixe gas card of Wallonia is the
+    electricity card, byte for byte, under the gas card's heading. It was
+    refused only for a VAT line its layout moved."""
+    text = _card(_ELECTRICITY_CARD)
+    assert "TotalEnergies myComfort Fixe\nfévrier 2026\n" in text
+    with pytest.raises(ExtractorError, match="an electricity card served under the gas"):
+        totalenergies.parse_snapshot("totalenergies_mycomfort_fixed", REGION_WALLONIA, text)
+
+
+async def test_fetch_for_month_takes_an_electricity_card_for_no_card() -> None:
+    text = _card(_ELECTRICITY_CARD)
+    with (
+        freeze_time(datetime(2026, 9, 15, 12)),
+        patch.object(totalenergies, "fetch_pdf_text_layout", AsyncMock(return_value=text)),
+    ):
+        assert (
+            await totalenergies.fetch_for_month(
+                AsyncMock(), "totalenergies_mycomfort_fixed", REGION_WALLONIA, date(2026, 2, 1)
+            )
+            is None
+        )
+
+
 def test_card_of_another_region_is_refused() -> None:
     with pytest.raises(ExtractorError):
         _mycomfort(REGION_FLANDERS, "MYCOMFORT_GAS_WAL_FR.pdf")

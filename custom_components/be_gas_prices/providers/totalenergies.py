@@ -237,6 +237,8 @@ def parse_snapshot(
 ) -> SupplierSnapshot:
     """Parse one regional card's text as pdfplumber lays it out."""
     contract = _contract(contract_id, region)
+    if _ELECTRICITY_RE.search(text) is not None:
+        raise ExtractorError("TotalEnergies: an electricity card served under the gas card's name")
     card_month = _card_month(text, contract)
     vat_rate = _vat_rate(text)
     dsos = _dsos(text, region)
@@ -259,6 +261,12 @@ def parse_snapshot(
         valid_until=end_of_month(card_month.year, card_month.month),
     )
 
+
+# Every gas card states its energy and region in a bullet, "• Gaz en Région
+# flamande". The archived January and February 2026 myComfort Fixe cards of
+# Wallonia are the electricity cards, "• Électricité en Région wallonne",
+# under the same heading as the gas one.
+_ELECTRICITY_RE = re.compile(r"^•\s*[ÉE]lectricité en Région", re.MULTILINE)
 
 # Both pages open on the product over the card month: "TotalEnergies
 # myComfort Variable" then "septembre 2026".

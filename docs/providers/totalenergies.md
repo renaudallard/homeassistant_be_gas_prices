@@ -58,6 +58,8 @@ each DSO row on one line. pypdf prints all the DSO labels first and their
 figures after, and it misses the last row of the index history. pdfplumber
 takes about 10 s per card on a Raspberry Pi 4 (`sweep_cost_s`).
 
+- Energy: a card stating `• Électricité en Région ...` is an electricity
+  card and is refused (see Archive).
 - Heading: both pages print `TotalEnergies <product>` on one line and the
   card month on the next (`septembre 2026`). Every heading must name the same
   product and month. The product must be the contract's own, so a card
@@ -207,6 +209,17 @@ December's (27,652, which gives 3,56). For an indexed contract the engine
 prices a past month on the published index, so only the printed fallback is
 affected.
 
+The January and February 2026 myComfort Fixe cards of Wallonia
+(`2026_1_MYCOMFORT-FIXED_GAS_WAL_FR.pdf`, `2026_2_...`, uploaded again on
+9 March 2026) are the electricity cards, byte for byte: same ETag as
+`..._ELECTRICITY_WAL_FR.pdf`, the gas card's heading, but
+`• Électricité en Région wallonne` where a gas card prints
+`• Gaz en Région ...`. `parse_snapshot` refuses a card stating electricity
+("an electricity card served under the gas card's name"), checked before
+anything else is read, so `fetch_for_month` gives no card for those months.
+The right cards are on the Wayback Machine (`latest/` captures of 4 January
+and 25 February 2026: 4,43 and 4,95 c€/kWh, fee 90).
+
 ## Card quirks and errors
 
 These were seen on the September 2026 cards and compared with
@@ -257,7 +270,8 @@ The fixtures are the September 2026 cards (all seven Walloon products,
 myComfort Variable and myComfort Fixe in Flanders and Brussels), the archived
 `2026_8_MYCOMFORT_GAS_WAL_FR.pdf` and `2026_3_GAZ-VARIABLE_GAS_WAL_FR.pdf`,
 the October 2026 `2026_10_GAZ-VARIABLE_GAS_WAL_FR.pdf` and
-`2026_10_MYESSENTIAL_GAS_WAL_FR.pdf`, and the index history PDF. The tests pin:
+`2026_10_MYESSENTIAL_GAS_WAL_FR.pdf`, the electricity card served as
+`2026_2_MYCOMFORT-FIXED_GAS_WAL_FR.pdf`, and the index history PDF. The tests pin:
 
 - the variable leg on myComfort Wallonia: index, factor, base, formula
   string, indicative price, fee, month and VAT;
@@ -276,7 +290,9 @@ the October 2026 `2026_10_GAZ-VARIABLE_GAS_WAL_FR.pdf` and
 - the levies as printed: excise bands, contribution 0,11, connection fee
   0,01, and the nine Brussels OSP amounts;
 - refusals: another product's card, another region's card, Impact outside
-  Wallonia, an unknown contract, and a card missing the VAT, the formula,
+  Wallonia, an unknown contract, the February 2026 electricity card served
+  under the myComfort Fixe gas name (no card for `fetch_for_month`), and a
+  card missing the VAT, the formula,
   the estimate, an excise row or a DSO row;
 - the formula's unit: a consumption heading restated in €/MWh, or dropped
   with the fee column's `(€/an)` left nearest, is refused, and so is a
