@@ -16,8 +16,8 @@ reader does). Tests: `tests/test_belvus.py`, fixtures in
   history page can lag: on 3 November 2026 it still ended with October
   while /diensten linked the November cards, uploaded the day before.
   `fetch` and `fetch_index` take the months both pages link
-  (`_listed`, `listed_months` on each); /diensten failing leaves the
-  history page's months.
+  (`_listed`, `listed_months` on each); either page failing leaves the
+  other's months, and both failing raises the history page's error.
 - No probe: the current card's URL is only known from the listing.
 
 ## Products and regions
@@ -111,7 +111,7 @@ check, the card month, both layouts mapping the labels alike (and giving the
 same table), the levies as printed, the January and April Flex Online cards
 read for their energy leg alone, the April Smart Plus card refused, product
 and region refusals, `index_value` (September, August, January, a wrong month),
-the listing, `fetch` (the newest month of either page, /diensten failing),
+the listing, `fetch` (the newest month of either page, either failing, both),
 `fetch_for_month` (folder URL, other month, 404, transient, future,
 Brussels time) and `fetch_index` (the cards from January of last year on
 and none older, a dead card link skipped, a site down failing, October's

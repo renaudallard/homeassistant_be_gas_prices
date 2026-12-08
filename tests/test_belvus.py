@@ -421,17 +421,18 @@ async def test_fetch_index_passes_over_a_dead_card_link(error: str, kept: bool) 
     assert set(table["TTF_RLP"]) == {"2026-08", "2026-07"}
 
 
-def _pages(current: str | None) -> AsyncMock:
-    """``fetch_text`` answering the history page fixture, and for the current
-    cards page the fixture ``current``, or a 503 for None."""
-    history = fixture_page("belvus", "historische-tariefkaarten.html")
+def _pages(
+    current: str | None, history: str | None = "historische-tariefkaarten.html"
+) -> AsyncMock:
+    """``fetch_text`` answering the history page and the current cards page
+    with the fixtures ``history`` and ``current``, or a 503 for None."""
+    fixtures = {belvus._LISTING_URL: history, belvus._CURRENT_URL: current}
 
     async def page(_session: object, url: str, **_kw: object) -> str:
-        if url != belvus._CURRENT_URL:
-            return history
-        if current is None:
+        name = fixtures[url]
+        if name is None:
             raise ExtractorError(f"HTTP 503 fetching {url}")
-        return fixture_page("belvus", current)
+        return fixture_page("belvus", name)
 
     return AsyncMock(side_effect=page)
 
@@ -461,6 +462,30 @@ async def test_a_current_cards_page_that_fails_leaves_the_history() -> None:
     assert card.call_args.args[1] == (
         "https://www.belvus.be/public/tariefkaarten/2026-09/Tariefkaart_FlexOnline_GAS.pdf"
     )
+
+
+async def test_a_history_page_that_fails_leaves_the_current_cards() -> None:
+    """A history page that does not answer once failed the fetch, though
+    /diensten linked the card."""
+    with (
+        patch.object(belvus, "fetch_text", _pages("diensten.html", None)),
+        patch.object(belvus, "fetch_pdf_text", AsyncMock(return_value=_card(NOVEMBER))) as card,
+    ):
+        snap = await belvus.fetch(AsyncMock(), "belvus_flex_online", REGION_FLANDERS)
+    assert card.call_args.args[1] == (
+        "https://www.belvus.be/public/tariefkaarten/2026-11/Tariefkaart_FlexOnline_GAS.pdf"
+    )
+    assert snap.publication_label == "2026-11"
+
+
+async def test_both_pages_failing_raises_the_history_pages_error() -> None:
+    with (
+        patch.object(belvus, "fetch_text", _pages(None, None)),
+        patch.object(belvus, "fetch_pdf_text", AsyncMock()) as card,
+        pytest.raises(ExtractorError, match="historische-tariefkaarten"),
+    ):
+        await belvus.fetch(AsyncMock(), "belvus_flex_online", REGION_FLANDERS)
+    card.assert_not_called()
 
 
 async def test_fetch_index_reads_the_value_the_current_card_names() -> None:

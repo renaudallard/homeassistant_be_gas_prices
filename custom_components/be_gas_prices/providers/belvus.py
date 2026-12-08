@@ -117,14 +117,18 @@ def listed_months(page: str, contract: _ContractDef) -> list[date]:
 
 async def _listed(session: aiohttp.ClientSession, contract: _ContractDef) -> list[date]:
     """Every month the history page or the current cards page links a card
-    of ``contract`` for, newest first. A current cards page that cannot be
-    read leaves the history page's months, which is what was read before."""
-    months = set(listed_months(await fetch_text(session, _LISTING_URL), contract))
-    try:
-        current = await fetch_text(session, _CURRENT_URL)
-    except ExtractorError:
-        current = ""
-    months.update(listed_months(current, contract))
+    of ``contract`` for, newest first. A page that cannot be read leaves the
+    other's months; with neither read, the history page's error is raised."""
+    pages = (_LISTING_URL, _CURRENT_URL)
+    months: set[date] = set()
+    errors: list[ExtractorError] = []
+    for url in pages:
+        try:
+            months.update(listed_months(await fetch_text(session, url), contract))
+        except ExtractorError as err:
+            errors.append(err)
+    if len(errors) == len(pages):
+        raise errors[0]
     return sorted(months, reverse=True)
 
 
