@@ -59,6 +59,9 @@ AYS_NL = "Sparki_Tariefkaart_september_Particulier_AtYourService_Gas_NL.pdf"
 SS_NL_AUGUST = "Sparki_Tariefkaart_augustus_Particulier_SelfService_Gas_NL.pdf"
 SS_NL_OCTOBER = "Sparki_Tariefkaart_oktober_Particulier_SelfService_Gas_NL.pdf"
 AYS_FR_OCTOBER = "Sparki_Tariefkaart_oktober_Particulier_AtYourService_Gas_FR.pdf"
+WD_NL = "Sparki_Tariefkaart_december_Particulier_SelfServiceWinterdeal_Gas_NL.pdf"
+WD_FR = "Sparki_Tariefkaart_december_Particulier_SelfServiceWinterdeal_Gas_FR.pdf"
+WINTERDEAL = "sparki_self_service_winterdeal"
 UPLOADS = "https://sparki.be/wp-content/uploads"
 
 
@@ -235,6 +238,54 @@ def test_wallonia_card() -> None:
     assert snap.taxes.card_vat_rate == pytest.approx(0.06)
 
 
+@pytest.mark.parametrize(("region", "name"), [(REGION_FLANDERS, WD_NL), (REGION_WALLONIA, WD_FR)])
+def test_winterdeal_card(region: str, name: str) -> None:
+    """December 2026: "Self service Winterdeal" on the Dutch card, "Self
+    service Offre d’hiver" on the French one, whose region sentence breaks
+    the line inside "particuliers en Wallonie"."""
+    snap = sparki.parse_snapshot(WINTERDEAL, region, _card(name), "url")
+    assert snap.energy == VariableRates(
+        price=approx(0.089),
+        yearly_fixed_fee=approx(10.0),
+        formula="((0,101* TTF EGSI EEX DA)+0,45)*1,06",
+    )
+    assert snap.publication_label == "2026-12"
+    if region == REGION_WALLONIA:
+        assert set(snap.dsos) == {DSO_ORES, DSO_RESA}
+        assert snap.taxes.connection_fee == pytest.approx(0.000075)
+    else:
+        assert set(snap.dsos) == FLUVIUS_KEYS
+
+
+def test_winterdeal_and_self_service_cards_are_kept_apart() -> None:
+    """Each product refuses the other's card, and the listing gives each its
+    own files."""
+    with pytest.raises(ExtractorError, match="Self Service"):
+        sparki.parse_snapshot("sparki_self_service", REGION_FLANDERS, _card(WD_NL), "url")
+    with pytest.raises(ExtractorError, match="Self Service"):
+        sparki.parse_snapshot("sparki_self_service", REGION_WALLONIA, _card(WD_FR), "url")
+    with pytest.raises(ExtractorError, match="Winterdeal"):
+        sparki.parse_snapshot(WINTERDEAL, REGION_FLANDERS, _card(SS_NL_OCTOBER), "url")
+    with pytest.raises(ExtractorError, match="Winterdeal"):
+        sparki.parse_snapshot(WINTERDEAL, REGION_WALLONIA, _card(SS_FR), "url")
+    page = fixture_page("sparki", "tariefkaarten-202612.html")
+    for region, language in ((REGION_FLANDERS, "NL"), (REGION_WALLONIA, "FR")):
+        winterdeal = sparki.listed_cards(page, sparki._CONTRACTS_BY_ID[WINTERDEAL], region)
+        assert winterdeal == [
+            (
+                month,
+                f"{UPLOADS}/2026/{number}/Sparki_Tariefkaart_{month}"
+                f"_Particulier_SelfServiceWinterdeal_Gas_{language}.pdf",
+            )
+            for month, number in (("december", "12"), ("november", "11"))
+        ]
+        self_service = sparki.listed_cards(
+            page, sparki._CONTRACTS_BY_ID["sparki_self_service"], region
+        )
+        assert len(self_service) == 9
+        assert all(f"_SelfService_Gas_{language}.pdf" in url for _, url in self_service)
+
+
 def test_card_for_another_product_or_region_is_refused() -> None:
     with pytest.raises(ExtractorError, match="Self Service"):
         sparki.parse_snapshot("sparki_self_service", REGION_FLANDERS, _card(AYS_NL), "url")
@@ -406,7 +457,11 @@ async def test_fetch_for_month_does_not_ask_for_the_future() -> None:
 def test_extractor() -> None:
     extractor = sparki.EXTRACTOR
     assert extractor.id == "sparki"
-    assert [c.id for c in extractor.contracts] == ["sparki_self_service", "sparki_at_your_service"]
+    assert [c.id for c in extractor.contracts] == [
+        "sparki_self_service",
+        WINTERDEAL,
+        "sparki_at_your_service",
+    ]
     assert extractor.regions() == frozenset({REGION_FLANDERS, REGION_WALLONIA})
     assert all(c.kind == "variable" for c in extractor.contracts)
     assert extractor.fetch_index is None

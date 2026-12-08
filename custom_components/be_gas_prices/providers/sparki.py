@@ -29,13 +29,16 @@ Sparki lists its cards on https://sparki.be/elektriciteit-gas/tariefkaarten/,
 newest month first, as WordPress uploads:
 
     https://sparki.be/wp-content/uploads/<YYYY>/<MM>/
-        Sparki_Tariefkaart_<month>_Particulier_<SelfService|AtYourService>_Gas_<NL|FR>.pdf
+        Sparki_Tariefkaart_<month>_Particulier_<product>_Gas_<NL|FR>.pdf
 
 with the Dutch month name on both languages and no year. The upload folder
 is not the price month (the April to June cards were uploaded in July), so
 the card is found on the listing and dated by its own text. The listing keeps
 every month since April 2026, which makes it the archive. The NL card is for
-Flanders, the FR card for Wallonia; there is no Brussels card.
+Flanders, the FR card for Wallonia; there is no Brussels card. The product is
+SelfService, AtYourService or, from November 2026, SelfServiceWinterdeal, a
+one-year contract on a formula of its own, "Self service Winterdeal" on the
+Dutch card and "Self service Offre d’hiver" on the French one.
 
 The energy price is VariableRates, not IndexedRates. The formula
 "((0,105*TTF)+0,8)*1,06" (c EUR/kWh, VAT inclusive) never says which TTF it
@@ -107,14 +110,20 @@ _REGION_TEXT = {
 class _ContractDef:
     contract_id: str
     label: str
-    product: str  # as the card names it
+    products: tuple[str, ...]  # as the cards name it
     file: str  # as the file name spells it
 
 
 _CONTRACTS: tuple[_ContractDef, ...] = (
-    _ContractDef("sparki_self_service", "Sparki Self Service", "Self Service", "SelfService"),
+    _ContractDef("sparki_self_service", "Sparki Self Service", ("Self Service",), "SelfService"),
     _ContractDef(
-        "sparki_at_your_service", "Sparki At Your Service", "At Your Service", "AtYourService"
+        "sparki_self_service_winterdeal",
+        "Sparki Self Service Winterdeal",
+        ("Self service Winterdeal", "Self service Offre d’hiver"),
+        "SelfServiceWinterdeal",
+    ),
+    _ContractDef(
+        "sparki_at_your_service", "Sparki At Your Service", ("At Your Service",), "AtYourService"
     ),
 )
 _CONTRACTS_BY_ID = {c.contract_id: c for c in _CONTRACTS}
@@ -331,9 +340,10 @@ def parse_snapshot(contract_id: str, region: str, text: str, source_url: str) ->
         None,
     )
     # "Self Service" until September 2026, "Self service" from October.
-    if product is None or product.casefold() != contract.product.casefold():
-        raise ExtractorError(f"Sparki: card is not for {contract.product!r}")
-    if _REGION_TEXT[region] not in text:
+    if product is None or product.casefold() not in {p.casefold() for p in contract.products}:
+        raise ExtractorError(f"Sparki: card is not for {contract.products[0]!r}")
+    # The French Winterdeal card breaks the line inside the region's words.
+    if _REGION_TEXT[region] not in " ".join(text.split()):
         raise ExtractorError(f"Sparki: card is not for {region}")
     vat_rate = printed_vat_rate(text, *_VAT_PATTERNS)
     if vat_rate is None:

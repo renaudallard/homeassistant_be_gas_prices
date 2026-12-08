@@ -7,7 +7,10 @@ Module: `custom_components/be_gas_prices/providers/sparki.py`. Tests:
 
 - Listing: https://sparki.be/elektriciteit-gas/tariefkaarten/, newest month
   first, linking every card as a WordPress upload:
-  `https://sparki.be/wp-content/uploads/<YYYY>/<MM>/Sparki_Tariefkaart_<month>_Particulier_<SelfService|AtYourService>_Gas_<NL|FR>.pdf`.
+  `https://sparki.be/wp-content/uploads/<YYYY>/<MM>/Sparki_Tariefkaart_<month>_Particulier_<product>_Gas_<NL|FR>.pdf`,
+  the product as the File column below spells it. The pattern ends the
+  product at `_Gas`, so SelfService never takes a SelfServiceWinterdeal
+  card, nor the reverse.
 - `<month>` is the Dutch month name on both languages, with no year. The
   upload folder is not the price month (April to June 2026 were uploaded in
   2026/07), so the card is found on the listing (`listed_cards`) and dated by
@@ -17,18 +20,26 @@ Module: `custom_components/be_gas_prices/providers/sparki.py`. Tests:
 
 ## Products and regions
 
-| Contract id | Label | File | Fee €/year (September 2026) |
+| Contract id | Label | File | Fee €/year |
 |---|---|---|---|
-| `sparki_self_service` | Sparki Self Service | SelfService | 21,20 |
-| `sparki_at_your_service` | Sparki At Your Service | AtYourService | 89,04 |
+| `sparki_self_service` | Sparki Self Service | SelfService | 21,20 (September 2026) |
+| `sparki_self_service_winterdeal` | Sparki Self Service Winterdeal | SelfServiceWinterdeal | 10,00 (November and December 2026) |
+| `sparki_at_your_service` | Sparki At Your Service | AtYourService | 89,04 (September 2026) |
 
 - The NL card is for Flanders ("particulieren in Vlaanderen"), the FR card
   for Wallonia ("particuliers en Wallonie"). No Brussels card.
 - At Your Service XL is on the site but has no gas card on the listing.
+- Self Service Winterdeal has cards from November 2026, "een contract van
+  bepaalde duur van één jaar", on its own formula, "((0,101* TTF EGSI EEX
+  DA)+0,45)*1,06" with the VNR value at 78,6830 EUR/MWh giving December's
+  8,90. Like the others, each month is priced on that month's card.
 - The card's validity sentence names its product ("geldig voor het product
   “Self Service”", "valable pour le produit “Self Service”", "Self service"
-  from October 2026, compared without case) and region; a card naming
-  another is refused.
+  from October 2026, compared without case; "Self service Winterdeal" on
+  the Dutch Winterdeal card and "Self service Offre d’hiver" on the French
+  one) and region; a card naming another is refused. The region is looked
+  for with the card's line breaks read as spaces: the French Winterdeal
+  card breaks the line between "particuliers en" and "Wallonie".
 
 ## Why VariableRates
 
@@ -117,7 +128,9 @@ extract on a Raspberry Pi, 2 to 3,4 s live with the listing).
 headed in €/MWh, a month or without units refused, the VNR arithmetic from
 the card's own figures, At Your Service's fee, the Flanders table and levies
 (Antwerpen and Zenne-Dijle rows), the Walloon card (ORES, RESA, connection
-fee), product and region refusals, a Walloon card without its connection fee
+fee), the December 2026 Winterdeal cards in both languages, Winterdeal and
+Self Service refusing each other's cards and kept apart on the December
+listing, product and region refusals, a Walloon card without its connection fee
 or contribution row, the listing order, `fetch`, and `fetch_for_month`
 (August by name, past another year's unreadable card, another month,
 before the listing, transient, future).
