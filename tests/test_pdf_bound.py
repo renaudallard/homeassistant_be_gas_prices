@@ -2221,8 +2221,6 @@ def test_the_entries_a_cross_reference_table_declares_count(
 
     from tests import FIXTURES
 
-    if not hasattr(pypdf.PdfReader, "_read_standard_xref_table__handle_size"):
-        pytest.skip("pypdf before 6.21.2 reads how many where nothing counts it")
     started = time.perf_counter()
     with pytest.raises(ExtractorError, match=r"^PDF streams decode to more than"):
         extract_pdf_text(_table_pdf(1_000_000))
