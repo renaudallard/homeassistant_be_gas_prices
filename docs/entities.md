@@ -60,9 +60,10 @@ keep what they show.
   admin only (`bill_cost.py`): the closed days from `start` to `end` billed
   as the running costs bill the year, on the current contract only, from 1
   January two years back at the earliest. It answers `cost` (VAT included),
-  `kwh`, `days`, `days_on_record`, `first_day_on_record`, `covered` (the
-  day before `start` and `end` on record, no total started over in
-  between, and the signing card read), `annual_kwh`,
+  `kwh`, `days`, `days_on_record`, `first_day_on_record`, `covered` (every
+  day from the one before `start` to `end` on record, the hourly rows
+  ending at `start`'s and at the day after `end`'s local midnight held, no
+  total started over in between, and the signing card read), `annual_kwh`,
   `months_on_stand_in_card`, `signing_month_not_read` (the closed month a
   fixed or indexed contract was signed in, where reading its card failed
   just now, the site or the card archive not answering, or a page answered

@@ -676,11 +676,16 @@ the volume the entry prices its tier and excise on now, and on the current
 contract only. The answer has the cost VAT included, the kWh, each month's
 energy, network, taxes and fixed costs, whether the meter's history covers
 every day (`covered`, with `days_on_record`), the months billed on another
-month's card and those whose energy price is not final yet. Where the card a
-fixed or indexed contract was signed on, in a month now closed, could not be
-read just now, its site or the card archive not answering, or a page answered
-in place of the signing day's card, every month is billed off its own card
-meanwhile, or off the signing month's where only the signing day's read
+month's card and those whose energy price is not final yet. Covered means
+every day of the bill and the one before it on record, with the last hour
+before the first day and the last hour of the last day, and no day the
+recorder started the meter's total over on: a meter away across either
+end puts gas of days outside the bill on a day inside it, or the other way
+round, and one that counts each day from zero loses the gas of the days it
+was away. Where the card a fixed or indexed contract was signed on, in a
+month now closed, could not be read just now, its site or the card archive
+not answering, or a page answered in place of the signing day's card, every
+month is billed off its own card meanwhile, or off the signing month's where only the signing day's read
 failed: the month is named (`signing_month_not_read`) and the answer is not
 covered. It reads the meter's history, so only an administrator can call it.
 The first day can be as early as 1 January two years back, so a yearly bill

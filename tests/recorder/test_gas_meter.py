@@ -91,7 +91,17 @@ pytestmark = pytest.mark.timeout(method="thread")
 METER = "sensor.gas_meter"
 
 
-def _import(hass: HomeAssistant, unit: str, start: datetime, hours: int, per_hour: float) -> None:
+def _import(
+    hass: HomeAssistant,
+    unit: str,
+    start: datetime,
+    hours: int,
+    per_hour: float,
+    gap: tuple[datetime, datetime] | None = None,
+) -> None:
+    """``per_hour`` an hour from ``start``, with no row in the hours from
+    ``gap[0]`` to ``gap[1]``: the first row back carries their gas, as the
+    recorder resumes a total_increasing sum."""
     rows = [
         StatisticData(
             start=start + timedelta(hours=n),
@@ -99,6 +109,7 @@ def _import(hass: HomeAssistant, unit: str, start: datetime, hours: int, per_hou
             sum=per_hour * (n + 1),
         )
         for n in range(hours)
+        if gap is None or not gap[0] <= start + timedelta(hours=n) < gap[1]
     ]
     async_import_statistics(
         hass,
@@ -212,16 +223,17 @@ async def _record_outage(
     reading: Callable[[int], float],
     down: set[int],
     purge_at: int | None = None,
+    state_class: str = "total_increasing",
 ) -> None:
-    """Five days from 5 January 2026 of a total_increasing meter reading
-    ``reading(hour)`` each hour, unavailable on the days numbered in
-    ``down``; the recorder purges all but the last day at hour
-    ``purge_at``."""
+    """Five days from 5 January 2026 of a meter reading ``reading(hour)``
+    each hour, unavailable on the days numbered in ``down``; the recorder
+    purges all but the last day at hour ``purge_at``. A ``total`` meter
+    starts its count over at each local midnight (``last_reset``)."""
     await _zone(hass)
     assert await async_setup_component(hass, "sensor", {})
     attributes = {
         "device_class": "gas",
-        "state_class": "total_increasing",
+        "state_class": state_class,
         "unit_of_measurement": "m³",
     }
     start = dt_util.as_utc(dt_util.start_of_local_day(date(2026, 1, 5)))
@@ -229,6 +241,9 @@ async def _record_outage(
         slot = start + timedelta(hours=hour, minutes=55)
         freezer.move_to(slot + timedelta(seconds=30))
         state = "unavailable" if hour // 24 in down else str(reading(hour))
+        if state_class == "total":
+            day = date(2026, 1, 5) + timedelta(days=hour // 24)
+            attributes["last_reset"] = dt_util.start_of_local_day(day).isoformat()
         hass.states.async_set(METER, state, attributes)
         await async_wait_recording_done(hass)
         freezer.move_to(slot + timedelta(minutes=5, seconds=10))
@@ -240,7 +255,7 @@ async def _record_outage(
             )
             await async_wait_recording_done(hass)
             await async_wait_recording_done(hass)
-    assert gas_meter.carries_outages(hass, METER)
+    assert gas_meter.carries_outages(hass, METER) is (state_class == "total_increasing")
 
 
 async def test_an_outage_s_gas_lands_on_its_first_day_back(

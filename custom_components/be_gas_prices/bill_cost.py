@@ -37,7 +37,7 @@ recorded switch is refused rather than billed on the wrong supplier.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, date, timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -60,12 +60,21 @@ from .contract_periods import (
     signing_keys_due,
     signing_month,
 )
-from .gas_meter import RecorderUnavailable, consumption, daily_changes, statistic_kind
+from .gas_meter import (
+    MeterKind,
+    RecorderUnavailable,
+    consumption,
+    daily_changes,
+    hourly_changes,
+    statistic_kind,
+)
 from .pricing import PricingError
 from .providers._pdf import shown_text
 from .running_costs import RunningCosts, months_between, running_costs, to_kwh
 
 if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
     from .coordinator import GasCoordinator
     from .coordinator_inputs import _InputsMixin
     from .providers.base import SupplierSnapshot
@@ -144,6 +153,21 @@ def signing_month_not_read(coordinator: _InputsMixin, due: date) -> str | None:
     return month if coordinator._signing_card() is None and failed(keys[-1]) else None
 
 
+async def _edges_read(
+    hass: HomeAssistant, meter: str, kind: MeterKind, start: date, end: date
+) -> bool:
+    """Whether the meter recorded the last hour before ``start`` and the
+    last hour of ``end``. A day is on record with a single hour: an outage
+    from late in either day running past midnight leaves it so, and the
+    gas of its last hours on a day back across the window's edge. The last
+    hour of a local day is one UTC hour, clock change or not."""
+    for day in (start, end + timedelta(days=1)):
+        midnight = dt_util.start_of_local_day(day).astimezone(UTC)
+        if not await hourly_changes(hass, meter, kind, midnight - timedelta(hours=1), midnight):
+            return False
+    return True
+
+
 async def window_cost(
     coordinator: GasCoordinator, start: date, end: date
 ) -> dict[str, JsonValueType]:
@@ -184,6 +208,15 @@ async def window_cost(
         ahead = start - timedelta(days=MEASURED_YEAR_GAP_DAYS + 1)
         changes = (
             {} if kind is None else await daily_changes(coordinator.hass, meter, kind, ahead, end)
+        )
+        # Every day from the one before the window, which its first day is
+        # measured from, to its last: a meter whose count starts over each
+        # day or cycle loses an outage's gas with no day going negative.
+        wanted = [start + timedelta(days=n) for n in range(-1, (end - start).days + 1)]
+        whole = (
+            kind is not None
+            and all(day in changes for day in wanted)
+            and await _edges_read(coordinator.hass, meter, kind, start, end)
         )
     except RecorderUnavailable as err:
         raise _failed("meter_not_read", error=str(err)) from err
@@ -232,15 +265,12 @@ async def window_cost(
         "end": end.isoformat(),
         "cost": round(costs.current_year_cost, 2),
         "kwh": round(costs.ytd_kwh, 3),
-        # Whether the meter holds the whole window: the day before it, which
-        # the first day of it is measured from (an outage across ``start``
-        # puts gas of days before it on the day back), its last day, and no
-        # day in between whose total the recorder started over, losing its
-        # gas.
+        # Whether the meter holds the whole window: every day of it and the
+        # one before, the hours at both edges, and no day whose total the
+        # recorder started over, losing its gas.
         # The card the contract was signed on not held is no figure to hold
         # a bill against either: every month was billed off its own card.
-        "covered": start - timedelta(days=1) in changes
-        and end in changes
+        "covered": whole
         and all(changes[day] >= 0.0 for day in on_record)
         and signing_not_read is None,
         "days": (end - start).days + 1,

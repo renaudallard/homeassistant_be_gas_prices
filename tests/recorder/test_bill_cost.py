@@ -31,7 +31,7 @@ Run on the real recorder, since what it prices is the meter's history.
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -52,7 +52,7 @@ from tests.harness import (
     MockUser,
     async_wait_recording_done,
 )
-from tests.recorder.test_gas_meter import _card, _import, _setup_entry, _zone
+from tests.recorder.test_gas_meter import _card, _import, _record_outage, _setup_entry, _zone
 
 pytestmark = pytest.mark.timeout(method="thread")
 
@@ -197,6 +197,94 @@ async def test_a_total_started_over_is_not_covered(
 
     assert got["days_on_record"] == 32
     assert got["covered"] is False
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+@pytest.mark.parametrize(
+    ("day", "kwh"),
+    [(date(2026, 6, 30), 62 * 24 + 4), (date(2026, 8, 31), 62 * 24 - 4)],
+    ids=["day before", "last day"],
+)
+async def test_an_outage_from_late_in_an_edge_day_is_not_covered(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None, day: date, kwh: int
+) -> None:
+    """The meter away from 20:00 on the day before the window, or on its
+    last day, to 02:00: every day is on record, but the gas of that day's
+    last four hours lands on the day back, inside the window or after it."""
+    await _zone(hass)
+    down = dt_util.as_utc(dt_util.start_of_local_day(day)) + timedelta(hours=20)
+    first = dt_util.as_utc(dt_util.start_of_local_day(FIRST))
+    _import(hass, "m³", first, HOURS, 1.0, gap=(down, down + timedelta(hours=6)))
+    await async_wait_recording_done(hass)
+    entry = await _setup_entry(hass)
+
+    got = await _cost(hass, entry.entry_id, "2026-07-01", "2026-08-31")
+
+    assert (got["days"], got["days_on_record"]) == (62, 62)
+    assert got["kwh"] == pytest.approx(kwh * 11.5)
+    assert got["covered"] is False
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.parametrize("state_class", ["total", "total_increasing"])
+async def test_a_meter_counting_each_day_from_zero_loses_an_outage(
+    recorder_mock: Any,
+    hass: HomeAssistant,
+    enable_custom_integrations: None,
+    freezer: Any,
+    state_class: str,
+) -> None:
+    """24 m3 a day from 0 each midnight, the meter away through 6 and 7
+    January: its count on the 8th starts from 0 again, so their gas is lost
+    with no day going negative, and the days missing say so."""
+    await _record_outage(
+        hass, freezer, lambda hour: hour % 24 + 1.0, {1, 2}, state_class=state_class
+    )
+    freezer.move_to("2026-01-15 10:30:00+01:00")
+    entry = await _setup_entry(hass)
+
+    got = await _cost(hass, entry.entry_id, "2026-01-06", "2026-01-09")
+
+    assert got["kwh"] == pytest.approx(2 * 24 * 11.5)
+    assert got["days_on_record"] == 3
+    assert got["covered"] is False
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.parametrize("day", [date(2026, 3, 29), date(2026, 10, 25)], ids=["spring", "autumn"])
+@pytest.mark.parametrize("held", [True, False], ids=["held", "missing"])
+async def test_the_last_hour_of_a_clock_change_day(
+    recorder_mock: Any,
+    hass: HomeAssistant,
+    enable_custom_integrations: None,
+    freezer: Any,
+    day: date,
+    held: bool,
+) -> None:
+    """A day of 23 or 25 hours still ends with the hour before local
+    midnight. Without it a window ending on that day is not covered, nor one
+    starting the day after; one across it is, the next hour carrying it."""
+    await _zone(hass)
+    freezer.move_to(datetime.combine(day + timedelta(days=10), time(10, 30), UTC))
+    first = dt_util.as_utc(dt_util.start_of_local_day(day - timedelta(days=5)))
+    midnight = dt_util.as_utc(dt_util.start_of_local_day(day + timedelta(days=1)))
+    hours = (dt_util.as_utc(dt_util.start_of_local_day(day + timedelta(days=8))) - first) // (
+        timedelta(hours=1)
+    )
+    gap = None if held else (midnight - timedelta(hours=1), midnight)
+    _import(hass, "m³", first, hours, 1.0, gap=gap)
+    await async_wait_recording_done(hass)
+    entry = await _setup_entry(hass)
+
+    async def covered(start: date, end: date) -> bool:
+        got = await _cost(hass, entry.entry_id, start.isoformat(), end.isoformat())
+        return bool(got["covered"])
+
+    after = day + timedelta(days=1)
+    assert await covered(day - timedelta(days=3), day) is held
+    assert await covered(after, after + timedelta(days=3)) is held
+    assert await covered(day, after + timedelta(days=3)) is True
 
 
 @pytest.mark.timeout(300, method="thread")
