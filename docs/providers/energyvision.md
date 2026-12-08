@@ -70,17 +70,20 @@ eigenaars van Brusol-zonnepanelen".
 |---|---|---|---|---|
 | `energyvision_gas` | EnergyVision Goedkope stroom - Gas | GSG | indexed (monthly ZTP-RLP-M) | Flanders, Wallonia, Brussels |
 | `energyvision_gas_1_jaar_vast` | EnergyVision Goedkope stroom 1 jaar vast - Gas | GS1JVG | fixed, one year | Flanders, Wallonia |
-| `energyvision_gas_goedkope_groene_stroom` | EnergyVision Goedkope groene stroom - Gas | GGSG | indexed (monthly ZTP-RLP-M) | Flanders |
+| `energyvision_gas_goedkope_groene_stroom` | EnergyVision Goedkope groene stroom - Gas | GGSG | indexed (monthly ZTP-RLP-M) | Flanders, Wallonia |
 
 Brusol has no GS1JVG card: its page links none and
 `EV-0926-GS1JVG-BXL-nl.pdf` is 404 in both upload folders.
 
 GGSG is GSG's card under the title "Goedkope groene stroom - Gas", sold
 only with the electricity product of that name (condition 4) and prints no
-welcome credit amount. Its cards start in October 2026 and the listing's
-script does not name it; the card is found by its name like the others.
-October's sits in the 2026-09 upload folder alone, `inline-files` answering
-404 for it.
+welcome credit amount. Its cards start in November 2025, Flemish
+(`EV-1125-GGSG-nl.pdf`) and Walloon (`EV-1125-GGSG-WAL-fr.pdf`), and the
+listing's script does not name it; the card is found by its name like the
+others. Every card checked sits in an upload folder alone, `inline-files`
+answering 404 for it, October 2026's in 2026-09. No Walloon card answers
+for December 2025 or January 2026, under `WAL-fr` or `WAL-nl`, so those
+months have none.
 
 ## How each figure is read
 
@@ -167,8 +170,8 @@ the layout reader is used here too. Index name: `ZTP-RLP-M`.
   month's upload folder and the month before's are tried first, as the
   listing tries them; the upload folders also hold drafts of the earlier
   months, which were sold off `inline-files`, so there they are tried only
-  where `inline-files` holds no upload (GGSG's October 2026 card is in the
-  folders alone).
+  where `inline-files` holds no upload (GGSG's cards are in the folders
+  alone).
 - A card uploaded again within its month can carry another price. The
   Walloon GS1JVG card of March 2026 went up on the 1st at 3,94 c€/kWh and
   again on the 2nd (`_1` to `_3`) at 4,77, and the Flemish and Walloon
@@ -278,7 +281,9 @@ Not modelled: the one-off welcome credit the Flemish cards print
   with its "8 ,50".
 - A card read as another product or region: refused on the name it prints.
 - GGSG Flanders (`EV-1126-GGSG-nl.pdf`, the real one) read as GSG's card of
-  the same month: price, formula, fee, levies and network.
+  the same month: price, formula, fee, levies and network. GGSG Wallonia
+  (`EV-1226-GGSG-WAL-fr.pdf`, the real one): price, formula, fee, levies,
+  ORES and RESA; read as GSG, or in Flanders, refused.
 - Flanders: Antwerpen row in full, excise, no levy or fee.
 - Wallonia: the reversed column order, ORES and RESA rows, the 0,00075
   connection fee as printed and billed at the law's 0,000075, the 4,876

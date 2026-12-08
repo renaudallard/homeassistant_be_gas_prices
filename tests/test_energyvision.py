@@ -87,6 +87,28 @@ def test_the_goedkope_groene_stroom_gas_card_reads_as_gsg() -> None:
     assert ggsg.dsos == gsg.dsos
 
 
+def test_the_walloon_goedkope_groene_stroom_gas_card_is_read() -> None:
+    """GGSG, Wallonia, December 2026 (EV-1226-GGSG-WAL-fr): the Walloon GSG
+    card's formula, fee and levies under GGSG's name."""
+    snap = energyvision.parse_snapshot(_GGSG, REGION_WALLONIA, _card("EV-1226-GGSG-WAL-fr.pdf"))
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.index == "ZTP-RLP-M"
+    assert energy.price == pytest.approx(0.0897)
+    assert energy.yearly_fixed_fee == pytest.approx(70.0)
+    assert energy.factor == pytest.approx(1.02 * 1.06 / 1000)
+    assert energy.base == pytest.approx(4.5 * 1.06 / 1000)
+    assert snap.publication_label == "2026-12"
+    assert set(snap.dsos) == {DSO_ORES, DSO_RESA}
+    assert snap.taxes.excise_bands == (
+        (12000.0, pytest.approx(0.0109286)),
+        (None, pytest.approx(0.0118296)),
+    )
+    assert snap.taxes.energy_contribution == 0.0
+    # Printed ten times the regulated fee, as on the other Walloon cards.
+    assert snap.taxes.connection_fee == pytest.approx(0.00075)
+
+
 def test_variable_card_prints_the_vnr_estimate() -> None:
     snap = energyvision.parse_snapshot(_GSG, REGION_FLANDERS, _card("EV-0926-GSG-nl.pdf"))
     energy = snap.energy
@@ -1390,7 +1412,7 @@ def test_regions_follow_the_published_cards() -> None:
     assert by_id[_GSG].kind == "indexed"
     assert by_id[_GS1JVG].regions == frozenset({REGION_FLANDERS, REGION_WALLONIA})
     assert by_id[_GS1JVG].kind == "fixed"
-    assert by_id[_GGSG].regions == frozenset({REGION_FLANDERS})
+    assert by_id[_GGSG].regions == frozenset({REGION_FLANDERS, REGION_WALLONIA})
     assert by_id[_GGSG].kind == "indexed"
     assert by_id[_GGSG].label == "EnergyVision Goedkope groene stroom - Gas"
 
@@ -1402,6 +1424,9 @@ def test_regions_follow_the_published_cards() -> None:
         (_GGSG, REGION_FLANDERS, "EV-1126-GSG-nl.pdf"),
         (_GSG, REGION_FLANDERS, "EV-1126-GGSG-nl.pdf"),
         (_GSG, REGION_WALLONIA, "EV-0926-GSG-nl.pdf"),
+        (_GGSG, REGION_WALLONIA, "EV-0926-GSG-WAL-fr.pdf"),
+        (_GSG, REGION_WALLONIA, "EV-1226-GGSG-WAL-fr.pdf"),
+        (_GGSG, REGION_FLANDERS, "EV-1226-GGSG-WAL-fr.pdf"),
     ],
 )
 def test_a_card_printing_another_product_or_region_is_refused(

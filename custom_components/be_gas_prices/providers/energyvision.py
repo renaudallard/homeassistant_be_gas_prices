@@ -29,9 +29,9 @@ EnergyVision sells gas only alongside an electricity contract ("Fossiel gas
 mogelijk: in combinatie"), in three products: GSG, "Goedkope stroom - Gas",
 indexed monthly, GS1JVG, "Goedkope stroom 1 jaar vast - gas", fixed for a
 year, and GGSG, "Goedkope groene stroom - Gas", GSG's card under another
-title. GSG and GS1JVG have a Flemish card in Dutch and a Walloon one in
-French; GGSG is Flemish only, supplied to existing customers and absent from
-the listing's script. The cards are filed as
+title. Each has a Flemish card in Dutch and a Walloon one in French; GGSG
+is supplied to existing customers and absent from the listing's script. The
+cards are filed as
 
     /sites/default/files/inline-files/EV-<MMYY>-<CODE>-<nl|WAL-fr>[_N].pdf
 
@@ -249,7 +249,7 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
         {REGION_FLANDERS: _FLANDERS_CARD, REGION_WALLONIA: _WALLONIA_CARD},
     ),
     # The gas twin of the electricity "Goedkope groene stroom", cards from
-    # October 2026, supplied to existing customers and absent from the
+    # November 2025, supplied to existing customers and absent from the
     # listing's script. GSG's card under another title, with no welcome
     # credit amount.
     _ContractDef(
@@ -257,7 +257,7 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
         "EnergyVision Goedkope groene stroom - Gas",
         "indexed",
         "GGSG",
-        {REGION_FLANDERS: _FLANDERS_CARD},
+        {REGION_FLANDERS: _FLANDERS_CARD, REGION_WALLONIA: _WALLONIA_CARD},
     ),
 )
 _CONTRACTS_BY_ID = {c.contract_id: c for c in _CONTRACTS}
