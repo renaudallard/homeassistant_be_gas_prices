@@ -1783,6 +1783,66 @@ def test_the_push_survives_a_pull_that_fails(tmp_path: Path) -> None:
     _assert_landed(origin, day)
 
 
+def test_the_push_refuses_a_gas_tree_changed_during_the_walk(tmp_path: Path) -> None:
+    """The walk's gas/ replaces the clone's whole, so a hand repair pushed
+    while the walk ran was reverted. The push job compares the tree the walk
+    cloned with its own clone's and fails before it commits; an id that is
+    not one fails it too."""
+    jobs = _archive_jobs()
+    clone = next(s for s in jobs["walk"]["steps"] if s.get("id") == "cards")
+    assert jobs["walk"]["outputs"]["gas_tree"] == "${{ steps.cards.outputs.gas_tree }}"
+    names = [s.get("name") or s.get("uses", "") for s in jobs["push"]["steps"]]
+    check = names.index("Check gas/ is the tree the walk started from")
+    assert check < names.index("Lay the indexed files over the clone")
+    assert "walk" in jobs["push"]["needs"]
+    step = jobs["push"]["steps"][check]
+    assert step["env"]["WALKED"] == "${{ needs.walk.outputs.gas_tree }}"
+
+    seed = tmp_path / "seed"
+    (seed / "gas").mkdir(parents=True)
+    _git("init", "-q", "-b", "main", cwd=seed)
+    (seed / "gas" / "row.json").write_text('{"sources": 2}\n')
+    _git("add", "-A", cwd=seed)
+    _git("commit", "-q", "-m", "start", cwd=seed)
+    origin = tmp_path / "origin.git"
+    _git("clone", "-q", "--bare", str(seed), str(origin), cwd=tmp_path)
+    clone_run = clone["run"].replace("https://github.com/${CARDS_REPO}.git", f"file://{origin}")
+    walk = tmp_path / "walk"
+    walk.mkdir()
+    output = tmp_path / "output"
+    env = {**os.environ, "GITHUB_OUTPUT": str(output)}
+    subprocess.run(["bash", "-e", "-c", clone_run], cwd=walk, env=env, check=True)
+    walked = output.read_text().strip().removeprefix("gas_tree=")
+    assert re.fullmatch(r"[0-9a-f]{40}", walked)
+
+    runs = iter(range(10))
+
+    def push(tree: str) -> subprocess.CompletedProcess[str]:
+        work = tmp_path / f"push{next(runs)}"
+        (work / "tmp").mkdir(parents=True)
+        _git("clone", "-q", "--depth=1", f"file://{origin}", "tmp/cards", cwd=work)
+        return subprocess.run(
+            ["bash", "-e", "-c", step["run"]],
+            cwd=work,
+            env={**os.environ, "WALKED": tree},
+            capture_output=True,
+            text=True,
+        )
+
+    assert push(walked).returncode == 0
+    for wrong in ("", "none", walked.upper(), f"{walked}\nx"):
+        done = push(wrong)
+        assert done.returncode == 1
+        assert "the walk named no gas/ tree" in done.stderr
+    # A hand repair lands while the walk runs.
+    (seed / "gas" / "row.json").write_text('{"sources": 4}\n')
+    _git("commit", "-q", "-am", "Refill sources", cwd=seed)
+    _git("push", "-q", str(origin), "HEAD:main", cwd=seed)
+    done = push(walked)
+    assert done.returncode == 1
+    assert "gas/ changed in the cards repository while the walk ran" in done.stderr
+
+
 def _archive_jobs() -> dict[str, Any]:
     workflow = yaml.safe_load(
         (Path(__file__).resolve().parents[1] / ".github/workflows/archive_cards.yml").read_text()
