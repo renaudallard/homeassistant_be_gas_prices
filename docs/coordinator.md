@@ -134,6 +134,10 @@ cards (`issues.sync_issues`).
    fails (`meter_error`, the `meter_unit` card) is held the same way: the
    last figures stand for that tick, priced on the held volume, rather than
    unknown, and the Store keeps the figures of the last read that answered.
+   A meter with no statistics that will never have any
+   (`no_statistics_cause`: no state and no entity registry entry, or no
+   state class) is not held: it has no figures to hold, its costs stay
+   unknown as before a first read, and `meter_error` names the cause.
 6. **The bill** (`_build`): the measured rolling year replaces the typed
    volume where there is one, the current contract's months are walked from
    its first day this year, earlier contracts are billed on their own cards,

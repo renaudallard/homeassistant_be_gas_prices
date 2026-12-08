@@ -49,7 +49,12 @@ from homeassistant.core import (
 from homeassistant.exceptions import ConfigEntryError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change
+from homeassistant.helpers.entity_registry import EventEntityRegistryUpdatedData
+from homeassistant.helpers.event import (
+    async_track_entity_registry_updated_event,
+    async_track_state_change_event,
+    async_track_time_change,
+)
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
@@ -61,7 +66,9 @@ from .backfill_cost import backfill_cost, backfill_cost_once
 from .bill_check import bill_checked
 from .bill_cost import window_cost
 from .const import (
+    CONF_BILL_ENTITY,
     CONF_CARD_ARCHIVE,
+    CONF_GAS_METER,
     DEFAULT_CARD_ARCHIVE,
     DOMAIN,
     PLATFORMS,
@@ -70,6 +77,7 @@ from .const import (
 from .coordinator import GasCoordinator
 from .daily_ranking import ranking_minute
 from .energy_rate import energy_rates
+from .gas_meter import recorder_instance
 from .issues import clear_issues
 from .providers._validity import earliest_priced_month
 from .providers.base import ExtractorError
@@ -266,6 +274,43 @@ async def async_setup_entry(hass: HomeAssistant, entry: GasConfigEntry) -> bool:
             coordinator.bill_changed()
 
         entry.async_on_unload(async_track_state_change_event(hass, bill, _bill_changed))
+
+    # The recorder moves a renamed sensor's statistics to its new id, and the
+    # entry follows it there: the update listener reloads it on the new one.
+    named = {
+        key: value
+        for key in (CONF_GAS_METER, CONF_BILL_ENTITY)
+        if isinstance(value := entry.data.get(key), str) and value
+    }
+    if named:
+
+        async def _follow(old: str, new: str) -> None:
+            # The recorder only queues the move on its own thread: the
+            # reload's first meter read waits for it, or it finds nothing
+            # under the new id until the next tick.
+            instance = recorder_instance(hass)
+            if instance is not None:
+                await instance.async_block_till_done()
+            hass.config_entries.async_update_entry(
+                entry,
+                data={
+                    **entry.data,
+                    **{key: new for key, value in named.items() if value == old},
+                },
+            )
+
+        @callback
+        def _renamed(event: Event[EventEntityRegistryUpdatedData]) -> None:
+            data = event.data
+            if data["action"] != "update" or "old_entity_id" not in data:
+                return
+            entry.async_create_background_task(
+                hass, _follow(data["old_entity_id"], data["entity_id"]), "be_gas_prices rename"
+            )
+
+        entry.async_on_unload(
+            async_track_entity_registry_updated_event(hass, set(named.values()), _renamed)
+        )
 
     running: set[str] = set()
 

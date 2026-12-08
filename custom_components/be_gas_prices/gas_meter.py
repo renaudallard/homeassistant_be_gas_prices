@@ -61,6 +61,10 @@ MeterKind = Literal["volume", "energy"]
 # is cubic metres already: there is nothing to convert and nothing to misread.
 _ALREADY_CUBIC_METRES = frozenset({None, "m3"})
 
+# The recorder compiles statistics of a sensor with any of these, and of
+# no other.
+_COMPILED = frozenset(c.value for c in SensorStateClass)
+
 # How long a coordinator tick waits for the energy manager singleton. A failed
 # first load of .storage/energy leaves it waiting forever, and one tick is the
 # most that should cost. The wait is all the timeout gives up: the load runs
@@ -142,7 +146,7 @@ def recorder_loaded(hass: HomeAssistant) -> bool:
     return "recorder" in hass.config.components
 
 
-def _recorder(hass: HomeAssistant) -> Any | None:
+def recorder_instance(hass: HomeAssistant) -> Any | None:
     """The running recorder, or None where there is none and never will be."""
     try:
         from homeassistant.components.recorder import (  # type: ignore[attr-defined]
@@ -166,7 +170,7 @@ async def statistic_kind(hass: HomeAssistant, statistic_id: str) -> MeterKind | 
     back untouched and unremarked, so litres typed as "l" would be read as
     cubic metres.
     """
-    instance = _recorder(hass)
+    instance = recorder_instance(hass)
     if instance is None:
         return None
     from homeassistant.components.recorder.statistics import get_metadata
@@ -237,14 +241,32 @@ def carries_outages(hass: HomeAssistant, entity_id: str) -> bool:
     integration has loaded there is no state yet, and the class is read
     from what the entity registry kept of it.
     """
+    return _state_class(hass, entity_id) == SensorStateClass.TOTAL_INCREASING
+
+
+def _state_class(hass: HomeAssistant, entity_id: str) -> object:
     state = hass.states.get(entity_id)
     if state is not None:
-        state_class = state.attributes.get(ATTR_STATE_CLASS)
-    else:
-        entry = er.async_get(hass).async_get(entity_id)
-        capabilities = None if entry is None else entry.capabilities
-        state_class = None if capabilities is None else capabilities.get(ATTR_STATE_CLASS)
-    return state_class == SensorStateClass.TOTAL_INCREASING
+        return state.attributes.get(ATTR_STATE_CLASS)
+    entry = er.async_get(hass).async_get(entity_id)
+    capabilities = None if entry is None else entry.capabilities
+    return None if capabilities is None else capabilities.get(ATTR_STATE_CLASS)
+
+
+def no_statistics_cause(hass: HomeAssistant, statistic_id: str) -> str:
+    """Why the recorder will never keep statistics of a meter it has none
+    of, or "" when it may yet: a sensor is compiled within minutes of its
+    first state, and a statistic another integration imports (an id with a
+    colon) comes when that integration has some. A meter with neither a
+    state nor an entry in the entity registry no longer exists, as one
+    renamed while the entry was not loaded."""
+    if ":" in statistic_id:
+        return ""
+    if hass.states.get(statistic_id) is None and er.async_get(hass).async_get(statistic_id) is None:
+        return f"{statistic_id} does not exist"
+    if _state_class(hass, statistic_id) not in _COMPILED:
+        return f"{statistic_id} has no state class, so the recorder keeps no statistics of it"
+    return ""
 
 
 def spread_outages(changes: Mapping[date, float], since: date) -> dict[date, float]:
@@ -300,7 +322,7 @@ async def _changes(
     end: datetime,
     period: Literal["day", "hour"],
 ) -> dict[datetime, float]:
-    instance = _recorder(hass)
+    instance = recorder_instance(hass)
     if instance is None:
         return {}
     from homeassistant.components.recorder.statistics import statistics_during_period

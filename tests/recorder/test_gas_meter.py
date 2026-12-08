@@ -28,7 +28,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
@@ -450,6 +451,27 @@ def _card() -> SupplierSnapshot:
     )
 
 
+@contextmanager
+def _engie(
+    card: SupplierSnapshot | None = None, fetch_for_month: AsyncMock | None = None
+) -> Iterator[None]:
+    """Engie serving the September card unless given another. The price
+    and cost history a setup writes is left out: through a real recorder the
+    prices are minutes of work, and the tests ask for each themselves."""
+    stub = replace(
+        engie.EXTRACTOR,
+        fetch=AsyncMock(return_value=card or _card()),
+        fetch_index=AsyncMock(return_value={"ZTPDAM": {"2026-08": 61.537}}),
+        fetch_for_month=fetch_for_month,
+    )
+    with (
+        patch.dict(providers.EXTRACTORS, {"engie": stub}),
+        patch("custom_components.be_gas_prices.backfill_once_a_year", AsyncMock()),
+        patch("custom_components.be_gas_prices.backfill_cost_once", AsyncMock()),
+    ):
+        yield
+
+
 async def _setup_entry(
     hass: HomeAssistant,
     card: SupplierSnapshot | None = None,
@@ -457,15 +479,7 @@ async def _setup_entry(
     fetch_for_month: AsyncMock | None = None,
 ) -> MockConfigEntry:
     """An Engie Flow entry in Wallonia, on the September card unless given
-    another, read from the meter. The price and cost history it writes at
-    setup is left out: through a real recorder the prices are minutes of
-    work, and the tests ask for each themselves."""
-    stub = replace(
-        engie.EXTRACTOR,
-        fetch=AsyncMock(return_value=card or _card()),
-        fetch_index=AsyncMock(return_value={"ZTPDAM": {"2026-08": 61.537}}),
-        fetch_for_month=fetch_for_month,
-    )
+    another, read from the meter (_engie)."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Engie Flow",
@@ -483,11 +497,7 @@ async def _setup_entry(
         },
     )
     entry.add_to_hass(hass)
-    with (
-        patch.dict(providers.EXTRACTORS, {"engie": stub}),
-        patch("custom_components.be_gas_prices.backfill_once_a_year", AsyncMock()),
-        patch("custom_components.be_gas_prices.backfill_cost_once", AsyncMock()),
-    ):
+    with _engie(card, fetch_for_month):
         await hass.config_entries.async_setup(entry.entry_id)
         # Setup's own refresh reads no meter; the one that does runs after it.
         await hass.async_block_till_done(wait_background_tasks=True)

@@ -34,6 +34,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 
@@ -196,9 +197,11 @@ def sync_issues(hass: HomeAssistant, coordinator: GasCoordinator) -> None:
     # here, by more than the printing of the two explains (bill_check.py).
     # Left alone while the bill's sensor shows no bill, as before the Eneco
     # integration has set up: deleting the card there and raising it again
-    # moments later would lose a choice to ignore it.
+    # moments later would lose a choice to ignore it. A sensor gone from the
+    # entity registry shows no bill again, and its card goes.
     check = coordinator.bill_check
-    if check is not None or bill_checked(entry.data) is None:
+    bill = bill_checked(entry.data)
+    if check is not None or bill is None or er.async_get(hass).async_get(bill) is None:
         off = 0 if check is None else check.off
         _sync(
             hass,

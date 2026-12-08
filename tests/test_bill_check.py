@@ -453,6 +453,14 @@ async def _setup(
     return entry
 
 
+def _register(hass: HomeAssistant) -> None:
+    """The bill sensor in the entity registry, as the Eneco integration
+    registers it."""
+    er.async_get(hass).async_get_or_create(
+        "sensor", "eneco_be", "gas_last_bill", suggested_object_id="gas_last_bill"
+    )
+
+
 def _check_entity(hass: HomeAssistant, entry: MockConfigEntry) -> str | None:
     return er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_bill_check")
 
@@ -652,6 +660,7 @@ async def test_the_card_stays_while_the_bill_sensor_shows_no_bill(hass: HomeAssi
     """As on a restart before the Eneco integration has set up: the card,
     which the user may have chosen to ignore, is not deleted and raised
     again moments later."""
+    _register(hass)
     hass.states.async_set(_BILL_ENTITY, "2000.00", _attributes(BILL))
     entry = await _setup(hass, DATA)
     key = f"bill_lines_off_{entry.entry_id}"
@@ -666,6 +675,43 @@ async def test_the_card_stays_while_the_bill_sensor_shows_no_bill(hass: HomeAssi
     state = hass.states.get(entity)
     assert state is not None
     assert state.state == "unknown"
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, key)
+    assert issue is not None
+    assert issue.dismissed_version is not None
+
+
+@pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")
+async def test_the_card_goes_with_a_bill_sensor_removed(hass: HomeAssistant) -> None:
+    """A sensor gone from the entity registry shows no bill again."""
+    _register(hass)
+    hass.states.async_set(_BILL_ENTITY, "2000.00", _attributes(BILL))
+    entry = await _setup(hass, DATA)
+    key = f"bill_lines_off_{entry.entry_id}"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, key) is not None
+    er.async_get(hass).async_remove(_BILL_ENTITY)
+    hass.states.async_remove(_BILL_ENTITY)
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, key) is None
+
+
+@pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")
+async def test_a_renamed_bill_sensor_is_followed(hass: HomeAssistant) -> None:
+    """The entry checks the bill under its new id, and the card, which the
+    user may have chosen to ignore, is not deleted on the way."""
+    _register(hass)
+    hass.states.async_set(_BILL_ENTITY, "2000.00", _attributes(BILL))
+    entry = await _setup(hass, DATA)
+    key = f"bill_lines_off_{entry.entry_id}"
+    ir.async_ignore_issue(hass, DOMAIN, key, True)
+    renamed = "sensor.gas_last_bill_2"
+    with _eneco(await _fetched_index()):
+        er.async_get(hass).async_update_entity(_BILL_ENTITY, new_entity_id=renamed)
+        hass.states.async_remove(_BILL_ENTITY)
+        hass.states.async_set(renamed, "2000.00", _attributes(BILL))
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.data[CONF_BILL_ENTITY] == renamed
+    check = entry.runtime_data.bill_check
+    assert check is not None and check.off == 5
     issue = ir.async_get(hass).async_get_issue(DOMAIN, key)
     assert issue is not None
     assert issue.dismissed_version is not None

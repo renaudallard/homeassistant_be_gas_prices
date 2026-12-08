@@ -22,7 +22,10 @@ once in `_FlowSteps` (`flow_steps.py`) over `self._data`.
 
 The entry's title is the contract's label. Everything is stored in
 `entry.data`; the options flow writes it back and the update listener
-reloads the entry.
+reloads the entry. A rename of the gas meter or the Eneco bill sensor the
+entry names, seen in the entity registry while the entry is loaded, is
+written into `entry.data` the same way (`__init__.py`), since the recorder
+moves the statistics to the new id.
 
 ## The options menu
 
