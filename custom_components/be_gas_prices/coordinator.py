@@ -65,7 +65,7 @@ from . import (
 )
 from .bill import IndexValue, bill_month, month_key
 from .bill_check import BillCheck
-from .compare import OwnContract, rank
+from .compare import OwnContract, quoted_leg, rank
 from .const import (
     CONF_ANNUAL_CONSUMPTION_KWH,
     CONF_CALIBER,
@@ -626,12 +626,14 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
         snapshot = self._snapshot
         if snapshot is None:
             return None
+        today = dt_util.now().date()
+        leg = self._energy_for(snapshot, vat_rates.residential_vat(today))
         return OwnContract(
             self.extractor,
             self.contract,
             replace(
                 snapshot,
-                energy=self._energy_for(snapshot, vat_rates.residential_vat(dt_util.now().date())),
+                energy=quoted_leg(snapshot.energy, leg, self._index_table, month_key(today)),
             ),
             read_by_ocr=self.card_read_by_ocr,
             table=self._index_table,

@@ -31,6 +31,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, datetime
 from functools import cache
 from unittest.mock import AsyncMock, patch
@@ -39,6 +40,7 @@ import pytest
 from freezegun import freeze_time
 
 from custom_components.be_gas_prices.bill import bill_month, contract_leg
+from custom_components.be_gas_prices.compare import IndexCache, quote_contract, quoted_leg
 from custom_components.be_gas_prices.const import (
     CALIBER_Q10,
     DSO_FLUVIUS_HALLE_VILVOORDE,
@@ -55,12 +57,13 @@ from custom_components.be_gas_prices.const import (
 )
 from custom_components.be_gas_prices.providers import eneco
 from custom_components.be_gas_prices.providers._parse import to_float
-from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
+from custom_components.be_gas_prices.providers._rates import EnergyRates, FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers.base import (
     ExtractorError,
     IndexTable,
     SupplierSnapshot,
 )
+from custom_components.be_gas_prices.running_costs import Household
 from tests import FIXTURES, approx, fixture_page, fixture_text
 
 _CDN = "https://cdn.eneco.be/downloads/nl/general/tk"
@@ -70,6 +73,7 @@ _FIX_2609 = "BC_032_012609_NL_ENECO_GAS_FIX.pdf"
 _FIX_ONE_2610 = "BC_032_012610_NL_ENECO_GAS_FIX_ONE.pdf"
 _FLEX_2608 = "BC_032_012608_NL_ENECO_GAS_FLEX.pdf"
 _FLEX_2604 = "BC_032_012604_NL_ENECO_GAS_FLEX.pdf"
+_FLEX_2611 = "BC_032_012611_NL_ENECO_GAS_FLEX.pdf"
 _FLEX_2412 = "BC_032_012412_NL_ENECO_GAS_FLEX.pdf"
 _FLEX_2210 = "BC_032_012210_NL_ENECO_GAS_FLEX.pdf"
 _FLEX_2209 = "BC_032_012209_NL_ENECO_GAS_FLEX.pdf"
@@ -871,6 +875,61 @@ def test_the_october_2022_card_s_fee_is_billed() -> None:
     leg = contract_leg(own, signed, {}, 0.06)
     assert leg.yearly_fixed_fee == pytest.approx(52.56)
     assert leg.yearly_fixed_fee / 1.06 == pytest.approx(49.58710, abs=5e-3)
+
+
+@pytest.mark.parametrize("month", ["2026-11", "2026-12"])
+@pytest.mark.parametrize("newest", ["2026-09", "2026-06"], ids=["quarter before", "older"])
+async def test_a_contract_on_the_october_2022_card_is_compared_as_it_is_billed(
+    month: str, newest: str
+) -> None:
+    """The comparison quotes the contract on November 2026's card at what
+    its running costs bill: Q3 2026's TTFDAW-RLP, the quarter before the one
+    quoted, or the newest quarter published where that is older, never the
+    21,84 c€/kWh the signing card printed in 2022. TTFDAW-RLP-M, the card's
+    own index, says nothing of it."""
+    signed = _parse("eneco_aardgas_flex", REGION_WALLONIA, _FLEX_2210).energy
+    card = _parse("eneco_aardgas_flex", REGION_WALLONIA, _FLEX_2611)
+    fetched = await _fetched_index()
+    quarterly = {key: value for key, value in fetched["TTFDAW-RLP"].items() if key <= newest}
+    table = {**fetched, "TTFDAW-RLP": quarterly}
+    household = Household(dso=DSO_ORES, caliber=CALIBER_Q10, annual_kwh=17_000.0)
+    running = bill_month(
+        month=month,
+        card=card,
+        energy_for=lambda c, vat: contract_leg(c.energy, signed, {}, vat),
+        table=table,
+        dso=DSO_ORES,
+        annual_kwh=17_000.0,
+        caliber=CALIBER_Q10,
+        kwh=17_000.0,
+        days=365,
+        days_in_year=365,
+    )
+    assert running.index is not None and running.index.month == newest
+    extractor = replace(eneco.EXTRACTOR, fetch_index=AsyncMock(return_value=table))
+
+    async def quoted(leg: EnergyRates) -> float | None:
+        quote = await quote_contract(
+            AsyncMock(),
+            extractor,
+            "eneco_aardgas_flex",
+            REGION_WALLONIA,
+            household,
+            month,
+            IndexCache(),
+            use_archive=False,
+            card=replace(card, energy=leg),
+        )
+        assert quote.provisional
+        return quote.annual_cost
+
+    leg = contract_leg(card.energy, signed, {}, 0.06)
+    assert isinstance(leg, IndexedRates) and leg.period == "quarter"
+    assert await quoted(quoted_leg(card.energy, leg, table, month)) == pytest.approx(running.total)
+    # The quarter before is quoted as published, whatever price the leg
+    # carries.
+    if newest == "2026-09":
+        assert await quoted(leg) == pytest.approx(running.total)
 
 
 def test_the_listing_names_the_gas_products_sold() -> None:

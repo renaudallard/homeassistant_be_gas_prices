@@ -111,8 +111,16 @@ value of the month quoted or, while the supplier has not published that,
 the month before, which most cards print their price at; failing both, at
 the card's printed figure (or the formula at the index read back off it).
 A settled leg takes the month quoted only, since its card is set at that
-month's own value. An older value is never used: suppliers publish on
-their own schedules, so it would put each row on a different month.
+month's own value. A leg on an index published per quarter (Eneco's
+TTFDAW-RLP, Luminus's TTF DAHW) takes the quarter quoted or, unsettled,
+the quarter before, each value standing for every month of its quarter.
+An older value is never used: suppliers publish on their own schedules,
+so it would put each row on a different month. The household's own
+contract signed on another index than its card's (an Eneco Flex contract
+of October 2022 on TTFDAW-RLP, quoted on a card on TTFDAW-RLP-M) is the
+exception: the card prints no price on that index, and the signing card's
+is years old, so failing both it is priced at the newest value published
+up to the month quoted, as its running costs are (`compare.quoted_leg`).
 
 ## The regulated figures the law sets for the delivery month
 

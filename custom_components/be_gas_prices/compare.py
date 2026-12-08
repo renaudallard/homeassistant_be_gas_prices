@@ -31,10 +31,13 @@ household's own DSO, tier and meter caliber. Every row is priced the same
 way, which is what makes the rows comparable: a fixed contract at its price,
 an indexed one at its index value for the month quoted or, until the
 supplier has published that, the month before, which most cards are set at;
-otherwise at the price its card prints. An index set before delivery is
-never priced at the month before, which its card is not set at, and no
-index at an older month's value: suppliers publish on their own schedules,
-so each row would sit on whichever month its supplier last published.
+otherwise at the price its card prints. An index published per quarter is
+priced the same way at the quarter quoted or the one before. An index set
+before delivery is never priced at the month or quarter before, which its
+card is not set at, and no index at an older value: suppliers publish on
+their own schedules, so each row would sit on whichever month its supplier
+last published. The household's own contract signed on another index than
+its card's is the exception (:func:`quoted_leg`).
 
 The one-off quote, the ranked comparison and the daily ranking all go
 through :func:`quote_contract`.
@@ -46,18 +49,18 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 import aiohttp
 
-from .bill import bill_month, card_leg, fee_waiver, month_key
+from .bill import bill_month, card_leg, fee_waiver, month_key, resolve_energy_price
 from .const import SUPPLIER_CUSTOM, SUPPLIER_SOCIAL
 from .month_cards import current_card
 from .pricing import PricingError
 from .providers import all_extractors
 from .providers._pdf import guarded, memoise_text_fetches
-from .providers._rates import IndexedRates
+from .providers._rates import EnergyRates, IndexedRates
 from .providers.base import ExtractorError, IndexTable, SupplierExtractor, SupplierSnapshot
 from .running_costs import Household
 
@@ -103,6 +106,22 @@ class OwnContract:
     table: IndexTable | None = None
     # The days the contract pays no supplier fee (``bill.fee_waiver``).
     fee_waived: tuple[date, date] | None = None
+
+
+def quoted_leg(
+    card: EnergyRates, leg: EnergyRates, table: IndexTable | None, month: str
+) -> EnergyRates:
+    """``leg``, the energy leg a contract is billed on, as the comparison
+    quotes it on the card in hand, whose own leg is ``card``. A leg signed
+    on another index than the card's has no price of that card to fall back
+    on, and the one its signing card prints may be years old: it is priced
+    at the latest value of its index published up to ``month``, as the
+    running costs price it."""
+    if not isinstance(leg, IndexedRates) or (
+        isinstance(card, IndexedRates) and card.index == leg.index
+    ):
+        return leg
+    return replace(leg, price=resolve_energy_price(leg, table, month)[0])
 
 
 class IndexCache:
@@ -172,9 +191,18 @@ async def quote_contract(
     # The quoted month's index value or, for an index known only after
     # delivery, the month before it, which most cards print at. An older
     # value would put the row on another month than the rest, so a row whose
-    # supplier has published neither stays on its card's price.
+    # supplier has published neither stays on its card's price. A quarterly
+    # value is published on each month of its quarter once the quarter is
+    # over: the quoted month's quarter, or the one before, stands for it.
     months = {month}
-    if isinstance(card.energy, IndexedRates) and not card.energy.settled:
+    energy = card.energy
+    if isinstance(energy, IndexedRates) and energy.period == "quarter":
+        quarter = year * 12 + (number - 1) // 3 * 3
+        months = {
+            f"{n // 12}-{n % 12 + 1:02d}"
+            for n in range(quarter if energy.settled else quarter - 3, year * 12 + number)
+        }
+    elif isinstance(energy, IndexedRates) and not energy.settled:
         months.add(month_key(first - timedelta(days=1)))
     current = {
         index: {key: values[key] for key in months if key in values}

@@ -153,8 +153,11 @@ this integration prices like any other.
   household, optionally once a day with the best saving as a sensor. An
   indexed contract is quoted at its index value for the month or, until
   its supplier publishes that, the month before, which most cards are set
-  at; otherwise at the price its card prints, so the rows stay comparable
-  whichever supplier publishes first.
+  at (the quarter or the quarter before for an index published per
+  quarter); otherwise at the price its card prints, so the rows stay
+  comparable whichever supplier publishes first. Your own contract signed
+  on another index than its card's is quoted as its running costs price
+  it, at the newest value of that index.
 - **One-off quote** of any contract against your own.
 
 **Running it**

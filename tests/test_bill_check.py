@@ -78,6 +78,7 @@ from custom_components.be_gas_prices.const import (
 )
 from custom_components.be_gas_prices.contract_periods import record_switch
 from custom_components.be_gas_prices.providers import eneco
+from custom_components.be_gas_prices.providers._rates import IndexedRates
 from custom_components.be_gas_prices.providers.base import (
     ExtractorError,
     IndexTable,
@@ -539,6 +540,21 @@ async def test_the_signing_card_not_read_leaves_its_lines_out(hass: HomeAssistan
     assert issue is not None
     assert issue.translation_placeholders is not None
     assert issue.translation_placeholders["count"] == "5"
+
+
+@pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")
+async def test_the_comparison_quotes_the_contract_at_its_index(hass: HomeAssistant) -> None:
+    """The comparisons quote the contract on the October 2022 card's
+    TTFDAW-RLP formula at the newest quarter Eneco published, as the running
+    costs bill it, rather than at the 21,84 c€/kWh that card printed."""
+    entry = await _setup(hass, DATA)
+    own = entry.runtime_data.own_contract()
+    signed = _signed().energy
+    leg = None if own is None else own.card.energy
+    assert isinstance(signed, IndexedRates) and isinstance(leg, IndexedRates)
+    assert leg.index == "TTFDAW-RLP"
+    assert leg.price == pytest.approx(signed.at((await _fetched_index())["TTFDAW-RLP"]["2026-09"]))
+    assert leg.price < signed.price / 2
 
 
 @pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")

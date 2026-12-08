@@ -54,10 +54,14 @@ reloads the entry.
   ranking an older release stored without those fields is never shown.
 - In both tables an indexed contract is priced at the month's own index
   value once its supplier has published it, else at the month before's,
-  which most cards are set at, else at the price its card prints. An index
-  set before delivery skips the month before, and none is priced at an
-  older month's value: suppliers publish on their own schedules, so the
-  rows would sit on different months. A ~ marks a provisional price
+  which most cards are set at, else at the price its card prints; an index
+  published per quarter at the quarter's or the quarter before's. An index
+  set before delivery skips the month or quarter before, and none is priced
+  at an older value: suppliers publish on their own schedules, so the rows
+  would sit on different months. The household's own contract signed on
+  another index than its card's, which prints no price on it, is priced at
+  that index's newest value instead, as its running costs are
+  (`compare.quoted_leg`). A ~ marks a provisional price
   and `OCR` a card published as images, quoted on the card archive's
   reading of it when the entry lets the archive be read
   (`month_cards.current_card`).
