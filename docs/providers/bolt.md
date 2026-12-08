@@ -226,7 +226,7 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   month's last day is not among them: the month's card is the one in force
   as it ended, which is the one `fetch` read then.
 - Template: the current three-page card starts with April 2026. The fixed
-  cards of November 2025 to March 2026 are an older two-page layout, read
+  cards of January 2025 to March 2026 are an older two-page layout, read
   whole by `_parse_older`: "Bolt Fixe - gaz" over "Janvier 2026 -
   résidentiel" (March's "01/03/2026-13/03/2026 - résidentiel", the first part
   of the month), "Coût de l'énergie Simple c€4,15/kWh", "Abonnement
@@ -235,10 +235,19 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   unit up to December 2025 and after it from January 2026, where the
   connection row ends on the "Simple Fixe" of the formula table beside it,
   and stars on the two smallest Brussels calibers. Each prints its own year's
-  network table: November 2025 Antwerpen's 2025 rates (2,10 c€/kWh, 18,56
+  network table: the 2025 cards Antwerpen's 2025 rates (2,10 c€/kWh, 18,56
   €/an metering), January to March 2026 the ones the April card prints.
   Prices 4,62 (November), 4,41, 4,15, 4,49 and 4,57 (March); 10,99 €/month
-  for Bolt Fixe and 5,99 for Plenty Fixe. The variable cards of that layout
+  for Bolt Fixe and 5,99 for Plenty Fixe, whose cards start in May 2025.
+  The cards of January to July 2025 set the formula table's heading,
+  "(€/MWh - HTVA)", at the end of the energy contribution's line of values,
+  and `_join_value_lines` joins that line to its label without it; Bolt
+  Fixe's of June and July 2025 print the price without its slash
+  ("c€5,32kWh"). Their excise row prints 0,0572 where the footnote under it
+  gives 0,8724 and 0,9532, as do the cards of 2024; the law's rate is billed
+  for those months where it is known (FPS Finance's tariff lists 2024 too). The Walloon and Brussels cards of 2024 checked (June
+  and December) read the same way; the Flemish ones name the Fluvius areas
+  before the merger and are refused. The variable cards of that layout
   (version 10, titled January 2025) are refused: their network table is
   2025's, which the months they stayed in force into 2026 would be billed
   on.
@@ -323,7 +332,9 @@ pays pdfplumber's 45 s on a Raspberry Pi):
   €/kWh, in €/MWh or without a unit refused, and a legend past its reach.
 - The older fixed template, November 2025 and March 2026 cards: price, fee,
   month, levies and tables in each region, each table of its own year, the
-  card held to its product, and the older variable card refused.
+  card held to its product, and the older variable card refused. The May
+  and June 2025 Bolt Fixe cards, the heading on the contribution's values
+  and June's price without its slash, read in each region.
 - Flanders table (Antwerpen in full, West not read off the Gaselwest row),
   Wallonia table as printed (ORES and RESA in full), Brussels row and levy
   table.

@@ -185,7 +185,7 @@ def test_card_of_the_other_product_is_refused() -> None:
         bolt.parse_snapshot("bolt_plenty_fix", REGION_FLANDERS, _card(_FIX_202609))
 
 
-# The older two-page template of the fixed cards, November 2025 to March 2026.
+# The older two-page template of the fixed cards, January 2025 to March 2026.
 _OLDER_FIX = "fix_res_ng_fr_202511.pdf"
 _OLDER_PLENTY = "plenty_fix_res_ng_fr_202603.pdf"
 
@@ -221,6 +221,39 @@ def test_an_older_fixed_card_is_read_whole(
     brussels = bolt.parse_snapshot(contract, REGION_BRUSSELS, text)
     assert brussels.taxes.osp_by_caliber is not None
     assert len(brussels.taxes.osp_by_caliber) == 8
+
+
+@pytest.mark.parametrize(
+    ("name", "month", "price"),
+    [
+        # January to May 2025: the formula table's heading "(€/MWh - HTVA)"
+        # ends the line of the energy contribution's values.
+        ("fix_res_ng_fr_202505.pdf", "2025-05", 0.0498),
+        # June and July 2025 also print the price without its slash,
+        # "Coût de l'énergie Simple c€5,32kWh".
+        ("fix_res_ng_fr_202506.pdf", "2025-06", 0.0532),
+    ],
+)
+def test_the_older_fixed_cards_of_2025_are_read(name: str, month: str, price: float) -> None:
+    """Both were refused, the price or the contribution row not found, which
+    left a household signed on them without its signing card."""
+    text = _card(name)
+    for region in (REGION_FLANDERS, REGION_WALLONIA, REGION_BRUSSELS):
+        snap = bolt.parse_snapshot("bolt_fix", region, text)
+        assert _fixed(snap) == pytest.approx((price, 10.99 * 12))
+        assert snap.publication_label == month
+        # The table prints 0,0572 where its footnote gives 0,8724 and 0,9532;
+        # the law's rate is billed for these months.
+        assert _single_rate(snap.taxes) == pytest.approx(0.000572)
+        assert snap.taxes.energy_contribution == pytest.approx(0.001058)
+        assert snap.taxes.connection_fee == (
+            pytest.approx(0.000075) if region == REGION_WALLONIA else 0.0
+        )
+    flanders = bolt.parse_snapshot("bolt_fix", REGION_FLANDERS, text)
+    assert set(flanders.dsos) == FLUVIUS_KEYS
+    antwerpen = flanders.dsos["fluvius_antwerpen"]
+    assert antwerpen.tiers["t1"].proportional == pytest.approx(0.021)
+    assert antwerpen.metering_per_year == pytest.approx(18.56)
 
 
 def test_the_older_table_is_of_its_own_year() -> None:

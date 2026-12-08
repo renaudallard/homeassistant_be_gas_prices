@@ -89,11 +89,13 @@ readers run. What the cards print, read as printed:
   - a Brussels levy table without the row above 160 m3/h.
 
 The current three-page card starts with April 2026. The fixed cards of
-November 2025 to March 2026 are an older two-page template, read apart
+January 2025 to March 2026 are an older two-page template, read apart
 (``_parse_older``); the January 2025 variable one checked is of that
-template too and is not read. The second June 2026 cards of Bolt Variable
-and Bolt Variable Online lack their Flanders rows and levy column: they
-read in Wallonia and Brussels and leave Flanders without a card that month.
+template too and is not read. The Flemish fixed cards of 2024 checked (June
+and December) name the Fluvius areas before the merger and are refused. The
+second June 2026 cards of Bolt Variable and Bolt Variable Online lack their
+Flanders rows and levy column: they read in Wallonia and Brussels and leave
+Flanders without a card that month.
 """
 
 from __future__ import annotations
@@ -432,6 +434,9 @@ async def _read_on_day(
 # A line holding nothing but figures and dashes: the values pdfplumber sets
 # on their own lines after the label they belong to.
 _VALUES_ONLY_RE = re.compile(r"^\s*(?:\d+(?:[.,]\d+)*|-)(?:\s+(?:\d+(?:[.,]\d+)*|-))*\s*$")
+# The older template's formula heading, which the fixed cards of January to
+# July 2025 set at the end of the energy contribution's line of values.
+_OLDER_FORMULA_HEADING = "(€/MWh - HTVA)"
 
 
 def _join_value_lines(text: str) -> str:
@@ -440,14 +445,16 @@ def _join_value_lines(text: str) -> str:
     The card's glyph stream breaks the line after each value, so a row comes
     out as its label and then one value per line, blank lines between rows.
     Rejoined, "Fluvius Imewo\\n 2,628\\n 18,61\\n ..." reads "Fluvius Imewo
-    2,628 18,61 ...", which is the shape the shared readers expect.
+    2,628 18,61 ...", which is the shape the shared readers expect. A line
+    of values ending on ``_OLDER_FORMULA_HEADING`` is joined without it.
     """
     lines: list[str] = []
     for line in text.replace("\u2028", "\n").splitlines():
         if not line.strip():
             continue
-        if lines and _VALUES_ONLY_RE.match(line):
-            lines[-1] = f"{lines[-1]} {line.strip()}"
+        values = line.rstrip().removesuffix(_OLDER_FORMULA_HEADING)
+        if lines and _VALUES_ONLY_RE.match(values):
+            lines[-1] = f"{lines[-1]} {values.strip()}"
         else:
             lines.append(line)
     return "\n".join(lines)
@@ -709,21 +716,22 @@ def _osp(text: str) -> dict[str, float]:
 
 # ---- the older template ----------------------------------------------------
 
-# The two-page card of the fixed products up to March 2026: "Bolt Fixe - gaz"
-# over "Janvier 2026 - résidentiel", March's "01/03/2026-13/03/2026 -
-# résidentiel" and "14/03/2026 - 31/03/2026" (``fetch_on_day``), the price as "Coût de l'énergie Simple c€4,15/kWh", the
-# levies before the network table, which is headed "Gaz- distribution et
-# transport (TTC)", and a star on the excise and connection rows, before the
-# unit up to December 2025 and after it from January 2026. Each table is of
-# the card's own year: November 2025 prints 2025's, January 2026 the one
-# April's card prints.
+# The two-page card of the fixed products from January 2025 to March 2026:
+# "Bolt Fixe - gaz" over "Janvier 2026 - résidentiel", March's "01/03/2026-
+# 13/03/2026 - résidentiel" and "14/03/2026 - 31/03/2026" (``fetch_on_day``),
+# the price as "Coût de l'énergie Simple c€4,15/kWh" ("c€5,32kWh" in June and
+# July 2025), the levies before the network table, which is headed "Gaz-
+# distribution et transport (TTC)", and a star on the excise and connection
+# rows, before the unit up to December 2025 and after it from January 2026.
+# Each table is of the card's own year: 2025's up to December 2025, from
+# January 2026 the one April's card prints.
 _OLDER_TITLE_RE = re.compile(r"^(\S+(?: \S+){0,4}) - gaz[ \t]*$", re.MULTILINE)
 _OLDER_MONTH_RE = re.compile(
     r"^(?:(\S+) (\d{4})|(\d{2})/(\d{2})/(\d{4})[ \t]*-[ \t]*(\d{2})/(\d{2})/(\d{4}))"
     r" - résidentiel[ \t]*$",
     re.MULTILINE,
 )
-_OLDER_PRICE_RE = re.compile(r"Coût de l.énergie Simple c€(\d+,\d+)/kWh")
+_OLDER_PRICE_RE = re.compile(r"Coût de l.énergie Simple c€(\d+,\d+)/?kWh")
 _OLDER_STAR = r"(?:[ \t]*\*{1,2})?"
 # The connection row ends on "Simple Fixe" from January 2026, the start of the
 # formula table beside it.
