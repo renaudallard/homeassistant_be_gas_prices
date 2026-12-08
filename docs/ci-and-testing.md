@@ -86,9 +86,10 @@ most of it Home Assistant and the recorder.
   and the tariff as published for every other test.
 - `test_fetch.py`: the shared HTTP helpers against a local server
   (`socket_enabled`, since the harness blocks sockets otherwise): the caps,
-  an address off https, on the household's network or carrying a login
-  never asked, and a redirect refused before its target is asked, or
-  followed over https to another site. `tests/local_https.py` serves a test
+  an address off https, on the household's network, carrying a login or
+  with a control character in its host never asked, and a redirect refused
+  before its target is asked, or followed over https to another site.
+  `tests/local_https.py` serves a test
   over https under names of its own, on a certificate authority made for the
   run, and stands an http server in for an appliance on the household's
   network, logging what it is asked.

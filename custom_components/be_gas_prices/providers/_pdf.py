@@ -323,6 +323,10 @@ _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 # address under it to the IPv4 address in its last 32 bits.
 _NAT64 = ipaddress.IPv6Network("64:ff9b::/96")
 
+# An ASCII control character, which no host name holds. yarl encodes any
+# other character of a host as IDNA, or refuses it.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
 
 def _ip_literal(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
     """The address ``host`` spells, or None for a name.
@@ -376,11 +380,17 @@ def _refusal(url: URL) -> str | None:
 
     An address carrying a login is refused: aiohttp would send it along as
     an Authorization header, and no address the integration reads has one.
+    So is a host holding a control character: the resolver reads a name
+    only up to a NUL, so a host of 127.0.0.1, a NUL and more reached
+    127.0.0.1, while inet_aton, which the check reads an address with,
+    raised on the NUL.
     """
     if url.scheme != "https" or not url.raw_host:
         return "not an https address"
     if url.user is not None or url.password is not None:
         return "an address carrying credentials"
+    if _CONTROL.search(url.raw_host):
+        return "not a valid host"
     if _is_internal(url.raw_host):
         return "not a public address"
     return None
@@ -452,10 +462,12 @@ async def checked_request(
     the first request only, and the User-Agent with every one.
     """
     try:
-        reason = _refusal(URL(url))
+        parsed = URL(url)
     except ValueError:
         # Not a URL yarl reads: aiohttp refuses it below with its own error.
         reason = None
+    else:
+        reason = _refusal(parsed)
     if reason is not None:
         raise ExtractorError(f"refusing {shown_url(url)}: {reason}")
     loop = asyncio.get_running_loop()

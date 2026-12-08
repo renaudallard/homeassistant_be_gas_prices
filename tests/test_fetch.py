@@ -263,6 +263,8 @@ async def test_a_body_under_the_cap_is_read_whole(socket_enabled: None, tmp_path
         "https://127.0.0.1:{port}/card",
         "https://[::ffff:127.0.0.1]:{port}/card",
         "https://localhost:{port}/card",
+        # The resolver reads a host only up to a NUL.
+        "https://127.0.0.1\x00x:{port}/card",
     ],
 )
 async def test_an_address_off_https_or_on_the_household_network_is_never_asked(
@@ -281,6 +283,16 @@ async def test_an_address_off_https_or_on_the_household_network_is_never_asked(
             assert answer is None
     assert lan.asked == []
     assert site.asked == []
+
+
+@pytest.mark.parametrize(
+    "host", ["127.0.0.1\x00x", "store.test\x00", "sto\x01re.test", "store.test\x7f"]
+)
+def test_a_host_holding_a_control_character_is_refused(host: str) -> None:
+    """The resolver reads a host only up to a NUL, and inet_aton raised on
+    the NUL where the check reads an address, so 127.0.0.1 and a NUL were
+    asked."""
+    assert _pdf._refusal(_pdf.URL(f"https://{host}/card")) == "not a valid host"
 
 
 @pytest.mark.parametrize("login", ["admin:hunter2", "admin", ":hunter2"])
@@ -354,6 +366,7 @@ async def _archived_row(session: aiohttp.ClientSession, url: str) -> Any:
         "https://[::ffff:127.0.0.1]:{port}" + _ADMIN,
         "https://0x7f000001:{port}" + _ADMIN,
         "https://localhost:{port}" + _ADMIN,
+        "https://127.0.0.1\x00x:{port}" + _ADMIN,
         "https://169.254.169.254/latest/meta-data/",
         "https://[fe80::1]/",
         "//10.0.0.1/admin",
