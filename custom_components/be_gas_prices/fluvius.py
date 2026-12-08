@@ -34,6 +34,10 @@ page of its own:
     /nl/publicatie/fluvius-antwerpen-distributienettarief-afname-aardgas-01012026-31122026
     /sites/fluvius/files/2025-11/distributienettarieven-gas-afname-fluvius-antwerpen-...xlsx
 
+The pages of 2023 to 2026 are named as above; those of 2027 after their
+workbook, /nl/publicatie/distributienettarieven-gas-afname-fluvius-antwerpen-
+01012027-31122027. Both names are read.
+
 "Tarief databeheer", row "Jaaropname (o.a. digitale gasmeter G4 en G6 ...)",
 is the fee in EUR a year excluding VAT. It is one figure for all eight areas
 (17,51 in 2025, 17,85 in 2026), so the first sheet of the year is read. The
@@ -81,7 +85,13 @@ _LOGGER = logging.getLogger(__name__)
 
 _SITE: Final = "https://www.fluvius.be"
 LISTING_URL: Final = f"{_SITE}/nl/factuur-en-tarieven/netkosten/netkosten-afname-aardgas"
-_PUBLICATION_RE: Final = r'href="(/nl/publicatie/[a-z0-9-]+-afname-aardgas-0101{year}-3112{year})"'
+# One area's publication page for a year, under either name. The fee is
+# read off the first area's listed.
+_PUBLICATION_RE: Final = (
+    r'href="(/nl/publicatie/(?:fluvius-{area}-distributienettarief-afname-aardgas'
+    r'|distributienettarieven-gas-afname-fluvius-{area})-0101{year}-3112{year})"'
+)
+_ANY_AREA: Final = "[a-z0-9-]+"
 _SHEET_RE: Final = re.compile(r'href="(/sites/fluvius/files/[^"]+\.xlsx)"')
 _TIMEOUT: Final = 20
 _FAILURE_RETRY_S: Final = 6 * 3600
@@ -93,11 +103,6 @@ _MAX_UNPACKED_BYTES: Final = 4 * 1024 * 1024
 _MIN_FEE: Final = 1.0
 _MAX_FEE: Final = 100.0
 _FEE_LABEL: Final = "Jaaropname"
-# One area's page, named the same way.
-_AREA_PUBLICATION_RE: Final = (
-    r'href="(/nl/publicatie/fluvius-{area}-distributienettarief-afname-'
-    r'aardgas-0101{year}-3112{year})"'
-)
 _AREA_SLUGS: Final[dict[str, str]] = {
     DSO_FLUVIUS_ANTWERPEN: "antwerpen",
     DSO_FLUVIUS_HALLE_VILVOORDE: "halle-vilvoorde",
@@ -173,7 +178,7 @@ async def fetch_fee(session: aiohttp.ClientSession, year: int) -> float | None:
     sheet does not give it. Raises on a failed fetch or a payload that is not
     a workbook."""
     listing = await fetch_text(session, LISTING_URL, timeout=_TIMEOUT)
-    publication = re.search(_PUBLICATION_RE.format(year=year), listing)
+    publication = re.search(_PUBLICATION_RE.format(area=_ANY_AREA, year=year), listing)
     if publication is None:
         _LOGGER.debug("Fluvius lists no %d gas tariff sheet yet", year)
         return None
@@ -277,7 +282,7 @@ async def read_area_network(
     where the listing has no such sheet or it does not read. Raises on a
     failed fetch or a payload that is not a workbook."""
     listing = await fetch_text(session, LISTING_URL, timeout=_TIMEOUT)
-    publication = re.search(_AREA_PUBLICATION_RE.format(area=area, year=year), listing)
+    publication = re.search(_PUBLICATION_RE.format(area=area, year=year), listing)
     if publication is None:
         return None
     page = await fetch_text(session, _SITE + publication.group(1), timeout=_TIMEOUT)

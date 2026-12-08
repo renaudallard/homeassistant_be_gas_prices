@@ -43,9 +43,10 @@ from custom_components.be_gas_prices.providers.base import ExtractorError
 from tests.test_xlsx import _rewritten
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "fluvius"
-# Fluvius Antwerpen's sheets as served: 2026's, and 2024's, whose title is set
-# in capitals.
+# Fluvius Antwerpen's sheets as served: 2026's, 2027's, and 2024's, whose
+# title is set in capitals.
 _SHEET_2026 = (_FIXTURES / "gas_antwerpen_2026.xlsx").read_bytes()
+_SHEET_2027 = (_FIXTURES / "gas_antwerpen_2027.xlsx").read_bytes()
 _SHEET_2024 = (_FIXTURES / "gas_antwerpen_2024.xlsx").read_bytes()
 
 _PUBLICATION = (
@@ -219,6 +220,33 @@ async def test_a_sheet_that_does_not_read_is_logged_cut(caplog: pytest.LogCaptur
         "Fluvius 2026 gas sheet for fluv",
     ]
     assert max(len(message) for message in warnings) < 700
+
+
+async def test_the_2027_pages_are_found_under_their_new_name() -> None:
+    """The listing of 8 December 2026 names 2026's pages as before and
+    2027's after their workbook: both are read, fee and area."""
+    publication = (
+        "/nl/publicatie/distributienettarieven-gas-afname-fluvius-antwerpen-01012027-31122027"
+    )
+    workbook = (
+        "/sites/fluvius/files/2026-12/"
+        "distributienettarieven-gas-afname-fluvius-antwerpen-01012027-31122027_0.xlsx"
+    )
+    session: Any = _Session()
+    session.pages[fluvius.LISTING_URL] = (
+        f'<a href="{publication}">Antwerpen 2027</a><a href="{_PUBLICATION}">Antwerpen</a>'
+    ).encode()
+    session.pages[fluvius._SITE + publication] = f'<a href="{workbook}">XLSX</a>'.encode()
+    session.pages[fluvius._SITE + workbook] = _SHEET_2027
+    await ensure_tariff_sheet(session, 2027)
+    await ensure_tariff_sheet(session, 2026)
+    assert fluvius.data_management_fee(2027) == 18.48
+    assert fluvius.data_management_fee(2026) == 17.85
+    await fluvius.ensure_area_network(session, 2027, "fluvius_antwerpen")
+    held = fluvius.cached_area_network(2027, "fluvius_antwerpen", stand_in=False)
+    assert held == fluvius.parse_area_network(_SHEET_2027, 2027)
+    assert held is not None
+    assert (held.t1_fixed, held.t2_fixed, held.metering_per_year) == (14.34, 76.12, 18.48)
 
 
 async def test_a_year_not_listed_yet_yields_nothing_until_the_backoff() -> None:

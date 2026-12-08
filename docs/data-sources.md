@@ -134,7 +134,10 @@ off Fluvius's yearly tariff list, which the VREG approves:
 
 - `GET https://www.fluvius.be/nl/factuur-en-tarieven/netkosten/netkosten-afname-aardgas`
   lists a publication page per area and year,
-  `/nl/publicatie/<area>-distributienettarief-afname-aardgas-0101<year>-3112<year>`;
+  `/nl/publicatie/fluvius-<area>-distributienettarief-afname-aardgas-0101<year>-3112<year>`
+  for 2023 to 2026, and
+  `/nl/publicatie/distributienettarieven-gas-afname-fluvius-<area>-0101<year>-3112<year>`
+  from 2027, both read;
 - the first one of the year links its workbook,
   `/sites/fluvius/files/.../*.xlsx`, read with the standard library's zip
   reader and defusedxml, its unpacked size capped at 4 MiB.
@@ -193,7 +196,7 @@ against what the cards print for the DSO (see
 [ci-and-testing.md](ci-and-testing.md)).
 
 - **Flanders** (`fluvius.py`, `parse_area_network`): the entry's own area's
-  sheet off the listing above, `fluvius-<area>-distributienettarief-afname-aardgas-0101<year>-3112<year>`;
+  sheet off the listing above, under either name;
   the "Vaste term" and "Proportionele term" of the T1 and T2 columns, every
   other row in EUR/kWh down to the remarks, and the "Jaaropname" fee. On
   Antwerpen for 2026: 14,79 and 78,51 EUR a year, 0,0212869 and 0,0085442
