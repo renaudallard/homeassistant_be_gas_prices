@@ -1091,6 +1091,8 @@ async def test_a_row_the_parser_now_refuses_is_removed(
     )
     assert not (out / ROW / "2026-09.json").exists()
     assert summary.refused and summary.refused[0].startswith("acme/acme_fix/wallonia/2026-09")
+    # Read off its text layer: not the OCR's.
+    assert not summary.ocr_failed
 
 
 class _Renamed(_Acme):
@@ -2065,6 +2067,7 @@ def test_the_glyph_check_cannot_hold_the_hand_over() -> None:
     [
         ("Report cards the OCR could not read", "ocr_failed.txt"),
         ("Report glyphs the OCR library has not learnt", "unlearnt.txt"),
+        ("Report rows the replay removed", "removed.txt"),
     ],
 )
 def test_the_walk_s_lists_stay_in_their_code_block(tmp_path: Path, step: str, listed: str) -> None:
@@ -2233,22 +2236,22 @@ async def test_an_ocr_reading_served_from_the_memo_is_listed_too(
     assert summary.ocr_failed == summary.failed
 
 
-def test_main_writes_the_ocr_failures_one_a_line(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("option", "listed"), [("--ocr-failures", "ocr_failed"), ("--removed-rows", "refused")]
+)
+def test_main_writes_its_lists_one_a_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, option: str, listed: str
 ) -> None:
-    results = iter(
-        (
-            ac._Summary(stored=1, ocr_failed=["ecofix/flexy/flanders: ExtractorError: a\nb"]),
-            ac._Summary(stored=1),
-        )
-    )
+    first = ac._Summary(stored=1)
+    getattr(first, listed).append("ecofix/flexy/flanders: ExtractorError: a\nb")
+    results = iter((first, ac._Summary(stored=1)))
 
     async def archive(_out: Path, **_kwargs: Any) -> Any:
         return next(results)
 
-    report = tmp_path / "ocr_failed.txt"
+    report = tmp_path / "listed.txt"
     monkeypatch.setattr(ac, "archive", archive)
-    argv = ["archive_cards.py", "--out", str(tmp_path), "--ocr-failures", str(report)]
+    argv = ["archive_cards.py", "--out", str(tmp_path), option, str(report)]
     monkeypatch.setattr(sys, "argv", argv)
     assert ac.main() == 0
     assert report.read_text() == "ecofix/flexy/flanders: ExtractorError: a b\n"
@@ -2336,6 +2339,81 @@ async def test_a_new_engine_reads_a_month_no_longer_downloaded_again(
         pdf_dir=pdfs,
     )
     assert (summary.replayed, len(read)) == (0, 3)
+
+
+async def test_a_row_read_off_an_image_the_replay_removes_is_an_ocr_failure(
+    tmp_path: Path, web: _Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A new engine reads a closed month's card worse, so that the parse
+    fails: the row goes, and it is listed with the cards the OCR could not
+    read as well as with the rows removed."""
+    out = tmp_path / "gas"
+    pdfs = tmp_path / "pdfs"
+
+    def no_text_layer(payload: bytes) -> str:
+        raise CardNotReadableError("card has no text layer")
+
+    monkeypatch.setitem(ac._RENDERERS, "plain", no_text_layer)
+    monkeypatch.setattr(ac, "_ocr_text", lambda payload: payload.decode("ascii"))
+    monkeypatch.setattr(ac, "engine_version", lambda: "0.3.0+aaaaaaaaaaaa")
+    await ac.archive(
+        out, extractors=[_ImageAcme().extractor()], now=NOW, sleep=_no_sleep, pdf_dir=pdfs
+    )
+    assert (out / ROW / "2026-09.json").exists()
+    web.pages[CARD_URL] = _card("2026-10", "0.10")
+    # The new engine refused the marks of September's price.
+    monkeypatch.setattr(
+        ac, "_ocr_text", lambda payload: payload.decode("ascii").replace("0.08", "")
+    )
+    monkeypatch.setattr(ac, "engine_version", lambda: "0.3.0+bbbbbbbbbbbb")
+    summary = await ac.archive(
+        out,
+        extractors=[_ImageAcme().extractor()],
+        now=datetime(2026, 10, 2, 6, tzinfo=UTC),
+        sleep=_no_sleep,
+        pdf_dir=pdfs,
+    )
+    assert not (out / ROW / "2026-09.json").exists()
+    (line,) = summary.refused
+    assert line.startswith("acme/acme_fix/wallonia/2026-09: ")
+    assert summary.ocr_failed == [line]
+
+
+def test_the_rows_the_replay_removed_are_filed_by_the_ocr_job(tmp_path: Path) -> None:
+    """The walk writes the list and hands it over; the ocr job, which alone
+    holds the issue token, files it under a label of its own, the same rows
+    posted once a week at most."""
+    jobs = _archive_jobs()
+    store = next(s for s in jobs["walk"]["steps"] if s.get("id") == "store")
+    assert "--removed-rows tmp/ocr/removed.txt" in store["run"]
+    handed = next(s for s in jobs["walk"]["steps"] if s.get("with", {}).get("name") == "walk-ocr")
+    assert "tmp/ocr/removed.txt" in handed["with"]["path"].split()
+    report = next(
+        s for s in jobs["ocr"]["steps"] if s.get("name") == "Report rows the replay removed"
+    )
+    work = tmp_path / "work"
+    (work / "tmp" / "ocr").mkdir(parents=True)
+    (work / "tmp" / "ocr" / "removed.txt").write_text(
+        "elegant/flex/wallonia/2026-10: the parse no longer gives this month's card\n"
+        "elegant/flex/flanders/2026-10: Elegant: no Flex card on the listing\n"
+    )
+    (work / "scripts").mkdir()
+    (work / "scripts" / "file_ci_issue.sh").write_text(
+        'while [ $# -gt 0 ]; do case "$1" in\n'
+        '  --label) echo "$2" > filed_label.txt ;;\n'
+        '  --fingerprint) cp "$2" filed_fingerprint.txt ;;\n'
+        "esac; shift; done\n"
+    )
+    subprocess.run(["bash", "-e", "-c", report["run"]], cwd=work, check=True)
+    assert (work / "filed_label.txt").read_text() == "archive-cards-removed\n"
+    assert (work / "filed_fingerprint.txt").read_text() == (
+        "elegant/flex/flanders/2026-10\nelegant/flex/wallonia/2026-10\n"
+    )
+    # Nothing removed, nothing filed.
+    (work / "tmp" / "ocr" / "removed.txt").write_text("")
+    (work / "filed_label.txt").unlink()
+    subprocess.run(["bash", "-e", "-c", report["run"]], cwd=work, check=True)
+    assert not (work / "filed_label.txt").exists()
 
 
 class _NewReadersAcme(_Acme):

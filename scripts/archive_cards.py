@@ -79,7 +79,10 @@ is parsed again from the texts it names, the clock pinned to the day it was
 captured and no supplier contacted, and rewritten where the parse came out
 differently. A card whose text other readers, render code or OCR engine made
 is read again from its kept bytes, so a render fix, a reader upgrade and a
-new glyph library reach them as well.
+new glyph library reach them as well. ``--removed-rows FILE`` lists the rows
+the replay removed and ``--ocr-failures FILE`` the cards the OCR engine could
+not read, a removed row read off an image among them, for the workflow to
+file.
 
 ``--backfill N`` also asks every supplier that keeps an archive of its own for
 the N closed months before this one, through the ``fetch_for_month`` the
@@ -94,6 +97,7 @@ what reports the suppliers.
 Usage:
     python scripts/archive_cards.py --out tmp/archive [--pdfs tmp/pdfs]
         [--only engie ...] [--backfill 12] [--reparse] [--index-only]
+        [--ocr-failures FILE] [--removed-rows FILE]
         [--pdf-base-url https://github.com/<owner>/be_price_cards/releases/download]
         [--archive-base-url https://github.com/<owner>/be_price_cards/blob/main/gas]
 """
@@ -289,13 +293,16 @@ def _ocr_text(payload: bytes) -> str:
 
 def _ocr_failure(cards: _Cards, memo: _RecordingMemo, err: BaseException) -> bool:
     """Whether a failed fetch is the OCR engine's: it could not read the
-    card, or what it read of the card failed the parse. The reading may have
-    been made for this fetch or served from the memo, as a card two regions
-    share is."""
+    card, or what it read of the card failed the parse."""
     if isinstance(err, CardNotReadableError):
         return True
-    if is_transient(err):
-        return False
+    return not is_transient(err) and _read_by_ocr(cards, memo)
+
+
+def _read_by_ocr(cards: _Cards, memo: _RecordingMemo) -> bool:
+    """Whether the parse read a card the OCR engine read. The reading may
+    have been made for this parse or served from the memo, as a card two
+    regions share is, or a replayed row's is."""
     read = {(variant, digest) for variant, _url, digest, _text in cards.calls}
     for key in memo.touched:
         variant, _, url = key.partition("\0")
@@ -418,13 +425,15 @@ class _Summary:
     # so the next run replays again rather than never.
     download_failed: bool = False
     failed: list[str] = field(default_factory=list)
-    # The failures that are the OCR engine's, a subset of ``failed``: this
-    # walk is the only reader of such a card, so the workflow files them.
+    # The failures that are the OCR engine's, those of ``failed`` and of
+    # ``refused``: this walk is the only reader of such a card, so the
+    # workflow files them.
     ocr_failed: list[str] = field(default_factory=list)
     given_up: list[str] = field(default_factory=list)
     unreplayable: list[str] = field(default_factory=list)
     # Rows whose own card the parser read and now refuses outright: a misread
-    # an installation would otherwise go on billing, so they are removed.
+    # an installation would otherwise go on billing, so they are removed, and
+    # the workflow files them.
     refused: list[str] = field(default_factory=list)
 
 
@@ -1362,12 +1371,17 @@ def _why_kept(
     return None
 
 
-def _settle_refusal(path: Path, label: str, why: str, kept: str | None, summary: _Summary) -> None:
+def _settle_refusal(
+    path: Path, label: str, why: str, kept: str | None, ocr: bool, summary: _Summary
+) -> None:
     """Remove a row whose replay gave no card of its month, or report it
-    with the reason it is ``kept`` for (:func:`_why_kept`)."""
+    with the reason it is ``kept`` for (:func:`_why_kept`). A removed row
+    whose card the OCR engine read is one of its failures too."""
     if kept is None:
         path.unlink()
         summary.refused.append(f"{label}: {why}")
+        if ocr:
+            summary.ocr_failed.append(f"{label}: {why}")
     else:
         summary.unreplayable.append(f"{label}: {kept}: {why}")
 
@@ -1494,14 +1508,15 @@ async def _replay_row(
                 summary.unreplayable.append(f"{label}: {type(err).__name__}: {err}")
             else:
                 kept = _why_kept(row, memo, cards, withdrawn)
-                _settle_refusal(path, label, str(err), kept, summary)
+                _settle_refusal(path, label, str(err), kept, _read_by_ocr(cards, memo), summary)
             return
         except Exception as err:  # reported, and the row stays as it was
             summary.unreplayable.append(f"{label}: {type(err).__name__}: {err}")
             return
     if snapshot is None or _card_month(snapshot, seen_on) != path.stem:
         kept = _why_kept(row, memo, cards, withdrawn)
-        _settle_refusal(path, label, "the parse no longer gives this month's card", kept, summary)
+        why = "the parse no longer gives this month's card"
+        _settle_refusal(path, label, why, kept, _read_by_ocr(cards, memo), summary)
         return
     fresh = _row(
         snapshot, _sources_of(memo, cards, _month_id(seen_on.year, seen_on.month)), seen_on, via
@@ -1773,6 +1788,16 @@ async def archive(
     return summary
 
 
+def _write_lines(path: Path, lines: Iterable[str]) -> None:
+    """A list for the workflow to file, one item a line, a character the
+    encoding cannot write shown as an escape."""
+    path.write_text(
+        "".join(" ".join(line.split()) + "\n" for line in lines),
+        encoding="utf-8",
+        errors="backslashreplace",
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", type=Path, required=True, help="the archive directory")
@@ -1817,6 +1842,13 @@ def main() -> int:
         help="write the cards the OCR engine could not read to FILE, one a line",
     )
     parser.add_argument(
+        "--removed-rows",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="write the rows the replay removed to FILE, one a line with the reason",
+    )
+    parser.add_argument(
         "--index-only",
         action="store_true",
         help="only rewrite the coverage sheets from what is on disk; no fetch",
@@ -1844,11 +1876,9 @@ def main() -> int:
         )
     )
     if args.ocr_failures is not None:
-        args.ocr_failures.write_text(
-            "".join(" ".join(line.split()) + "\n" for line in summary.ocr_failed),
-            encoding="utf-8",
-            errors="backslashreplace",
-        )
+        _write_lines(args.ocr_failures, summary.ocr_failed)
+    if args.removed_rows is not None:
+        _write_lines(args.removed_rows, summary.refused)
     return 0 if summary.stored or summary.unchanged else 1
 
 

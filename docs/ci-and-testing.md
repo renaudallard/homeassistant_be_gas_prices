@@ -654,7 +654,11 @@ card's text reaches a parser offline only through the memo or the render
 hook, which both note it, so a card the parser refuses was read and its row
 goes. On 3 November 2026 the resolver had just been taught Elegant's renamed
 files, asked the listing stored with October's rows for names it never
-held, and the replay removed three good rows of a closed month. A row that
+held, and the replay removed three good rows of a closed month, which only
+the walk's log said, found ten days later. `--removed-rows FILE` lists the
+rows the replay removed, each with the reason, and the workflow files them
+under `archive-cards-removed`
+(`test_the_rows_the_replay_removed_are_filed_by_the_ocr_job`). A row that
 asks for something it never read is left as it was too, and so is the row
 of a contract no longer sold in its region, whose region the parser refuses
 outright. A row names only what its parse read, so a provider's own cache
@@ -693,7 +697,9 @@ bytes in the replay the new version starts. A month the new engine reads
 worse, so that the parse fails, is removed like any row the parser now
 refuses. The engine needs Python 3.14, so the archive job runs on 3.14; the
 test suite, like an installation, runs on 3.13. `--ocr-failures FILE` lists
-the cards the engine could not read, or whose reading failed the parse; the
+the cards the engine could not read, or whose reading failed the parse, a
+replayed row removed for it included
+(`test_a_row_read_off_an_image_the_replay_removes_is_an_ocr_failure`); the
 workflow files them under `archive-cards-ocr`, since the live check has no
 reading of those bytes and only notes them. The workflow also runs
 `ocr-price-cards unlearnt` on each card the run stored: a card published as
@@ -705,7 +711,7 @@ files nothing and lets the run go on. The step has thirty minutes of its
 own, since it runs before the uploads that hand the walk over: a card the
 tool never returned on held the job to its seven hours and lost a walk that
 had succeeded. Stopped at its limit it fails like a crash, and the run goes
-on (`test_the_glyph_check_cannot_hold_the_hand_over`). Both lists come from the walk, which
+on (`test_the_glyph_check_cannot_hold_the_hand_over`). The three lists come from the walk, which
 runs third-party code on what the suppliers serve, so each is posted in a
 code block no line of it can close: its CRs go and every line starts with
 `- ` (`test_the_walk_s_lists_stay_in_their_code_block`).
@@ -774,7 +780,7 @@ can quote one.
 | `test.yml` | push to main, pull requests, daily, called by `autorelease.yml` | two jobs, on the newest of the integration's requirements and on their floor: ruff, `mypy --strict` on the integration and `mypy` on tests and scripts in the first, the test suite in both; pip's downloads, the two mypy caches and the fixture text, keyed per job on what was installed, are kept between runs with `actions/cache`; a third, `test-current-ha`, runs the suite on a current Home Assistant and its own harness |
 | `validate.yml` | push, pull requests, daily | HACS and hassfest |
 | `live_check.yml` | daily, and on pull requests that touch a provider, the readers of the law, of FPS Finance's tariff, of the card archive's tables, of the regulators' network sheets or of Atrias, the regulated figures in `const.py`, the check, or what picks its readers (`requirements-dev.txt`, the manifest, `install_requirements.sh`) | `live_check.py --texts` against a read-only clone of be_price_cards, with a read-only `github.token`; on exit 1 one issue labelled `live-check`, fingerprinted on the failing labels and filed by a `file` job that alone holds the issue token and posts the report the check hands over inside a code block it fences itself |
-| `archive_cards.yml` | daily at 05:53 UTC, before the live check | seven jobs, so no token shares a runner with third-party code, each passing what it made to the next as an artifact: `walk`, with no token, on Python 3.14 with the OCR engine, clones be_price_cards without credentials and archives into `gas/`; `keep` uploads the PDFs as `gas-<YYYY-MM>` releases with `BE_GAS_CARDS` and prunes those past 36 months, taking only a folder named `gas-YYYY-MM` and a file named by its SHA-256, the names the walk writes, and skipping anything else the artifact holds (`test_only_the_cards_the_walk_names_are_uploaded`), the asset listing and each upload tried three times, an upload sent with `--clobber`, the month's files that landed recorded before a failed upload ends the step (`test_an_upload_is_tried_again_and_what_landed_is_recorded`), a release the existence check missed taken as there when making it fails and a read finds it (`test_a_release_the_check_missed_is_taken_as_there`), and only an asset in the `uploaded` state counted as held; `index`, with no token, whenever the walk succeeded even if an upload failed, rewrites the sheets and writes the root and `gas/` READMEs; `push` lays them over a fresh clone and pushes with `BE_GAS_CARDS` through gh's credential helper (`gh auth git-credential`), on no command line and in no file, and a rebase retry; `token` warns 14 days before the token expires; `ocr` files the cards the OCR could not read (`archive-cards-ocr`) and the glyphs its library lacks (`archive-cards-glyphs`); `report` files an issue when a job failed. Only `ocr`, `token` and `report` get a `github.token` that writes issues |
+| `archive_cards.yml` | daily at 05:53 UTC, before the live check | seven jobs, so no token shares a runner with third-party code, each passing what it made to the next as an artifact: `walk`, with no token, on Python 3.14 with the OCR engine, clones be_price_cards without credentials and archives into `gas/`; `keep` uploads the PDFs as `gas-<YYYY-MM>` releases with `BE_GAS_CARDS` and prunes those past 36 months, taking only a folder named `gas-YYYY-MM` and a file named by its SHA-256, the names the walk writes, and skipping anything else the artifact holds (`test_only_the_cards_the_walk_names_are_uploaded`), the asset listing and each upload tried three times, an upload sent with `--clobber`, the month's files that landed recorded before a failed upload ends the step (`test_an_upload_is_tried_again_and_what_landed_is_recorded`), a release the existence check missed taken as there when making it fails and a read finds it (`test_a_release_the_check_missed_is_taken_as_there`), and only an asset in the `uploaded` state counted as held; `index`, with no token, whenever the walk succeeded even if an upload failed, rewrites the sheets and writes the root and `gas/` READMEs; `push` lays them over a fresh clone and pushes with `BE_GAS_CARDS` through gh's credential helper (`gh auth git-credential`), on no command line and in no file, and a rebase retry; `token` warns 14 days before the token expires; `ocr` files the cards the OCR could not read (`archive-cards-ocr`), the glyphs its library lacks (`archive-cards-glyphs`) and the rows the replay removed (`archive-cards-removed`); `report` files an issue when a job failed. Only `ocr`, `token` and `report` get a `github.token` that writes issues |
 | `autorelease.yml` | push to main that changes `manifest.json` | the test suite, HACS and hassfest, then the tag and the release |
 
 Every action the workflows use is pinned to a commit, with the release or
