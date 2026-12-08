@@ -61,10 +61,11 @@ reloads the entry.
   would sit on different months. The household's own contract signed on
   another index than its card's, which prints no price on it, is priced at
   that index's newest value instead, as its running costs are
-  (`compare.quoted_leg`). A ~ marks a provisional price
-  and `OCR` a card published as images, quoted on the card archive's
+  (`compare.quoted_leg`). A ~ marks a provisional price,
+  `OCR` a card published as images, quoted on the card archive's
   reading of it when the entry lets the archive be read
-  (`month_cards.current_card`).
+  (`month_cards.current_card`), and a † the household's own product no
+  longer sold, as the product list marks it.
 - **Record a change of contract**: the first day of the new contract; the
   current settings become an earlier contract ending the day before
   (`contract_periods.record_switch`) and the supplier steps set up the new

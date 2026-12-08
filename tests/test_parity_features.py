@@ -1299,6 +1299,28 @@ def test_quote_table_bolds_the_own_row_and_signs_the_gap() -> None:
     assert lines[4].startswith("| - | broken | - | - |")
 
 
+def test_quote_table_marks_a_withdrawn_own_contract() -> None:
+    """Eneco's Aardgas Vast is no longer sold: a household still on it sees
+    its row marked † as in the product list, a stored ranking's too, and a
+    product still sold is not."""
+    own = replace(
+        _quote("Eneco Aardgas Vast", 1600.0, provisional=True),
+        supplier="eneco",
+        contract="eneco_aardgas_vast",
+    )
+    sold = replace(
+        _quote("Eneco Aardgas Flex", 1500.0), supplier="eneco", contract="eneco_aardgas_flex"
+    )
+    lines = quote_table([sold, own], own=own).splitlines()
+    assert lines[2].startswith("| 1 | Eneco Aardgas Flex | ")
+    assert lines[3].startswith("| 2 | **Eneco Aardgas Vast † ~** | ")
+    ranking = DailyRanking.from_quotes(
+        date(2026, 12, 8), [sold, own], ("eneco", "eneco_aardgas_vast")
+    )
+    stored = [row.quote() for row in ranking.rows]
+    assert "**Eneco Aardgas Vast † ~**" in quote_table(stored, own=stored[1])
+
+
 def test_the_custom_card_follows_the_entry_dso_and_caliber() -> None:
     data = _custom_data()
     data[CONF_DSO] = DSO_ORES

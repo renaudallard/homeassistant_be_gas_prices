@@ -28,6 +28,7 @@
 from __future__ import annotations
 
 from .compare import Quote
+from .providers import EXTRACTORS
 
 
 def _cost(value: float | None) -> str:
@@ -38,12 +39,22 @@ def _price(value: float | None) -> str:
     return "-" if value is None else f"{value:.4f}"
 
 
+def _withdrawn(quote: Quote) -> bool:
+    """Whether the quoted product is no longer sold, as the product list
+    marks it: only a household still on it is quoted on it."""
+    extractor = EXTRACTORS.get(quote.supplier)
+    return extractor is not None and any(
+        c.id == quote.contract and c.withdrawn is not None for c in extractor.contracts
+    )
+
+
 def quote_table(quotes: list[Quote], *, own: Quote | None) -> str:
     """One row per quote, cheapest first as given, the household's own row in
     bold and the gap to it signed. A row marked with a ~ is provisional:
     priced at the month before's index value or at the price its card
     prints, which the month may still move, until its supplier publishes
-    the month's own. OCR marks a card the card archive read off its image."""
+    the month's own. OCR marks a card the card archive read off its image,
+    and a † a product no longer sold."""
     base = None if own is None else own.annual_cost
     lines = [
         "| # | Contract | EUR/year | Gap | EUR/kWh |",
@@ -52,6 +63,7 @@ def quote_table(quotes: list[Quote], *, own: Quote | None) -> str:
     for rank, quote in enumerate(quotes, start=1):
         label = (
             quote.label
+            + (" †" if _withdrawn(quote) else "")
             + (" OCR" if quote.read_by_ocr else "")
             + (" ~" if quote.provisional else "")
         )
