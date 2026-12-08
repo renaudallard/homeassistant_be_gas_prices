@@ -358,6 +358,21 @@ async def _archived_row(session: aiohttp.ClientSession, url: str) -> Any:
         return await month_cards.fetch_archived_row(session, "acme", "fix", "wallonia", "2026-11")
 
 
+def _server_sends_nul() -> bool:
+    """Whether this aiohttp's server writes a header holding a NUL: 3.14
+    refuses to, so a redirect carrying one cannot be served here, and the
+    refusal of such a host is held by its own test."""
+    try:
+        from aiohttp.http_writer import _safe_header
+    except ImportError:
+        return False
+    try:
+        _safe_header("https://127.0.0.1\x00x/")
+    except ValueError:
+        return False
+    return True
+
+
 @pytest.mark.parametrize(
     "target",
     [
@@ -366,7 +381,12 @@ async def _archived_row(session: aiohttp.ClientSession, url: str) -> Any:
         "https://[::ffff:127.0.0.1]:{port}" + _ADMIN,
         "https://0x7f000001:{port}" + _ADMIN,
         "https://localhost:{port}" + _ADMIN,
-        "https://127.0.0.1\x00x:{port}" + _ADMIN,
+        pytest.param(
+            "https://127.0.0.1\x00x:{port}" + _ADMIN,
+            marks=pytest.mark.skipif(
+                not _server_sends_nul(), reason="this aiohttp's server sends no NUL in a header"
+            ),
+        ),
         "https://169.254.169.254/latest/meta-data/",
         "https://[fe80::1]/",
         "//10.0.0.1/admin",
