@@ -73,8 +73,10 @@ electricity only). The card names "the last known value": "De laatst
 gekende waarde is deze van augustus 2026 (61,72 €/MWh)". The printed price
 is the formula at that value.
 
-The value is always the TTF RLP of the month before the card, as OCTA+
-("TTF RLP Mois") and HOA publish it:
+The value is the TTF RLP of the month before the card, as OCTA+
+("TTF RLP Mois") and HOA publish it, unless the card was made before that
+month ended: the December 2026 card, made on 30 November, names 88,54 for
+November, whose month closed at 88,652. Otherwise:
 
 | Card | Month named | Value | OCTA+ for the month before |
 |---|---|---|---|

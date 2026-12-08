@@ -50,8 +50,8 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
   like Vast, at its own price and fee (9,07 and 65,00 in October 2026,
   against Vast's 9,26).
 - Flex is open-ended, Flex One "een contract van 1 jaar". Same layout and
-  factor; the base differs, and from October 2026 the fee too (65,00 on
-  Flex, 50,00 on Flex One).
+  factor; the base differs, and in October and November 2026 the fee too
+  (65,00 on Flex, 50,00 on Flex One, which went back to 65,00 in December).
 - The parser refuses a card whose first line is not the contract's label,
   since Flex and Flex One are otherwise indistinguishable.
 

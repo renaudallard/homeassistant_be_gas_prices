@@ -47,9 +47,11 @@ is the reader here.
 The energy price is "(0,102 x TTF_RLP + 0,50) x 1,06" in c EUR/kWh against
 TTF_RLP in EUR/MWh, with the VAT already inside, and the card prints it at
 "the last known value". That sentence is only half reliable. Its value is
-always the TTF RLP of the month before the card, as OCTA+ and HOA publish
-it (the September card's 61,72 is OCTA+'s 61,729 for August), but the month
-it names is not: the March 2026 card says "maart 2026 (33,30 €/MWh)" for
+the TTF RLP of the month before the card, as OCTA+ and HOA publish it (the
+September card's 61,72 is OCTA+'s 61,729 for August), unless the card was
+made before that month ended: the December 2026 card, made on 30 November,
+names 88,54 for November, whose month closed at 88,652. Nor is the month
+it names: the March 2026 card says "maart 2026 (33,30 €/MWh)" for
 February's 33,296 (Belvus's and Bolt's 33,30), and the April card names
 March again with March's 51,264. The value can also carry a dot ("53.07" in
 August).

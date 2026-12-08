@@ -197,7 +197,7 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
   "Clients résidentiels en Wallonie - 05/2026 - Tarifs 6% TVAC") set in
   spaced glyphs under drop capitals, which pdfplumber's layout text reads
   column by column. `parse_older` reads its energy leg from pdfplumber's
-  word rows (`_pdf.extract_pdf_text_rows`, the "rows" render) with the
+  word rows (`_pdf_render.extract_pdf_text_rows`, the "rows" render) with the
   spaces taken out: "Redevance fixe (€/an)" (the label without "(€/an)" on
   some Smart Variable cards), the first figure after "Coût du gaz", both
   without their first letter, which the drop capital also takes on the

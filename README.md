@@ -331,6 +331,10 @@ Both links go through [my.home-assistant.io](https://my.home-assistant.io),
 which redirects to whatever address you use for Home Assistant; the first
 time, it asks you for it once and remembers.
 
+From Home Assistant 2026.11, HACS is replaced by the built-in Marketplace
+(**Settings, Marketplace**), which takes over an existing HACS install and
+lists the same integrations: search for **Belgian Gas Prices** there.
+
 By hand, if you would rather: open HACS and search for **Belgian Gas
 Prices** (it ships in the HACS default store, so no custom repository is
 needed), download it, restart, then **Settings, Devices & services, Add
