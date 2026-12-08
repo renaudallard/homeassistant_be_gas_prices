@@ -61,6 +61,7 @@ from custom_components.be_gas_prices.providers._network import excise_bands
 from custom_components.be_gas_prices.providers._rates import Contract, FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers._resolve import law_contribution, law_excise
 from custom_components.be_gas_prices.providers.base import (
+    CardNotListedError,
     CardNotReadableError,
     DsoOverlay,
     DsoTier,
@@ -738,6 +739,8 @@ async def test_each_network_sheet_is_read_before_the_fleet(
     async def area(_session: Any, year: int, slug: str) -> Any:
         if slug == "west":
             raise ExtractorError("network error fetching the listing: timeout")
+        if slug == "limburg":
+            raise CardNotListedError(f"Fluvius lists no {year} gas tariff sheet")
         return None if slug == "kempen" else _network()
 
     async def sheet(_session: Any, year: int) -> Any:
@@ -757,12 +760,17 @@ async def test_each_network_sheet_is_read_before_the_fleet(
     monkeypatch.setattr(cwape, "read_grids", grids)
     sheets, checks = await lc.read_network_sheets(None, date(2026, 9, 29), sleep=_no_sleep)
     assert sorted(sheets) == sorted(
-        {*fluvius._AREA_SLUGS} - {"fluvius_kempen", "fluvius_west"} | {"sibelga", "ores"}
+        {*fluvius._AREA_SLUGS} - {"fluvius_kempen", "fluvius_limburg", "fluvius_west"}
+        | {"sibelga", "ores"}
     )
     assert sheets["ores"] == ("cwape", grid.network)
     rows = {c.label: (c.status, c.detail) for c in checks}
     assert rows["fluvius: 2026 gas network sheets"][0] == "fail"
-    assert "fluvius_kempen: not listed or not read" in rows["fluvius: 2026 gas network sheets"][1]
+    assert "fluvius_kempen: listed and not read" in rows["fluvius: 2026 gas network sheets"][1]
+    assert (
+        "fluvius_limburg: CardNotListedError: Fluvius lists no 2026"
+        in rows["fluvius: 2026 gas network sheets"][1]
+    )
     assert (
         "fluvius_west: ExtractorError: network error" in rows["fluvius: 2026 gas network sheets"][1]
     )
@@ -776,6 +784,7 @@ async def test_each_network_sheet_is_read_before_the_fleet(
     [
         (17.85, "ok"),
         (None, "fail"),
+        (CardNotListedError("Fluvius lists no 2026 gas tariff sheet"), "fail"),
         (ExtractorError("HTTP 503 fetching https://www.fluvius.be"), "transient"),
     ],
 )

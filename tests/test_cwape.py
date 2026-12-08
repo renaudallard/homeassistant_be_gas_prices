@@ -19,6 +19,10 @@ _LISTING = (_FIXTURES / "documents.json").read_text(encoding="utf-8")
 _ORES_2026 = (_FIXTURES / "ores_gaz_2026.xlsx").read_bytes()
 _RESA_2026 = (_FIXTURES / "resa_gaz_2026.xlsx").read_bytes()
 _ORES_2025 = (_FIXTURES / "ores_gaz_2025.xlsx").read_bytes()
+# A workbook that reads and is no grid: Fluvius's tariff list.
+_NOT_A_GRID = (
+    Path(__file__).parent / "fixtures" / "fluvius" / "gas_antwerpen_2026.xlsx"
+).read_bytes()
 
 
 def test_each_operators_2026_grid_is_what_the_cards_print() -> None:
@@ -197,6 +201,35 @@ async def test_a_workbook_giving_no_grid_is_read_once_and_a_failed_fetch_again()
     cwape._failed_at.clear()
     await cwape.ensure_network(session, 2026, DSO_ORES)
     assert session.asked == [cwape._LISTING_URL, cwape._SITE + gone]
+
+
+async def test_a_workbook_giving_no_grid_is_logged_once(caplog: pytest.LogCaptureFixture) -> None:
+    """A workbook that reads and gives no grid is named by its year and
+    operator, with the grid that stands in, and nothing the server sent;
+    not again once it is known to give none."""
+    good = "/sites/default/files/cwape-documents/ORES%20GAZ%202026.xlsx"
+    other = "/sites/default/files/cwape-documents/ORES%20GAZ%202026%20bis.xlsx"
+    session: Any = _Session()
+    session.pages = {
+        cwape._LISTING_URL: json.dumps([_listed(good, 6202), _listed(other, 7077)]).encode(),
+        cwape._SITE + good: _ORES_2026,
+        cwape._SITE + other: _NOT_A_GRID,
+    }
+    caplog.set_level(logging.WARNING)
+    await cwape.ensure_network(session, 2026, DSO_ORES)
+    cwape._listing = None
+    await cwape.ensure_network(session, 2026, DSO_ORES)
+    assert [record.getMessage() for record in caplog.records] == [
+        "The CWaPE lists a 2026 gas grid for ores that gives no network, 2026's stands in"
+    ]
+    cwape._grids.clear()
+    cwape._no_grid.clear()
+    caplog.clear()
+    del session.pages[cwape._SITE + good]
+    await cwape.ensure_network(session, 2026, DSO_ORES)
+    assert [record.getMessage() for record in caplog.records if "no network" in record.msg] == [
+        "The CWaPE lists a 2026 gas grid for ores that gives no network, no earlier one stands in"
+    ]
 
 
 async def test_a_grid_that_does_not_read_is_logged_on_one_short_line(

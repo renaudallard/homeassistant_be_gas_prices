@@ -78,7 +78,7 @@ from homeassistant.util import dt as dt_util
 from .providers._parse import SIGN_CHARS, parse_sign, to_float
 from .providers._pdf import fetch_pdf_bytes, is_not_filed_error, render_in_thread
 from .providers._pdf_render import extract_pdf_text
-from .providers.base import ExtractorError, SheetNetwork
+from .providers.base import ExtractorError, SheetNetwork, stand_in_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -138,13 +138,16 @@ def cached_network(year: int, *, stand_in: bool = True) -> SheetNetwork | None:
 
 async def ensure_network(session: aiohttp.ClientSession, year: int) -> None:
     """Read ``year``'s sheet unless it is held or failed lately, and the year
-    before's while it is not served. Never raises."""
+    before's while it is not served. A sheet served that gives no network is
+    logged once a backoff, with the earlier year's that stands in. Never
+    raises."""
+    unread: list[int] = []
     for wanted in (year, year - 1):
         if wanted in _held:
-            return
+            break
         async with _locks.setdefault(wanted, asyncio.Lock()):
             if wanted in _held:
-                return
+                break
             failed = _failed_at.get(wanted)
             if (
                 failed is not None
@@ -153,6 +156,8 @@ async def ensure_network(session: aiohttp.ClientSession, year: int) -> None:
                 continue
             try:
                 terms = await read_network(session, wanted)
+                if terms is None:
+                    unread.append(wanted)
             except (ExtractorError, aiohttp.ClientError, TimeoutError) as err:
                 _LOGGER.debug("Brugel %d gas tariff sheet not read: %s", wanted, err)
                 terms = None
@@ -160,7 +165,13 @@ async def ensure_network(session: aiohttp.ClientSession, year: int) -> None:
                 _failed_at[wanted] = dt_util.utcnow()
                 continue
             _held[wanted] = terms
-            return
+            break
+    for wanted in unread:
+        _LOGGER.warning(
+            "Brugel serves a %d gas tariff sheet that gives no network, %s",
+            wanted,
+            stand_in_text(max((held for held in _held if held < wanted), default=None)),
+        )
 
 
 async def read_network(session: aiohttp.ClientSession, year: int) -> SheetNetwork | None:

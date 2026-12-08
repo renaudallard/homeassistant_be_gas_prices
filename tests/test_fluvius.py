@@ -39,7 +39,7 @@ import pytest
 
 from custom_components.be_gas_prices import fluvius
 from custom_components.be_gas_prices.fluvius import ensure_tariff_sheet
-from custom_components.be_gas_prices.providers.base import ExtractorError
+from custom_components.be_gas_prices.providers.base import CardNotListedError, ExtractorError
 from tests.test_xlsx import _rewritten
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "fluvius"
@@ -249,13 +249,78 @@ async def test_the_2027_pages_are_found_under_their_new_name() -> None:
     assert (held.t1_fixed, held.t2_fixed, held.metering_per_year) == (14.34, 76.12, 18.48)
 
 
-async def test_a_year_not_listed_yet_yields_nothing_until_the_backoff() -> None:
+async def test_a_year_not_listed_yet_yields_nothing_until_the_backoff(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Not a fault: nothing is logged above debug."""
+    caplog.set_level(logging.INFO)
     session: Any = _Session()
     await ensure_tariff_sheet(session, 2027)
+    await fluvius.ensure_area_network(session, 2027, "fluvius_antwerpen")
     assert fluvius.data_management_fee(2027) is None
+    assert fluvius.cached_area_network(2027, "fluvius_antwerpen", stand_in=False) is None
     session.asked.clear()
     await ensure_tariff_sheet(session, 2027)
+    await fluvius.ensure_area_network(session, 2027, "fluvius_antwerpen")
     assert session.asked == [], "the backoff did not hold"
+    assert caplog.records == []
+    with pytest.raises(CardNotListedError):
+        await fluvius.fetch_fee(session, 2027)
+    with pytest.raises(CardNotListedError):
+        await fluvius.read_area_network(session, 2027, "antwerpen")
+
+
+def _listing_2027(workbook: bytes) -> Any:
+    """2026's sheet as served, and ``workbook`` listed as 2027's."""
+    publication = (
+        "/nl/publicatie/distributienettarieven-gas-afname-fluvius-antwerpen-01012027-31122027"
+    )
+    address = "/sites/fluvius/files/2026-12/antwerpen-01012027-31122027_0.xlsx"
+    session: Any = _Session()
+    session.pages[fluvius.LISTING_URL] = (
+        f'<a href="{publication}">2027</a><a href="{_PUBLICATION}">2026</a>'
+    ).encode()
+    session.pages[fluvius._SITE + publication] = f'<a href="{address}">XLSX</a>'.encode()
+    session.pages[fluvius._SITE + address] = workbook
+    return session
+
+
+async def test_a_listed_sheet_giving_nothing_is_logged_once_a_backoff(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """2026's workbook listed as 2027's reads and gives neither fee nor
+    network for 2027: each is named by its year, the area's with the year
+    that stands in, and nothing the server sent; not again in the backoff."""
+    caplog.set_level(logging.WARNING)
+    session = _listing_2027(_SHEET_2026)
+    for _ in range(2):
+        await ensure_tariff_sheet(session, 2027)
+        await fluvius.ensure_area_network(session, 2027, "fluvius_antwerpen")
+    assert [record.getMessage() for record in caplog.records] == [
+        "Fluvius lists a 2027 gas tariff sheet that gives no data management fee",
+        "Fluvius lists a 2027 gas sheet for fluvius_antwerpen that gives no network, "
+        "2026's stands in",
+    ]
+    assert fluvius.cached_area_network(2027, "fluvius_antwerpen") == fluvius.parse_area_network(
+        _SHEET_2026, 2026
+    )
+
+
+async def test_a_listed_sheet_giving_nothing_with_none_before_it(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Neither 2027's sheet nor 2026's gives a network: each is named, and
+    nothing stands in."""
+    caplog.set_level(logging.WARNING)
+    session = _listing_2027(_SHEET_2024)
+    session.pages[fluvius._SITE + _WORKBOOK] = _SHEET_2024
+    await fluvius.ensure_area_network(session, 2027, "fluvius_antwerpen")
+    assert [record.getMessage() for record in caplog.records] == [
+        f"Fluvius lists a {year} gas sheet for fluvius_antwerpen that gives no network, "
+        "no earlier one stands in"
+        for year in (2027, 2026)
+    ]
+    assert fluvius.cached_area_network(2027, "fluvius_antwerpen") is None
 
 
 @pytest.mark.parametrize(

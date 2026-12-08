@@ -156,8 +156,9 @@ took 27 s of processor time to parse on a Raspberry Pi 4 and 557 MB.
 Every area prints the same fee (17,51 EUR/year excluding VAT in 2025,
 17,85 in 2026), so one sheet stands for all eight. A sheet that is not the
 year's gas tariff list, or whose fee row holds no single figure between 1
-and 100 EUR, gives nothing. A year once read is kept for the process and in
-each entry's Store; a failure waits six hours. The tick reads this year's;
+and 100 EUR, gives nothing, which is logged as a warning naming the year.
+A year once read is kept for the process and in each entry's Store; a
+failure waits six hours. The tick reads this year's;
 `bill_cost` also reads each earlier year of its window.
 
 ## The network sheets a custom entry takes its network from
@@ -174,7 +175,10 @@ the current year, the year before's standing in until the year's is
 published, and for an earlier such contract of the year at its DSO;
 `bill_cost` reads each earlier year of its window, and the price history
 backfill each year of its months before the year's window;
-nothing of it is kept over a restart, and a failure waits six hours. For a
+nothing of it is kept over a restart, and a failure waits six hours. A
+sheet listed or served that gives no network is logged as a warning naming
+its year and the earlier sheet held that stands in, at most once every six
+hours (a CWaPE workbook once for the process, as it is not read again). For a
 month whose own year's sheet is not held, what the card
 archive kept of that month's sheet stands in (`network.json`, below), then
 the latest earlier sheet held, all ahead of the figures typed

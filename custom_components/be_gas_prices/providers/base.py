@@ -92,6 +92,12 @@ class SheetNetwork:
     metering_per_year: float
 
 
+def stand_in_text(year: int | None) -> str:
+    """How a warning that a sheet gives no network names what stands in for
+    it: the sheet of ``year``, or none."""
+    return "no earlier one stands in" if year is None else f"{year}'s stands in"
+
+
 @dataclass(frozen=True, kw_only=True)
 class TaxOverlay:
     """Federal and regional levies, on the card's VAT basis.
@@ -240,7 +246,8 @@ class CardNotListedError(ExtractorError):
     No card's layout changed: the listing has none under the name or month
     the extractor looks for, which is a card not published yet or one that
     moved. ``providers/_moved.py`` looks for a moved card on this as on a
-    404.
+    404. ``fluvius.py`` raises it for a tariff sheet its listing does not
+    name, which is no fault to log.
     """
 
 

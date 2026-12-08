@@ -79,7 +79,7 @@ from .const import (
     DSO_FLUVIUS_ZENNE_DIJLE,
 )
 from .providers._pdf import fetch_bytes, fetch_text, shown_text
-from .providers.base import ExtractorError, SheetNetwork
+from .providers.base import CardNotListedError, ExtractorError, SheetNetwork, stand_in_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -150,6 +150,10 @@ async def ensure_tariff_sheet(session: aiohttp.ClientSession, year: int) -> None
             return
         try:
             fee = await fetch_fee(session, year)
+            if fee is None:
+                _LOGGER.warning(
+                    "Fluvius lists a %d gas tariff sheet that gives no data management fee", year
+                )
         except (ExtractorError, aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.debug("Fluvius %d gas tariff sheet not fetched: %s", year, err)
             fee = None
@@ -173,24 +177,30 @@ def hold(year: int, fee: float) -> None:
 
 
 async def fetch_fee(session: aiohttp.ClientSession, year: int) -> float | None:
-    """The listing, the year's first publication page, then its workbook:
-    the fee, or ``None`` when Fluvius lists no sheet for ``year`` or the
-    sheet does not give it. Raises on a failed fetch or a payload that is not
-    a workbook."""
+    """The fee off the year's first sheet listed, or ``None`` when its page
+    links no workbook or the sheet does not give it. Raises
+    :class:`CardNotListedError` where Fluvius lists no sheet for ``year``, and
+    on a failed fetch or a payload that is not a workbook."""
+    payload = await _listed_workbook(session, year, _ANY_AREA)
+    # Off the event loop, as every workbook is read: what it unpacks to and
+    # how long that takes is up to the payload.
+    return None if payload is None else await asyncio.to_thread(parse_sheet, payload, year)
+
+
+async def _listed_workbook(session: aiohttp.ClientSession, year: int, area: str) -> bytes | None:
+    """The listing, the first publication page it names for ``area`` and
+    ``year``, then the workbook that page links, or ``None`` where it links
+    none. Raises :class:`CardNotListedError` where the listing names no such
+    page, and on a failed fetch."""
     listing = await fetch_text(session, LISTING_URL, timeout=_TIMEOUT)
-    publication = re.search(_PUBLICATION_RE.format(area=_ANY_AREA, year=year), listing)
+    publication = re.search(_PUBLICATION_RE.format(area=area, year=year), listing)
     if publication is None:
-        _LOGGER.debug("Fluvius lists no %d gas tariff sheet yet", year)
-        return None
+        raise CardNotListedError(f"Fluvius lists no {year} gas tariff sheet")
     page = await fetch_text(session, _SITE + publication.group(1), timeout=_TIMEOUT)
     sheet = _SHEET_RE.search(page)
     if sheet is None:
-        _LOGGER.debug("Fluvius %d gas publication page links no workbook", year)
         return None
-    payload = await fetch_bytes(session, _SITE + sheet.group(1), timeout=_TIMEOUT)
-    # Off the event loop, as every workbook is read: what it unpacks to and
-    # how long that takes is up to the payload.
-    return await asyncio.to_thread(parse_sheet, payload, year)
+    return await fetch_bytes(session, _SITE + sheet.group(1), timeout=_TIMEOUT)
 
 
 def parse_sheet(payload: bytes, year: int) -> float | None:
@@ -238,17 +248,20 @@ async def ensure_area_network(session: aiohttp.ClientSession, year: int, dso: st
     held or failed lately, and the year before's while the listing has no
     sheet for the year yet. Nothing for a key that is not a Fluvius area.
 
-    Never raises: the caller is the coordinator tick.
+    A sheet listed that gives no network is logged once a backoff, with the
+    earlier year's that stands in. Never raises: the caller is the
+    coordinator tick.
     """
     if dso not in _AREA_SLUGS:
         return
+    unread: list[int] = []
     for wanted in (year, year - 1):
         key = (wanted, dso)
         if key in _area:
-            return
+            break
         async with _area_locks.setdefault(key, asyncio.Lock()):
             if key in _area:
-                return
+                break
             failed = _area_failed_at.get(key)
             if (
                 failed is not None
@@ -257,6 +270,8 @@ async def ensure_area_network(session: aiohttp.ClientSession, year: int, dso: st
                 continue
             try:
                 terms = await read_area_network(session, wanted, _AREA_SLUGS[dso])
+                if terms is None:
+                    unread.append(wanted)
             except (ExtractorError, aiohttp.ClientError, TimeoutError) as err:
                 _LOGGER.debug("Fluvius %d gas sheet for %s not fetched: %s", wanted, dso, err)
                 terms = None
@@ -272,25 +287,26 @@ async def ensure_area_network(session: aiohttp.ClientSession, year: int, dso: st
                 _area_failed_at[key] = dt_util.utcnow()
                 continue
             _area[key] = terms
-            return
+            break
+    for wanted in unread:
+        earlier = (held for held, area in _area if area == dso and held < wanted)
+        _LOGGER.warning(
+            "Fluvius lists a %d gas sheet for %s that gives no network, %s",
+            wanted,
+            dso,
+            stand_in_text(max(earlier, default=None)),
+        )
 
 
 async def read_area_network(
     session: aiohttp.ClientSession, year: int, area: str
 ) -> SheetNetwork | None:
     """One area's network for ``year`` as its sheet gives it, or ``None``
-    where the listing has no such sheet or it does not read. Raises on a
+    where its page links no workbook or the sheet does not read. Raises
+    :class:`CardNotListedError` where the listing has no such sheet, and on a
     failed fetch or a payload that is not a workbook."""
-    listing = await fetch_text(session, LISTING_URL, timeout=_TIMEOUT)
-    publication = re.search(_PUBLICATION_RE.format(area=area, year=year), listing)
-    if publication is None:
-        return None
-    page = await fetch_text(session, _SITE + publication.group(1), timeout=_TIMEOUT)
-    sheet = _SHEET_RE.search(page)
-    if sheet is None:
-        return None
-    payload = await fetch_bytes(session, _SITE + sheet.group(1), timeout=_TIMEOUT)
-    return await asyncio.to_thread(parse_area_network, payload, year)
+    payload = await _listed_workbook(session, year, area)
+    return None if payload is None else await asyncio.to_thread(parse_area_network, payload, year)
 
 
 def parse_area_network(payload: bytes, year: int) -> SheetNetwork | None:

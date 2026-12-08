@@ -72,7 +72,7 @@ from homeassistant.util import dt as dt_util
 from . import xlsx
 from .const import DSO_ORES, DSO_RESA
 from .providers._pdf import error_text, fetch_bytes, fetch_text, shown_url
-from .providers.base import ExtractorError, SheetNetwork
+from .providers.base import ExtractorError, SheetNetwork, stand_in_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -170,15 +170,18 @@ def _covers(dso: str, year: int) -> bool:
 async def ensure_network(session: aiohttp.ClientSession, year: int, dso: str) -> None:
     """Read ``dso``'s grids for ``year`` that the listing names and are not
     held, and the year before's where those do not cover it, never raising.
-    Nothing for a key that is not a Walloon gas operator."""
+    Nothing for a key that is not a Walloon gas operator. A workbook listed
+    that gives no grid is logged once, with the grid that stands in.
+    """
     operator = _OPERATORS.get(dso)
     if operator is None:
         return
+    unread: list[int] = []
     async with _locks.setdefault("cwape", asyncio.Lock()):
         documents = await _listed(session)
         for wanted in (year, year - 1):
             if wanted != year and _covers(dso, year):
-                return
+                break
             for doc in grid_documents(documents, wanted, operator):
                 if doc.url in _grids.get(dso, {}) or doc.url in _no_grid:
                     continue
@@ -186,6 +189,8 @@ async def ensure_network(session: aiohttp.ClientSession, year: int, dso: str) ->
                     continue
                 try:
                     grid = await read_grid(session, doc)
+                    if grid is None:
+                        unread.append(wanted)
                 except Exception as err:  # the docstring promises no raise
                     # The address is the listing's own text and the error
                     # may quote a cell: neither goes to the log as sent.
@@ -201,6 +206,14 @@ async def ensure_network(session: aiohttp.ClientSession, year: int, dso: str) ->
                     _no_grid.add(doc.url)
                 else:
                     _grids.setdefault(dso, {})[doc.url] = grid
+    for wanted in unread:
+        held = valid_on(_grids.get(dso, {}).values(), date(wanted, 1, 1))
+        _LOGGER.warning(
+            "The CWaPE lists a %d gas grid for %s that gives no network, %s",
+            wanted,
+            dso,
+            stand_in_text(None if held is None else held.valid_from.year),
+        )
 
 
 def _backing_off(url: str) -> bool:

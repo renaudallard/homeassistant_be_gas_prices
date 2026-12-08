@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from pathlib import Path
@@ -325,6 +326,34 @@ async def test_a_sheet_heading_another_year_gives_no_network() -> None:
     session: Any = _Session()
     session.get = lambda url, *_a, **_k: _Response(_SHEET_2026)
     assert await brugel.read_network(session, 2027) is None
+
+
+class _Misfiled(_Session):
+    """2026's sheet, at its own address and at 2027's."""
+
+    def get(self, url: str, *_a: object, **_k: object) -> _Response:
+        self.asked.append(url)
+        if url.endswith(("Gaz-2026.pdf", "gaz-2027.pdf")):
+            return _Response(_SHEET_2026)
+        return _Response(b"", 404)
+
+
+async def test_a_served_sheet_giving_nothing_is_logged_once_a_backoff(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """2026's sheet served at 2027's address reads and gives no 2027
+    network: named by its year, with the year that stands in, and nothing
+    the server sent; not again in the backoff. A year not served is no
+    fault and is not logged above debug."""
+    caplog.set_level(logging.INFO)
+    session: Any = _Misfiled()
+    for _ in range(2):
+        await brugel.ensure_network(session, 2027)
+    await brugel.ensure_network(session, 2028)
+    assert [record.getMessage() for record in caplog.records] == [
+        "Brugel serves a 2027 gas tariff sheet that gives no network, 2026's stands in"
+    ]
+    assert brugel.cached_network(2027) == brugel.parse_network(_text())
 
 
 class _GridSession(_Session):

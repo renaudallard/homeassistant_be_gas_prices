@@ -1471,7 +1471,7 @@ async def check_fluvius_sheet(
     except Exception as err:  # reported like a card
         return _failure(label, err)
     if fee is None:
-        return Check(label, "fail", "no sheet listed, or no yearly-read data management fee on it")
+        return Check(label, "fail", "the sheet listed gives no yearly-read data management fee")
     fluvius.hold(year, fee)
     return Check(label, "ok")
 
@@ -1517,7 +1517,7 @@ async def read_network_sheets(
         if terms is not None:
             sheets[dso] = ("fluvius", terms)
         elif not any(check.label == dso for check in problems["fluvius"]):
-            problems["fluvius"].append(Check(dso, "fail", "not listed or not read"))
+            problems["fluvius"].append(Check(dso, "fail", "listed and not read"))
     brussels = await read(
         "brugel", "sibelga", functools.partial(brugel.read_network, session, year)
     )
