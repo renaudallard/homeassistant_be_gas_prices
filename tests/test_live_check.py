@@ -1586,10 +1586,14 @@ def test_an_index_a_stand_in_covers_is_a_notice() -> None:
     assert check.status == "fail"
 
 
-def test_an_index_known_to_run_late_is_a_notice_until_its_allowance_lapses() -> None:
+def test_an_index_known_to_run_late_is_a_notice_until_its_allowance_lapses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """TotalEnergies' gas history still ended at August 2026 on 2 December:
     known, so reported and not filed, until 1 January 2027. Another of its
-    indices as late fails, and so does this one from that day."""
+    indices as late fails, and so does this one from that day. Its group
+    purchase history now gives the months after, so the allowance is gone
+    and a series as late fails."""
     extractor = _extractor("totalenergies")
     cards = [
         lc.Card(extractor, contract, "flanders", _snapshot("totalenergies", energy=_indexed(index)))
@@ -1600,6 +1604,12 @@ def test_an_index_known_to_run_late_is_a_notice_until_its_allowance_lapses() -> 
     def statuses(today: date) -> dict[str, str]:
         return {c.label: c.status for c in lc._index_checks(extractor, table, cards, today)}
 
+    assert statuses(date(2026, 12, 8))["totalenergies: index TTF_M_RLP"] == "fail"
+    monkeypatch.setitem(
+        lc._KNOWN_INDEX_DELAYS,
+        ("totalenergies", "TTF_M_RLP"),
+        (date(2027, 1, 1), "its history is still the upload of 17 September 2026"),
+    )
     assert statuses(date(2026, 11, 5)) == {
         "totalenergies: index publication": "ok",
         "totalenergies: index M": "fail",

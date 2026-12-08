@@ -49,7 +49,9 @@ card prints a forward estimate made the Vlaamse Nutsregulator way ("Tarif
 mensuel") and, "A titre indicatif", the formula at the last known TTF_M_RLP,
 the previous month's ("Compteur Simple : 7,33"). The latter is kept as the
 printed price. The index values are published month by month in a PDF linked
-from the "valeur des indices historique" page, which ``fetch_index`` reads.
+from the "valeur des indices historique" page, which ``fetch_index`` reads,
+with the months after its newest from the group purchase history linked
+beside it, when the two agree.
 
 The cards are read with pdfplumber (``fetch_pdf_text_layout``): pypdf prints
 the DSO labels first and their figures after. Three things about that text:
@@ -68,6 +70,7 @@ the DSO labels first and their figures after. Three things about that text:
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -110,6 +113,7 @@ from ._parse import (
 )
 from ._pdf import (
     MONTH_NAMES,
+    error_text,
     fetch_pdf_text_layout,
     head_freshness_key,
     printed_vat_rate,
@@ -126,12 +130,19 @@ from .base import (
     TaxOverlay,
 )
 
+_LOGGER = logging.getLogger(__name__)
+
 _BASE_URL = "https://totalenergies.be/static/marketing-documents/b2c/tariff-card"
 # The link on https://totalenergies.be/fr/particuliers/produits-et-services/
 # my-home/electricite-et-gaz/offre-electricite-gaz/valeur-des-indices-historique.
 # It redirects to a CDN copy under a dated folder (s3fs-public/2026-09/), so
 # the link is the address kept.
 _INDEX_URL = "https://totalenergies.be/fr/files/Historique-valeurs-param%C3%A8tres-gaz-produits-actuels-FR.pdf"
+# The group purchase product's history ("Groepsaankooptarief variabel"),
+# linked from the same page and redirected to the CDN the same way. It gives
+# TTF_M_RLP alone, and reached October 2026 on 30 November while the history
+# above still ended with August.
+_GAK_URL = "https://totalenergies.be/fr/files/Historique_valeurs_parametres_gaz_GAK_FR.pdf"
 
 _REGION_TO_CODE: dict[str, str] = {
     REGION_FLANDERS: "VL",
@@ -515,12 +526,7 @@ def parse_index_history(text: str) -> IndexTable:
     """
     if _INDEX_HEADER_RE.search(text) is None:
         raise ExtractorError("TotalEnergies: index history header not found")
-    units = set(_INDEX_UNIT_RE.findall(" ".join(text.split())))
-    if units != {_INDEX_UNIT}:
-        stated = shown_text(", ".join(sorted(units)) or "no unit")
-        raise ExtractorError(
-            f"TotalEnergies: the index history states {stated}, expected {_INDEX_UNIT}"
-        )
+    _check_index_unit(text, "index history")
     table: IndexTable = {name: {} for name in _INDEX_COLUMNS}
     for month, year, values in _INDEX_ROW_RE.findall(text):
         for name, value in zip(_INDEX_COLUMNS, values.split(), strict=False):
@@ -530,9 +536,65 @@ def parse_index_history(text: str) -> IndexTable:
     return table
 
 
+def _check_index_unit(text: str, document: str) -> None:
+    units = set(_INDEX_UNIT_RE.findall(" ".join(text.split())))
+    if units != {_INDEX_UNIT}:
+        stated = shown_text(", ".join(sorted(units)) or "no unit")
+        raise ExtractorError(
+            f"TotalEnergies: the {document} states {stated}, expected {_INDEX_UNIT}"
+        )
+
+
+# The group purchase history has one column, its heading on a line of its
+# own under "PÉRIODE", and one figure a row: "10/2026 84,011".
+_GAK_HEADER_RE = re.compile(r"^TTF_M_RLP\*$", re.MULTILINE)
+_GAK_ROW_RE = re.compile(r"^(\d{2})/(20\d{2}) (\d+,\d+)$", re.MULTILINE)
+
+
+def parse_gak_history(text: str) -> dict[str, float]:
+    """The group purchase history's TTF_M_RLP by delivery month, in EUR/MWh,
+    under the same unit statement as the main history's."""
+    if _GAK_HEADER_RE.search(text) is None:
+        raise ExtractorError("TotalEnergies: group purchase index header not found")
+    _check_index_unit(text, "group purchase index history")
+    values = {
+        f"{year}-{month}": to_float(value) for month, year, value in _GAK_ROW_RE.findall(text)
+    }
+    if not values:
+        raise ExtractorError("TotalEnergies: group purchase index table not found")
+    return values
+
+
+def with_later_months(table: IndexTable, gak: dict[str, float]) -> IndexTable:
+    """``table`` with the group purchase history's TTF_M_RLP for the months
+    after its own newest. Refused unless both give a month and agree on
+    every month both give: two series that part are not one index."""
+    own = table[_INDEX]
+    shared = sorted(own.keys() & gak.keys())
+    if not shared:
+        raise ExtractorError("TotalEnergies: the group purchase history shares no month")
+    for month in shared:
+        if own[month] != gak[month]:
+            raise ExtractorError(
+                f"TotalEnergies: the group purchase history gives {gak[month]:g} for "
+                f"{month}, the index history {own[month]:g}"
+            )
+    newest = max(own)
+    later = {month: value for month, value in gak.items() if month > newest}
+    return {**table, _INDEX: {**own, **later}}
+
+
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
-    """TotalEnergies's published gas index values."""
-    return parse_index_history(await fetch_pdf_text_layout(session, _INDEX_URL))
+    """TotalEnergies's published gas index values: the history's, and
+    TTF_M_RLP for the months after it from the group purchase history. That
+    one failing, or not matching, leaves the history's alone."""
+    table = parse_index_history(await fetch_pdf_text_layout(session, _INDEX_URL))
+    try:
+        gak = parse_gak_history(await fetch_pdf_text_layout(session, _GAK_URL))
+        return with_later_months(table, gak)
+    except ExtractorError as err:
+        _LOGGER.debug("TotalEnergies' group purchase history not used: %s", error_text(err))
+        return table
 
 
 EXTRACTOR = SupplierExtractor(

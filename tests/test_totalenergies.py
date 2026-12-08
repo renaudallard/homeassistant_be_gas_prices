@@ -573,6 +573,94 @@ def test_index_history_stating_a_second_unit_is_refused() -> None:
         totalenergies.parse_index_history(_card(_HISTORY) + again)
 
 
+_GAK = "Historique-valeurs-parametres-gaz-GAK-FR.pdf"
+
+
+def test_group_purchase_history_reads_its_one_column() -> None:
+    """ "PÉRIODE", "TTF_M_RLP*" alone on its line, then "10/2026 84,011": the
+    copy of 30 November 2026, two months ahead of the main history."""
+    values = totalenergies.parse_gak_history(_card(_GAK))
+    assert values["2026-10"] == pytest.approx(84.011)
+    assert values["2026-09"] == pytest.approx(75.31)
+    assert values["2024-06"] == pytest.approx(34.174)
+    assert len(values) == 29
+    # Each read under its own header alone.
+    with pytest.raises(ExtractorError, match="header"):
+        totalenergies.parse_index_history(_card(_GAK))
+    with pytest.raises(ExtractorError, match="header"):
+        totalenergies.parse_gak_history(_card(_HISTORY))
+    with pytest.raises(ExtractorError, match="states c€/kWh HTVA"):
+        totalenergies.parse_gak_history(
+            _card(_GAK).replace("indiqués en €/MWh HTVA.", "indiqués en c€/kWh HTVA.")
+        )
+
+
+def _documents(gak: str | ExtractorError) -> AsyncMock:
+    """``fetch_pdf_text_layout`` answering the main history and, for the
+    group purchase one, ``gak``: its text, or the error raised."""
+
+    async def read(_session: object, url: str) -> str:
+        if url == totalenergies._INDEX_URL:
+            return _card(_HISTORY)
+        assert url == totalenergies._GAK_URL
+        if isinstance(gak, ExtractorError):
+            raise gak
+        return gak
+
+    return AsyncMock(side_effect=read)
+
+
+async def test_fetch_index_adds_the_group_purchase_months_after_the_history() -> None:
+    """The main history ended with August 2026 into December; the group
+    purchase one, the same values on all 27 months both give, ran to
+    October."""
+    main = totalenergies.parse_index_history(_card(_HISTORY))
+    with patch.object(totalenergies, "fetch_pdf_text_layout", _documents(_card(_GAK))):
+        table = await totalenergies.fetch_index(AsyncMock())
+    assert table["TTF_M_RLP"] == {
+        **main["TTF_M_RLP"],
+        "2026-09": pytest.approx(75.31),
+        "2026-10": pytest.approx(84.011),
+    }
+    assert table["ZTP_M_RLP"] == main["ZTP_M_RLP"]
+    assert table["ZTP_Q_RLP"] == main["ZTP_Q_RLP"]
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        # One month both give, differing: not the same series.
+        ("\n08/2026 61,662\n", "\n08/2026 61,700\n"),
+        # Not read: down, served as a web page, or not the one-column table.
+        ExtractorError("HTTP 503 fetching x"),
+        ExtractorError("expected a PDF at x, got a web page"),
+        ("\nTTF_M_RLP*\n", "\nTTF_M_RLP* ZTP_M_RLP*\n"),
+    ],
+)
+async def test_fetch_index_keeps_the_history_alone_without_a_usable_group_purchase_one(
+    damage: tuple[str, str] | ExtractorError,
+) -> None:
+    gak: str | ExtractorError
+    if isinstance(damage, tuple):
+        assert _card(_GAK).count(damage[0]) == 1
+        gak = _card(_GAK).replace(*damage)
+    else:
+        gak = damage
+    with patch.object(totalenergies, "fetch_pdf_text_layout", _documents(gak)):
+        table = await totalenergies.fetch_index(AsyncMock())
+    assert table == totalenergies.parse_index_history(_card(_HISTORY))
+    assert max(table["TTF_M_RLP"]) == "2026-08"
+
+
+def test_group_purchase_months_need_a_month_in_common() -> None:
+    table = {"TTF_M_RLP": {"2026-08": 61.662}}
+    with pytest.raises(ExtractorError, match="shares no month"):
+        totalenergies.with_later_months(table, {"2026-09": 75.31})
+    assert totalenergies.with_later_months(table, {"2026-08": 61.662, "2026-09": 75.31}) == {
+        "TTF_M_RLP": {"2026-08": 61.662, "2026-09": 75.31}
+    }
+
+
 def test_regions_follow_the_cards_totalenergies_publishes() -> None:
     by_id = {c.id: c for c in totalenergies.EXTRACTOR.contracts}
     assert by_id["totalenergies_impact_variable"].regions == frozenset({REGION_WALLONIA})

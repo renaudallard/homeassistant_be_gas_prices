@@ -162,10 +162,27 @@ The header is checked, because the columns are read by position. The
 quarterly ZTP_Q_RLP is printed on every month of its quarter and stays empty
 until the quarter is over. A two-figure row is therefore missing the last
 column. On 2026-09-29 the last row was 08/2026.
-It was still the upload of 17 September 2026 on 2 December, last row
-08/2026, so September to November are billed at August's value, marked
-provisional, until TotalEnergies publishes theirs. The live check reports
-that as a notice until 1 January 2027 (`_KNOWN_INDEX_DELAYS`).
+It was still the upload of 17 September 2026 on 8 December, last row
+08/2026.
+
+The same page links the group purchase product's history
+("Groepsaankooptarief variabel"):
+
+    https://totalenergies.be/fr/files/Historique_valeurs_parametres_gaz_GAK_FR.pdf
+
+redirected to the CDN the same way (`s3fs-public/2026-11/...`, Last-Modified
+30 November 2026). It gives TTF_M_RLP alone, with the same definition and
+unit statement, from 06/2024 to 10/2026: one column headed `TTF_M_RLP*` on
+a line of its own under `PÉRIODE`, one figure a row (`10/2026 84,011`,
+`09/2026 75,310`). On the 27 months both give, the values are the same.
+`fetch_index` reads it after the main history (`parse_gak_history`) and adds
+its TTF_M_RLP for the months after the main history's newest
+(`with_later_months`), only when the two give a month in common and agree on
+every one of them. A group purchase history that fails, does not read (its
+header, its unit) or differs on a month is left out with a debug log, and
+the main history's values stand alone. ZTP_M_RLP and ZTP_Q_RLP come from
+the main history only. A month neither gives yet is billed at the latest
+value, marked provisional.
 
 Every current card indexes on TTF_M_RLP. ZTP_M_RLP and ZTP_Q_RLP are
 published in the same table and returned too. The history of older products
@@ -271,7 +288,8 @@ myComfort Variable and myComfort Fixe in Flanders and Brussels), the archived
 `2026_8_MYCOMFORT_GAS_WAL_FR.pdf` and `2026_3_GAZ-VARIABLE_GAS_WAL_FR.pdf`,
 the October 2026 `2026_10_GAZ-VARIABLE_GAS_WAL_FR.pdf` and
 `2026_10_MYESSENTIAL_GAS_WAL_FR.pdf`, the electricity card served as
-`2026_2_MYCOMFORT-FIXED_GAS_WAL_FR.pdf`, and the index history PDF. The tests pin:
+`2026_2_MYCOMFORT-FIXED_GAS_WAL_FR.pdf`, the index history PDF and the
+group purchase history PDF of 30 November 2026. The tests pin:
 
 - the variable leg on myComfort Wallonia: index, factor, base, formula
   string, indicative price, fee, month and VAT;
@@ -302,6 +320,11 @@ the October 2026 `2026_10_GAZ-VARIABLE_GAS_WAL_FR.pdf` and
   empty current quarter, the depth from 06/2024, and refusal of a reordered
   header, of a document stating another unit or none, and of one stating
   two;
+- the group purchase history: its one column to 10/2026, each document
+  refused under the other's header, another unit refused; `fetch_index`
+  adding September and October 2026 to the main history, and keeping the
+  main history alone when the group purchase one differs on a month, fails,
+  is a web page or has another header, or shares no month with it;
 - `fetch`, `probe` and `fetch_for_month`: the URLs built (unpadded month),
   refusal of another month's card, the transient raise, the soft 404 as no
   card, the Brussels clock at a month boundary, and no request for a future

@@ -208,14 +208,10 @@ _INDEX_FIRST_MONTHS: dict[str, dict[str, str]] = {"eneco": {"TTFDAW-RLP": "2023-
 # Index publications behind even that, already looked at, by supplier and
 # index: the day the allowance lapses and why. Nothing here can make the
 # supplier publish, so until then the row is a notice; a publication still
-# behind on that day is news again and fails.
-_KNOWN_INDEX_DELAYS: dict[tuple[str, str], tuple[date, str]] = {
-    ("totalenergies", "TTF_M_RLP"): (
-        date(2027, 1, 1),
-        "its history is still the upload of 17 September 2026, so the months "
-        "after its last value are billed at that value, marked provisional",
-    ),
-}
+# behind on that day is news again and fails. None today: TotalEnergies'
+# TTF_M_RLP history, still its upload of 17 September 2026 in December, was
+# one until its group purchase history was read for the months after it.
+_KNOWN_INDEX_DELAYS: dict[tuple[str, str], tuple[date, str]] = {}
 # A supplier whose fetches fail on the network this many times in a row is
 # not answering this runner today, and every further fetch would cost the
 # same retries and pauses: a host that accepts and never answers would run
