@@ -36,7 +36,6 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 import voluptuous as vol
-import voluptuous_serialize
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult, ConfigSubentryDataWithId
 from homeassistant.core import HomeAssistant
@@ -742,6 +741,18 @@ async def test_settings_unfold_the_section_for_what_it_holds(
             assert field.description == {"suggested_value": held[key]}
 
 
+def _serialized(schema: Any) -> Any:
+    """The schema as Home Assistant's flow API hands it to the frontend:
+    probatio's field list from 2026.11, voluptuous_serialize's before."""
+    try:
+        from probatio import to_field_list  # type: ignore[import-not-found,unused-ignore]
+    except ImportError:
+        import voluptuous_serialize
+
+        return voluptuous_serialize.convert(schema, custom_serializer=cv.custom_serializer)
+    return to_field_list(schema, custom_serializer=cv.custom_serializer)
+
+
 def _initial_form_data(fields: list[dict[str, Any]]) -> dict[str, Any]:
     """What the frontend fills a form with before the user touches it
     (computeInitialHaFormData): a field's suggested value, else its
@@ -774,9 +785,7 @@ async def test_settings_saved_unchanged_keep_the_folded_dates(hass: HomeAssistan
     entry = _entry(hass)
     hass.config_entries.async_update_entry(entry, data={**entry.data, **held})
     result = await _settings_to_contract(hass, entry, REGION_WALLONIA, "engie")
-    fields = voluptuous_serialize.convert(
-        result["data_schema"], custom_serializer=cv.custom_serializer
-    )
+    fields = _serialized(result["data_schema"])
     assert isinstance(fields, list)
     section = next(field for field in fields if field["name"] == "advanced")
     assert "default" not in section
