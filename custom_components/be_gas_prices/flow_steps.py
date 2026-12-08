@@ -467,9 +467,9 @@ class _FlowSteps:
                 )
             ),
             vol.Optional(CONF_CONTRACT_START_DATE): DateSelector(),
-            vol.Optional(_ADVANCED, default=dict): section(
-                vol.Schema(advanced), {"collapsed": folded}
-            ),
+            # No default: the frontend fills a section that has one with
+            # the default alone, leaving out its fields' suggested dates.
+            vol.Optional(_ADVANCED): section(vol.Schema(advanced), {"collapsed": folded}),
         }
         suggested = user_input or {
             CONF_CONTRACT_START_DATE: self._data.get(CONF_CONTRACT_START_DATE),

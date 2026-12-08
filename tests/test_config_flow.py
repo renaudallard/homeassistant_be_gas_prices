@@ -36,10 +36,12 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 import voluptuous as vol
+import voluptuous_serialize
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult, ConfigSubentryDataWithId
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
@@ -738,6 +740,62 @@ async def test_settings_unfold_the_section_for_what_it_holds(
         if key in held:
             field = next(k for k in _advanced(schema) if k == key)
             assert field.description == {"suggested_value": held[key]}
+
+
+def _initial_form_data(fields: list[dict[str, Any]]) -> dict[str, Any]:
+    """What the frontend fills a form with before the user touches it
+    (computeInitialHaFormData): a field's suggested value, else its
+    default, else a section's own fields."""
+    data: dict[str, Any] = {}
+    for field in fields:
+        suggested = (field.get("description") or {}).get("suggested_value")
+        if suggested is not None:
+            data[field["name"]] = suggested
+        elif "default" in field:
+            data[field["name"]] = field["default"]
+        elif field.get("type") == "expandable":
+            inner = _initial_form_data(field["schema"])
+            if field["required"] or inner:
+                data[field["name"]] = inner
+        else:
+            assert not field["required"], field
+    return data
+
+
+async def test_settings_saved_unchanged_keep_the_folded_dates(hass: HomeAssistant) -> None:
+    """The contract form as HA sends it to the frontend: a section given a
+    default would be filled with it alone, and the dates it holds would go
+    on saving."""
+    held = {
+        CONF_CONTRACT_START_DATE: "2026-03-01",
+        CONF_TARIFF_CARD_DATE: "2026-02-10",
+        CONF_CONTRACT_END_DATE: "2027-02-28",
+    }
+    entry = _entry(hass)
+    hass.config_entries.async_update_entry(entry, data={**entry.data, **held})
+    result = await _settings_to_contract(hass, entry, REGION_WALLONIA, "engie")
+    fields = voluptuous_serialize.convert(
+        result["data_schema"], custom_serializer=cv.custom_serializer
+    )
+    assert isinstance(fields, list)
+    section = next(field for field in fields if field["name"] == "advanced")
+    assert "default" not in section
+    shown = {
+        field["name"]: field["description"]["suggested_value"]
+        for field in section["schema"]
+        if "description" in field
+    }
+    assert shown == {CONF_TARIFF_CARD_DATE: "2026-02-10", CONF_CONTRACT_END_DATE: "2027-02-28"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], _initial_form_data(fields)
+    )
+    assert result["step_id"] == "dso"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_DSO: DSO_ORES}
+    )
+    result = await _household_options(hass, result["flow_id"])
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert {key: entry.data.get(key) for key in held} == held
 
 
 async def test_figures_left_from_another_supplier_do_not_unfold_a_custom_entry(
