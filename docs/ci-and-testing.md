@@ -30,7 +30,9 @@ readers' bounds wrap pypdf's internals by name, and its plain text moves,
 6.20 running Engie's fee heading into the words after it, 7 setting a space
 between them, and 7.2 keeping the pieces of one line together where 7.1 put
 each on a line of its own, which broke every Mega card (issue #19) while
-CI still read with a pinned 6.21.4.
+CI still read with a pinned 6.21.4. 7.3.1 makes the text of a string's codes
+through a new method, which the bound's character count missed until it was
+wrapped too.
 
 Both jobs run on the Home Assistant release `hacs.json` names, 2026.2.3,
 whose constraints hold Pillow at 12 and so pdfplumber at 0.11.9. A third,
