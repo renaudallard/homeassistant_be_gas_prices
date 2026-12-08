@@ -363,19 +363,20 @@ runtime dependencies; Home Assistant installs them from the manifest.
    the card of three months before it, so give a day of that month), the
    **end date** for a renewal reminder, counting this year's cost from the
    contract start, and a switch to type the figures of your contract when
-   they differ from the card or the card cannot be reached. Picking another
-   supplier or region in the settings empties these dates and figures, since
-   the new contract was signed on none of them, except a start date on the
-   day of a change of contract recorded this year. That is also how a
-   contract that started on 1 January is set, since a change of contract
-   cannot be recorded on that day. Another product of the same supplier does
-   the same with the figures and with every date left as shown; a date you
-   change is kept, and a start date you change keeps counting this year's
-   cost from it. An Eneco Flex bill is priced on the card it names after
-   "Carte tarifaire version: 01YYMM", which can be years older than this
-   month's (012210 is October 2022): set the tariff card date to a day of
-   that month, the one the `card_month` attribute of the tariff card sensor
-   of the [Eneco
+   they differ from the card or the card cannot be reached. With either date
+   set, a switch there removes both, since a date field cannot be emptied.
+   Picking another supplier or region in the settings empties these dates
+   and figures, since the new contract was signed on none of them, except a
+   start date on the day of a change of contract recorded this year. That is
+   also how a contract that started on 1 January is set, since a change of
+   contract cannot be recorded on that day. Another product of the same
+   supplier does the same with the figures and with every date left as
+   shown; a date you change is kept, and a start date you change keeps
+   counting this year's cost from it. An Eneco Flex bill is priced on the
+   card it names after "Carte tarifaire version: 01YYMM", which can be years
+   older than this month's (012210 is October 2022): set the tariff card
+   date to a day of that month, the one the `card_month` attribute of the
+   tariff card sensor of the [Eneco
    Belgium](https://github.com/renaudallard/homeassistant_eneco) integration
    gives too. Its cards before April 2022 are not read.
 3. **Network operator**, only asked without a postcode and outside

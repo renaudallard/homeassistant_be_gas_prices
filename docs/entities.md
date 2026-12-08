@@ -21,7 +21,7 @@ the contract end date keep their device class's icon.
 | `projected_year_end_cost` | EUR | The year so far (from the contract start when the entry counts from it) plus last year's remaining days at today's price, with `unpriced_contracts` as the year's cost has it, and unknown when the year's cost is. |
 | `projected_year_consumption` | kWh | The year so far (from the contract start when the entry counts from it) plus last year's remaining days. |
 | `rolling_year_consumption` | kWh | The 365 days before today. |
-| `contract_end_date` | timestamp | Only with an end date set; removed when it is cleared. |
+| `contract_end_date` | timestamp | Only with an end date set; removed when the date is removed in the settings. |
 | `potential_saving` | EUR | Only with the daily ranking on, removed when it is turned off: the cheapest contract's saving against the household's own (on the custom supplier, its typed card, quoted beside the ranking), the ranking as an attribute. |
 | `bill_check` | | Only on an Eneco entry with an Eneco bill named in the options (`bill_entity`), removed when it is cleared: how many lines of the bill the Eneco integration's last bill sensor shows are `off` (`bill_check.py`). Attributes: `issued`, `period_start`, `period_end` and `lines`, each with `label`, `section`, `start`, `end`, `unit`, `billed` and `priced` (EUR per unit before VAT), `status` (`ok`, `off`, `not_compared`) and `reason`; `lines` is kept out of the recorder. Unknown while that sensor shows no bill. |
 

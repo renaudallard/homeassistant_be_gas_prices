@@ -798,6 +798,45 @@ async def test_settings_saved_unchanged_keep_the_folded_dates(hass: HomeAssistan
     assert {key: entry.data.get(key) for key in held} == held
 
 
+async def test_a_box_removes_the_folded_dates(hass: HomeAssistant) -> None:
+    """The frontend's date fields cannot be emptied: the box offered with a
+    folded date stored removes both, and is not stored."""
+    entry = _entry(hass)
+    result = await _settings_to_contract(hass, entry, REGION_WALLONIA, "engie")
+    assert "remove_dates" not in _advanced(result["data_schema"])
+    hass.config_entries.options.async_abort(result["flow_id"])
+    held = {
+        CONF_CONTRACT_START_DATE: "2026-03-01",
+        CONF_TARIFF_CARD_DATE: "2026-02-10",
+        CONF_CONTRACT_END_DATE: "2027-02-28",
+    }
+    hass.config_entries.async_update_entry(entry, data={**entry.data, **held})
+    result = await _settings_to_contract(hass, entry, REGION_WALLONIA, "engie")
+    assert "remove_dates" in _advanced(result["data_schema"])
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            CONF_CONTRACT: "engie_flow",
+            CONF_CONTRACT_START_DATE: "2026-03-01",
+            "advanced": {
+                CONF_TARIFF_CARD_DATE: "2026-02-10",
+                CONF_CONTRACT_END_DATE: "2027-02-28",
+                "remove_dates": True,
+            },
+        },
+    )
+    assert result["step_id"] == "dso"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_DSO: DSO_ORES}
+    )
+    result = await _household_options(hass, result["flow_id"])
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.data[CONF_CONTRACT_START_DATE] == "2026-03-01"
+    assert CONF_TARIFF_CARD_DATE not in entry.data
+    assert CONF_CONTRACT_END_DATE not in entry.data
+    assert "remove_dates" not in entry.data
+
+
 async def test_figures_left_from_another_supplier_do_not_unfold_a_custom_entry(
     hass: HomeAssistant,
 ) -> None:

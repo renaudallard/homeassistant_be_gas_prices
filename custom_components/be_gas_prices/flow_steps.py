@@ -127,14 +127,16 @@ from .providers import get as get_extractor
 from .providers._parse import finite_number
 from .providers._rates import Contract
 
-# The date fields a household may blank to remove.
+# The contract's dates: one that comes back empty is removed.
 _DATE_FIELDS = (CONF_CONTRACT_START_DATE, CONF_TARIFF_CARD_DATE, CONF_CONTRACT_END_DATE)
 
-# The contract form's folded section, what it stores, and its choice to
-# type the contract's figures, which is not stored.
+# The contract form's folded section, what it stores, its choice to type
+# the contract's figures and its box removing the folded dates, which the
+# frontend's date fields cannot empty. The last two are not stored.
 _ADVANCED = "advanced"
 _ADVANCED_KEYS = (CONF_TARIFF_CARD_DATE, CONF_CONTRACT_END_DATE, CONF_YTD_FROM_CONTRACT_START)
 _SIGNED_RATE = "signed_rate"
+_REMOVE_DATES = "remove_dates"
 
 
 def _suppliers_for(region: str) -> list[SelectOptionDict]:
@@ -399,6 +401,9 @@ class _FlowSteps:
             given = {k: v for k, v in user_input.items() if k != _ADVANCED}
             given.update(user_input.get(_ADVANCED, {}))
             signed = bool(given.pop(_SIGNED_RATE, False))
+            if given.pop(_REMOVE_DATES, False):
+                for key in _DATE_FIELDS[1:]:
+                    given.pop(key, None)
             stale = self._old_contract_terms(given)
             for key in stale:
                 given.pop(key, None)
@@ -450,6 +455,8 @@ class _FlowSteps:
         has_figures = not no_figures and any(key in self._data for key in MANUAL_RATE_KEYS)
         if not no_figures:
             advanced[vol.Optional(_SIGNED_RATE, default=has_figures)] = BooleanSelector()
+        if any(self._data.get(key) for key in _DATE_FIELDS[1:]):
+            advanced[vol.Optional(_REMOVE_DATES, default=False)] = BooleanSelector()
         # Folded unless the entry already uses one of them.
         folded = not has_figures and not any(self._data.get(key) for key in _ADVANCED_KEYS)
         fields: dict[Any, Any] = {
