@@ -779,6 +779,85 @@ async def test_each_network_sheet_is_read_before_the_fleet(
     assert "resa: no grid listed or read" in rows["cwape: 2026 gas network grids"][1]
 
 
+async def test_next_year_s_grid_is_the_one_valid_on_its_first_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Read for another year, the CWaPE grid kept is the one valid on that
+    year's 1 January, and the rows carry that year."""
+    from custom_components.be_gas_prices import brugel, cwape
+
+    asked: list[date] = []
+
+    async def none(*_args: Any) -> None:
+        return None
+
+    async def listing(_session: Any) -> list[str]:
+        return ["listed"]
+
+    async def grids(_session: Any, _docs: Any, year: int, dso: str) -> list[Any]:
+        return [cwape.GridNetwork(date(year, 1, 1), date(year, 12, 31), _network())]
+
+    def valid_on(found: list[Any], day: date) -> Any:
+        asked.append(day)
+        return found[0]
+
+    monkeypatch.setattr(fluvius, "read_area_network", none)
+    monkeypatch.setattr(brugel, "read_network", none)
+    monkeypatch.setattr(cwape, "read_listing", listing)
+    monkeypatch.setattr(cwape, "read_grids", grids)
+    monkeypatch.setattr(cwape, "valid_on", valid_on)
+    sheets, checks = await lc.read_network_sheets(
+        None, date(2026, 12, 20), year=2027, sleep=_no_sleep
+    )
+    assert set(asked) == {date(2027, 1, 1)}
+    assert {"ores", "resa"} <= set(sheets)
+    assert {c.label for c in checks} == {
+        "fluvius: 2027 gas network sheets",
+        "brugel: 2027 gas network sheet",
+        "cwape: 2027 gas network grids",
+    }
+
+
+async def test_next_year_s_sheets_are_notices_from_15_december(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nothing is asked before 15 December; from then next year's fee sheet
+    and network sheets are read, and one the readers do not find is a
+    notice, never a failure, since it may simply not be out yet."""
+    asked: list[tuple[str, int | None]] = []
+
+    async def check_fluvius_sheet(_session: Any, year: int, **_kwargs: Any) -> Any:
+        asked.append(("fee", year))
+        return lc.Check(f"fluvius: {year} gas tariff sheet", "fail", "not listed")
+
+    async def read_network_sheets(
+        _session: Any, _today: date, *, year: int | None = None, **_kwargs: Any
+    ) -> Any:
+        asked.append(("network", year))
+        return {}, [
+            lc.Check(f"brugel: {year} gas network sheet", "fail", "sibelga: does not read"),
+            lc.Check(f"cwape: {year} gas network grids", "ok"),
+            lc.Check(f"fluvius: {year} gas network sheets", "transient", "west: timeout"),
+        ]
+
+    monkeypatch.setattr(lc, "check_fluvius_sheet", check_fluvius_sheet)
+    monkeypatch.setattr(lc, "read_network_sheets", read_network_sheets)
+    assert await lc.check_next_year_sheets(None, date(2026, 12, 14)) == []
+    assert asked == []
+    rows = {
+        c.label: (c.status, c.detail)
+        for c in await lc.check_next_year_sheets(None, date(2026, 12, 15))
+    }
+    assert asked == [("fee", 2027), ("network", 2027)]
+    assert rows["fluvius: 2027 gas tariff sheet"] == (
+        "notice",
+        "not listed; next year's, not filed yet",
+    )
+    assert rows["brugel: 2027 gas network sheet"][0] == "notice"
+    assert rows["cwape: 2027 gas network grids"] == ("ok", "")
+    assert rows["fluvius: 2027 gas network sheets"][0] == "transient"
+
+
 @pytest.mark.parametrize(
     ("fee", "status"),
     [
@@ -2134,9 +2213,11 @@ def test_the_run_reads_last_year_s_fluvius_sheet_while_a_december_card_is_accept
     fingerprint = tmp_path / "failures.txt"
     monkeypatch.setattr(sys, "argv", ["live_check.py", "--fingerprint", str(fingerprint)])
     assert lc.main() == 0
-    assert asked == years
+    # From 15 December next year's sheet is read too, as a notice when missing.
+    ahead = [int(day[:4]) + 1] if day[5:] >= "12-15" else []
+    assert asked == years + ahead
     out = capsys.readouterr().out
-    for year in years:
+    for year in years + ahead:
         assert f"- [x] fluvius: {year} gas tariff sheet" in out
     [check] = [row for row in rows if "metering" in row.label]
     assert (check.label, check.status) == (f"gamma: fluvius_kempen metering for {label}", "notice")

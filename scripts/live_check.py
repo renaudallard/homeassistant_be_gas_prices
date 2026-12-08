@@ -103,7 +103,7 @@ import sys
 import traceback
 from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -1487,6 +1487,7 @@ async def read_network_sheets(
     session: aiohttp.ClientSession,
     today: date,
     *,
+    year: int | None = None,
     sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
 ) -> tuple[dict[str, tuple[str, SheetNetwork]], list[Check]]:
     """This year's sheet of every DSO, as a custom entry taking its network
@@ -1494,8 +1495,10 @@ async def read_network_sheets(
     CWaPE grid valid today, held by DSO key with the regulator's name, and a
     row per regulator. A sheet not listed or that does not read fails, since
     such an entry then bills the figures typed into it; the network is
-    transient."""
-    year = today.year
+    transient. ``year`` reads another year's, the grid valid on its 1
+    January."""
+    year = today.year if year is None else year
+    valid = today if year == today.year else date(year, 1, 1)
     sheets: dict[str, tuple[str, SheetNetwork]] = {}
     problems: dict[str, list[Check]] = {"fluvius": [], "brugel": [], "cwape": []}
 
@@ -1527,7 +1530,7 @@ async def read_network_sheets(
         grids = await read(
             "cwape", dso, functools.partial(cwape.read_grids, session, documents, year, dso)
         )
-        grid = None if grids is None else cwape.valid_on(grids, today)
+        grid = None if grids is None else cwape.valid_on(grids, valid)
         if grid is not None:
             sheets[dso] = ("cwape", grid.network)
         elif grids is not None:
@@ -1546,6 +1549,36 @@ async def read_network_sheets(
             detail += "; a custom entry taking its network from it bills the figures typed"
         checks.append(Check(labels[regulator], status, detail))
     return sheets, checks
+
+
+# From this day of December, next year's sheets are read as the readers will
+# read them on 1 January.
+_NEXT_YEAR_FROM = (12, 15)
+
+
+async def check_next_year_sheets(
+    session: aiohttp.ClientSession,
+    today: date,
+    *,
+    sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
+) -> list[Check]:
+    """From 15 December, next year's Fluvius fee sheet and every DSO's
+    network sheet, read as the integration will read them on 1 January. A
+    sheet the readers do not find is a notice, never filed: either it is not
+    published yet, or it moved where the readers do not look, as Fluvius's
+    and Brugel's 2027 sheets did, which would otherwise show only once the
+    year has begun."""
+    if (today.month, today.day) < _NEXT_YEAR_FROM:
+        return []
+    year = today.year + 1
+    fee = await check_fluvius_sheet(session, year, sleep=sleep)
+    _sheets, read = await read_network_sheets(session, today, year=year, sleep=sleep)
+    return [
+        replace(check, status="notice", detail=f"{check.detail}; next year's, not filed yet")
+        if check.status == "fail"
+        else check
+        for check in (fee, *read)
+    ]
 
 
 async def check_atrias(
@@ -1830,6 +1863,7 @@ async def _run(texts: Path | None, fingerprint: Path) -> int:
             checks += fee_sheets
             sheets, read = await read_network_sheets(session, today)
             checks += read
+            checks += await check_next_year_sheets(session, today)
             checks.append(await check_atrias(session))
             checks += await check_fleet(
                 session,

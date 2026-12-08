@@ -431,6 +431,12 @@ How the cross-check decides:
   <figure> for <month> against the sheet`. On 6 November 2026 all eleven
   read and agreed with the October cards. The sheets are read for T1 and T2
   only, so a T3 term is held against the other cards and nothing else.
+- From 15 December it reads next year's Fluvius tariff sheet and network
+  sheets the same way (`check_next_year_sheets`), the CWaPE grid valid on
+  1 January, each with the year in its label. One the readers do not find
+  is a notice, never filed: it is either not published yet or published
+  where the readers do not look, as Fluvius's and Brugel's 2027 sheets
+  were, which this year's rows show only once the year has begun.
 - It reads Atrias's newest month of calorific values as an entry
   converting on a reception station does (`check_atrias`, `atrias:
   calorific values`): the key from Atrias's site, the month list and that
