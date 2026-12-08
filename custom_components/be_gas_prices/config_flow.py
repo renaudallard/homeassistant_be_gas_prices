@@ -63,7 +63,7 @@ from homeassistant.util import dt as dt_util
 
 from . import postcodes
 from .bill import month_key
-from .compare import IndexCache, OwnContract, Quote, quote_contract, rank
+from .compare import IndexCache, OwnContract, Quote, cheapest_first, quote_contract, rank
 from .compare_table import quote_table
 from .const import (
     BILL_INTEGRATION,
@@ -371,7 +371,9 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
             step_id="compare_result",
             data_schema=vol.Schema({}),
             description_placeholders={
-                "table": quote_table([own] if other is own else [own, other], own=own),
+                "table": quote_table(
+                    [own] if other is own else sorted((own, other), key=cheapest_first), own=own
+                ),
                 "annual_kwh": f"{self._household().annual_kwh:.0f}",
             },
         )

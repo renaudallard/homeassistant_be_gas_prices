@@ -212,6 +212,12 @@ async def quote_contract(
     )
 
 
+def cheapest_first(quote: Quote) -> tuple[bool, float, str]:
+    """The order quotes are shown in: by yearly cost, then label, failed
+    ones last."""
+    return (quote.annual_cost is None, quote.annual_cost or 0.0, quote.label)
+
+
 def candidates(region: str) -> list[tuple[SupplierExtractor, str]]:
     """Every (supplier, contract) sold in ``region``, cheapest to fetch first.
     The social tariff is not sold: only a protected household is on it."""
@@ -309,5 +315,5 @@ async def rank(
                 fee_waived=own.fee_waived,
             )
         )
-    quotes.sort(key=lambda q: (q.annual_cost is None, q.annual_cost or 0.0, q.label))
+    quotes.sort(key=cheapest_first)
     return quotes, skipped

@@ -39,9 +39,9 @@ reloads the entry.
   no card of its own, is not offered, nor the social tariff, which only a
   protected household can be on) and a contract; both it and
   the household's own contract are quoted (`compare.quote_contract`) and
-  shown side by side, the own one on the card the entry holds, with its
-  signing card's and typed figures, or a custom entry's typed card. Nothing
-  is saved.
+  shown side by side, numbered cheapest first as the ranking is, the own one
+  on the card the entry holds, with its signing card's and typed figures,
+  or a custom entry's typed card. Nothing is saved.
 - **Compare every contract**: a progress step ranks every contract sold in
   the region, the social tariff left out (`compare.rank`, 120 s budget, three cards at a time, one
   supplier's in turn so a page or card they share is read once, and the

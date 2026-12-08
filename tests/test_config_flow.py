@@ -1471,8 +1471,11 @@ async def test_options_compare_quotes_both_contracts(hass: HomeAssistant) -> Non
     assert result["step_id"] == "compare_result"
     placeholders = result["description_placeholders"]
     assert placeholders is not None
-    table = placeholders["table"]
-    assert "**Engie Flow ~**" in table and "-50.00" in table
+    # Numbered cheapest first, as the ranking is.
+    assert placeholders["table"].splitlines()[2:] == [
+        "| 1 | Engie Easy Fixe | 1,450.00 | -50.00 | 0.0770 |",
+        "| 2 | **Engie Flow ~** | 1,500.00 | +0.00 | 0.0800 |",
+    ]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "compare_done"
