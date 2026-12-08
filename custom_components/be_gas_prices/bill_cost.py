@@ -67,6 +67,7 @@ from .running_costs import RunningCosts, months_between, running_costs, to_kwh
 
 if TYPE_CHECKING:
     from .coordinator import GasCoordinator
+    from .coordinator_inputs import _InputsMixin
     from .providers.base import SupplierSnapshot
 
 
@@ -106,7 +107,7 @@ def check_window(coordinator: GasCoordinator, start: date, end: date, today: dat
         raise _invalid("window_before_switch", switched=switched.isoformat())
 
 
-def signing_month_not_read(coordinator: GasCoordinator, due: date) -> str | None:
+def signing_month_not_read(coordinator: _InputsMixin, due: date) -> str | None:
     """The closed month the contract was signed in, where reading its card
     failed just now: a fixed or indexed contract's energy is billed off that
     card (``bill.contract_leg``), and meanwhile off each month's own, or off

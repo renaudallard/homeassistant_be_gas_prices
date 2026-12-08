@@ -397,9 +397,10 @@ DATA = {
 
 
 @contextmanager
-def _eneco(table: IndexTable) -> Iterator[AsyncMock]:
+def _eneco(table: IndexTable, signed_fails: bool = False) -> Iterator[AsyncMock]:
     """Eneco's November 2026 card in hand, the October 2022 one served by
-    Eneco, and each month's row by the card archive."""
+    Eneco, or its read failing with ``signed_fails``, and each month's row
+    by the card archive."""
     current = eneco.parse_snapshot(
         "eneco_aardgas_flex",
         REGION_WALLONIA,
@@ -415,6 +416,8 @@ def _eneco(table: IndexTable) -> Iterator[AsyncMock]:
     async def pdf_text(_session: Any, url: str, **_kwargs: Any) -> str:
         if url != f"{_CDN}/{_SIGNED}":
             raise ExtractorError(f"HTTP 404 fetching {url}")
+        if signed_fails:
+            raise ExtractorError(f"network error fetching {url}: Connection reset by peer")
         return fixture_text("eneco", _SIGNED)
 
     async def archived(
@@ -438,10 +441,12 @@ def _eneco(table: IndexTable) -> Iterator[AsyncMock]:
         yield rows
 
 
-async def _setup(hass: HomeAssistant, data: dict[str, Any]) -> MockConfigEntry:
+async def _setup(
+    hass: HomeAssistant, data: dict[str, Any], signed_fails: bool = False
+) -> MockConfigEntry:
     entry = MockConfigEntry(domain=DOMAIN, title="Eneco Flex", data=data)
     entry.add_to_hass(hass)
-    with _eneco(await _fetched_index()):
+    with _eneco(await _fetched_index(), signed_fails):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
     return entry
@@ -509,6 +514,31 @@ async def test_the_bill_is_checked_on_the_cards_of_its_own_months(hass: HomeAssi
     assert state is not None
     assert state.state == "0"
     assert issues.async_get_issue(DOMAIN, f"bill_lines_off_{entry.entry_id}") is None
+
+
+@pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")
+async def test_the_signing_card_not_read_leaves_its_lines_out(hass: HomeAssistant) -> None:
+    """The October 2022 card failing to read, the energy and the yearly fee
+    are not held against each month's own card, whose 65 EUR fee would put
+    the bill's 52,56 EUR off: they are not compared, and neither the state
+    nor the Repairs card counts them."""
+    hass.states.async_set(_BILL_ENTITY, "2000.00", _attributes(BILL))
+    entry = await _setup(hass, DATA, signed_fails=True)
+    entity = _check_entity(hass, entry)
+    assert entity is not None
+    state = hass.states.get(entity)
+    assert state is not None
+    assert state.state == "5"
+    lines = state.attributes["lines"]
+    reason = "the card of 2022-10 the contract was signed on is not read"
+    assert [(line["status"], line["reason"], line["priced"]) for line in lines[:5]] == [
+        (NOT_COMPARED, reason, None)
+    ] * 5
+    assert [line["status"] for line in lines[5:]] == [OK, OK, OFF, OK, OFF, OFF, OFF, OFF, OK]
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"bill_lines_off_{entry.entry_id}")
+    assert issue is not None
+    assert issue.translation_placeholders is not None
+    assert issue.translation_placeholders["count"] == "5"
 
 
 @pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")

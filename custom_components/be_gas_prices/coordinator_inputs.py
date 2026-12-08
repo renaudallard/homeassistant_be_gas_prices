@@ -51,6 +51,8 @@ from .bill import (
     priced_month,
 )
 from .bill_check import (
+    ENERGY,
+    SUPPLIER_FEE,
     BillCheck,
     MonthRates,
     bill_checked,
@@ -58,6 +60,7 @@ from .bill_check import (
     check_bill,
     month_rates,
 )
+from .bill_cost import signing_month_not_read
 from .const import (
     CONF_CARD_ARCHIVE,
     CONF_CONTRACT_START_DATE,
@@ -382,12 +385,14 @@ class _InputsMixin:
         months = [m for m in months_between(*period) if card_key_due(m, due) and m >= first]
         return published_months(months, self.extractor, self.contract)[-BILL_MONTHS:]
 
-    def _bill_rates(self, month: str) -> MonthRates | str:
+    def _bill_rates(self, month: str, signing_not_read: str | None) -> MonthRates | str:
         """What ``month`` is billed on here, for the bill check: its own
         card, the one in hand for the running month, with the energy leg the
         contract is billed on and the household the last tick priced. A
         month whose card is not held is not priced, rather than on another
-        month's card."""
+        month's card; nor are the energy and the supplier fee while the card
+        the contract was signed on, ``signing_not_read``, could not be read,
+        rather than off the month's own card meanwhile."""
         snapshot = self._snapshot
         household = self.household
         if snapshot is None or household is None:
@@ -396,7 +401,7 @@ class _InputsMixin:
         if card is None:
             return f"no card held for {month}"
         priced, price, index = priced_month(card, self._energy_for, self._index_table, month)
-        return month_rates(
+        rates = month_rates(
             priced,
             price,
             index,
@@ -405,6 +410,11 @@ class _InputsMixin:
             dso=household.dso,
             annual_kwh=household.annual_kwh,
         )
+        if signing_not_read is not None:
+            rates[ENERGY] = rates[SUPPLIER_FEE] = (
+                f"the card of {signing_not_read} the contract was signed on is not read"
+            )
+        return rates
 
     def check_bill(self) -> BillCheck | None:
         """The bill to check held against the rates priced here, or None
@@ -412,4 +422,9 @@ class _InputsMixin:
         attributes = self._bill_attributes()
         if attributes is None:
             return None
-        return check_bill(attributes, self._bill_rates, switch_day(self._data))
+        signing_not_read = signing_month_not_read(self, belgian_today())
+        return check_bill(
+            attributes,
+            lambda month: self._bill_rates(month, signing_not_read),
+            switch_day(self._data),
+        )
