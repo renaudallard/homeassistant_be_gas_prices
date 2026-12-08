@@ -202,6 +202,11 @@ def _decimal_selector(suffix: str | None = None) -> TextSelector:
 _SIGNED_MAX = 1000.0
 _CUSTOM_MAX = 10_000.0
 
+# The smallest yearly volume taken, in kWh, below any household's: the
+# number field reads a Belgian thousands dot as a decimal point, so 11.280
+# kWh comes as 11.28.
+_VOLUME_MIN = 100.0
+
 # Digits with a decimal comma or point, as bills and contracts print them.
 _DECIMAL_TEXT = re.compile(r"\d+(?:[.,]\d+)?", re.ASCII)
 
@@ -655,11 +660,16 @@ class _FlowSteps:
         typed: Any = None
         if user_input is not None:
             user_input = dict(user_input)
-            if finite_number(user_input.get(CONF_ANNUAL_CONSUMPTION_KWH)) is None:
+            volume = finite_number(user_input.get(CONF_ANNUAL_CONSUMPTION_KWH))
+            if volume is None or volume < _VOLUME_MIN:
                 # The number field holds a value to its bounds, which a NaN
-                # passes. The frontend sends none, another client may: the
-                # entry keeps its own volume and the form comes back.
-                errors[CONF_ANNUAL_CONSUMPTION_KWH] = "invalid_number"
+                # passes: the frontend sends none, another client may. A
+                # volume under the least taken is a thousands dot read as a
+                # decimal point. Either way the entry keeps its own volume
+                # and the form comes back.
+                errors[CONF_ANNUAL_CONSUMPTION_KWH] = (
+                    "invalid_number" if volume is None else "volume_too_small"
+                )
                 user_input.pop(CONF_ANNUAL_CONSUMPTION_KWH, None)
             try:
                 user_input[CONF_CONVERSION_FACTOR] = _decimal(

@@ -80,7 +80,7 @@
           "daily_compare": "Alle contracten dagelijks vergelijken"
         },
         "data_description": {
-          "annual_consumption_kwh": "In kWh, van je laatste jaarfactuur. Gebruikt tot je gasmeter een volledig jaar aan metingen heeft.",
+          "annual_consumption_kwh": "In kWh, van je laatste jaarfactuur, zonder scheidingsteken voor duizendtallen: 11280, niet 11.280. Gebruikt tot je gasmeter een volledig jaar aan metingen heeft.",
           "caliber": "Staat op je gasmeter; de meeste woningen hebben een G4 of G6. Hij bepaalt een Brusselse heffing.",
           "gas_meter": "De sensor die je gasverbruik telt, in m³ of kWh. Laat leeg om die van het Energiedashboard te gebruiken.",
           "conversion_factor": "Hoeveel kWh één m³ gas waard is, staat op je factuur (ongeveer 11 tot 12, zoals 11,6). Laat leeg als je die niet hebt: je kiest dan je gasontvangststation.",
@@ -146,6 +146,7 @@
       "stations_unavailable": "De lijst van ontvangststations kon niet bij Atrias gelezen worden; geef de factor van je factuur in.",
       "invalid_factor": "Geef de factor in zoals hij op je factuur staat: een getal van 9 tot 13, zoals 11,6.",
       "invalid_number": "Typ een getal met een decimale komma of punt, zoals 8,25. Het kan niet negatief zijn of hoger dan wat een kaart vermeldt.",
+      "volume_too_small": "Een huishouden verbruikt minstens 100 kWh per jaar. Typ de kWh zonder scheidingsteken voor duizendtallen: 11.280 wordt gelezen als 11,28 kWh, typ 11280.",
       "card_archive_needed": "Een contract van dit jaar is bij een leverancier die zijn kaarten als afbeeldingen publiceert, die alleen het kaartarchief van het project leest: zet deze optie aan."
     }
   },
@@ -229,7 +230,7 @@
           "daily_compare": "Alle contracten dagelijks vergelijken"
         },
         "data_description": {
-          "annual_consumption_kwh": "In kWh, van je laatste jaarfactuur. Gebruikt tot je gasmeter een volledig jaar aan metingen heeft.",
+          "annual_consumption_kwh": "In kWh, van je laatste jaarfactuur, zonder scheidingsteken voor duizendtallen: 11280, niet 11.280. Gebruikt tot je gasmeter een volledig jaar aan metingen heeft.",
           "caliber": "Staat op je gasmeter; de meeste woningen hebben een G4 of G6. Hij bepaalt een Brusselse heffing.",
           "gas_meter": "De sensor die je gasverbruik telt, in m³ of kWh. Laat leeg om die van het Energiedashboard te gebruiken.",
           "conversion_factor": "Hoeveel kWh één m³ gas waard is, staat op je factuur (ongeveer 11 tot 12, zoals 11,6). Laat leeg als je die niet hebt: je kiest dan je gasontvangststation.",
@@ -356,6 +357,7 @@
       "stations_unavailable": "De lijst van ontvangststations kon niet bij Atrias gelezen worden; geef de factor van je factuur in.",
       "invalid_factor": "Geef de factor in zoals hij op je factuur staat: een getal van 9 tot 13, zoals 11,6.",
       "invalid_number": "Typ een getal met een decimale komma of punt, zoals 8,25. Het kan niet negatief zijn of hoger dan wat een kaart vermeldt.",
+      "volume_too_small": "Een huishouden verbruikt minstens 100 kWh per jaar. Typ de kWh zonder scheidingsteken voor duizendtallen: 11.280 wordt gelezen als 11,28 kWh, typ 11280.",
       "switch_date_invalid": "Het nieuwe contract moet beginnen na 1 januari, na de start van het huidige contract en na de laatst vastgelegde wissel, en uiterlijk vandaag. Een contract dat op 1 januari begon, stel je in via \"Instellingen wijzigen\".",
       "card_archive_needed": "Een contract van dit jaar is bij een leverancier die zijn kaarten als afbeeldingen publiceert, die alleen het kaartarchief van het project leest: zet deze optie aan.",
       "eneco_bill_not_a_bill": "Kies de sensor Laatste jaarfactuur van de Eneco-integratie: de andere sensoren dragen geen factuur.",

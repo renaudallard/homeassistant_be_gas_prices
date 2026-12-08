@@ -80,7 +80,7 @@
           "daily_compare": "Compare every contract once a day"
         },
         "data_description": {
-          "annual_consumption_kwh": "In kWh, from your last yearly bill. Used until your gas meter has a full year of readings.",
+          "annual_consumption_kwh": "In kWh, from your last yearly bill, without a thousands separator: 11280, not 11.280. Used until your gas meter has a full year of readings.",
           "caliber": "Printed on your gas meter; most homes have a G4 or G6. It sets a Brussels levy.",
           "gas_meter": "The sensor that counts your gas use, in m³ or kWh. Leave it empty to use the one in the Energy dashboard.",
           "conversion_factor": "How many kWh one m³ of gas is worth, printed on your bill (about 11 to 12, such as 11,6). Leave it empty if you don't have it: you then pick your gas reception station.",
@@ -146,6 +146,7 @@
       "stations_unavailable": "The list of reception stations could not be read from Atrias; enter the factor from your bill instead.",
       "invalid_factor": "Enter the factor as your bill prints it: a number from 9 to 13, such as 11,6.",
       "invalid_number": "Type a number with a decimal comma or point, such as 8,25. It cannot be negative or higher than any card prints.",
+      "volume_too_small": "A household uses at least 100 kWh a year. Type the kWh without a thousands separator: 11.280 reads as 11,28 kWh, type 11280.",
       "card_archive_needed": "A contract of this year is with a supplier that publishes its cards as images, which only the project's card archive reads: turn this option on."
     }
   },
@@ -229,7 +230,7 @@
           "daily_compare": "Compare every contract once a day"
         },
         "data_description": {
-          "annual_consumption_kwh": "In kWh, from your last yearly bill. Used until your gas meter has a full year of readings.",
+          "annual_consumption_kwh": "In kWh, from your last yearly bill, without a thousands separator: 11280, not 11.280. Used until your gas meter has a full year of readings.",
           "caliber": "Printed on your gas meter; most homes have a G4 or G6. It sets a Brussels levy.",
           "gas_meter": "The sensor that counts your gas use, in m³ or kWh. Leave it empty to use the one in the Energy dashboard.",
           "conversion_factor": "How many kWh one m³ of gas is worth, printed on your bill (about 11 to 12, such as 11,6). Leave it empty if you don't have it: you then pick your gas reception station.",
@@ -356,6 +357,7 @@
       "stations_unavailable": "The list of reception stations could not be read from Atrias; enter the factor from your bill instead.",
       "invalid_factor": "Enter the factor as your bill prints it: a number from 9 to 13, such as 11,6.",
       "invalid_number": "Type a number with a decimal comma or point, such as 8,25. It cannot be negative or higher than any card prints.",
+      "volume_too_small": "A household uses at least 100 kWh a year. Type the kWh without a thousands separator: 11.280 reads as 11,28 kWh, type 11280.",
       "switch_date_invalid": "The new contract must start after 1 January, after the current contract started and after the last change recorded, and no later than today. A contract that started on 1 January is set in \"Edit settings\" instead.",
       "card_archive_needed": "A contract of this year is with a supplier that publishes its cards as images, which only the project's card archive reads: turn this option on.",
       "eneco_bill_not_a_bill": "Pick the Last yearly bill sensor of the Eneco integration: its other sensors carry no bill.",

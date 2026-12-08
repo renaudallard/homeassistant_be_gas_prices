@@ -1236,13 +1236,25 @@ async def test_a_factor_that_is_not_one_comes_back(hass: HomeAssistant, typed: s
     assert entry.data[CONF_ANNUAL_CONSUMPTION_KWH] == 12000
 
 
-@pytest.mark.parametrize("volume", ["nan", "NaN", float("nan")])
+@pytest.mark.parametrize(
+    ("volume", "error"),
+    [
+        ("nan", "invalid_number"),
+        ("NaN", "invalid_number"),
+        (float("nan"), "invalid_number"),
+        (11.28, "volume_too_small"),
+        (99.9, "volume_too_small"),
+        (0, "volume_too_small"),
+    ],
+)
 async def test_a_yearly_volume_that_is_no_number_comes_back(
-    hass: HomeAssistant, volume: str | float
+    hass: HomeAssistant, volume: str | float, error: str
 ) -> None:
     """The number field holds a value to its bounds, which a NaN passes. The
     frontend sends none, a script calling the flow may: the volume was
-    stored as NaN, and four sensors then failed to be added."""
+    stored as NaN, and four sensors then failed to be added. The field also
+    reads a Belgian thousands dot as a decimal point: 11.280 kWh comes as
+    11.28, under any household's volume."""
     entry = _entry(hass)
     result = await _settings_household(hass, entry)
     user_input = {
@@ -1253,7 +1265,7 @@ async def test_a_yearly_volume_that_is_no_number_comes_back(
     }
     result = await hass.config_entries.options.async_configure(result["flow_id"], user_input)
     assert result["step_id"] == "household"
-    assert result["errors"] == {CONF_ANNUAL_CONSUMPTION_KWH: "invalid_number"}
+    assert result["errors"] == {CONF_ANNUAL_CONSUMPTION_KWH: error}
     schema = result["data_schema"]
     assert schema is not None
     # The entry's own volume is shown again, the rest as entered.
@@ -1262,14 +1274,17 @@ async def test_a_yearly_volume_that_is_no_number_comes_back(
     factor = next(key for key in schema.schema if key == CONF_CONVERSION_FACTOR)
     assert factor.description == {"suggested_value": "11.6"}
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {**user_input, CONF_ANNUAL_CONSUMPTION_KWH: 12000}
+        result["flow_id"], {**user_input, CONF_ANNUAL_CONSUMPTION_KWH: 100}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.data[CONF_ANNUAL_CONSUMPTION_KWH] == 12000
+    assert entry.data[CONF_ANNUAL_CONSUMPTION_KWH] == 100
 
 
+@pytest.mark.parametrize(
+    ("volume", "error"), [("nan", "invalid_number"), (11.28, "volume_too_small")]
+)
 async def test_a_new_entry_is_not_created_on_a_volume_that_is_no_number(
-    hass: HomeAssistant,
+    hass: HomeAssistant, volume: str | float, error: str
 ) -> None:
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -1286,7 +1301,7 @@ async def test_a_new_entry_is_not_created_on_a_volume_that_is_no_number(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         {
-            CONF_ANNUAL_CONSUMPTION_KWH: "nan",
+            CONF_ANNUAL_CONSUMPTION_KWH: volume,
             CONF_CONVERSION_FACTOR: "11,6",
             CONF_CARD_ARCHIVE: False,
             CONF_DAILY_COMPARE: False,
@@ -1294,7 +1309,7 @@ async def test_a_new_entry_is_not_created_on_a_volume_that_is_no_number(
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "household"
-    assert result["errors"] == {CONF_ANNUAL_CONSUMPTION_KWH: "invalid_number"}
+    assert result["errors"] == {CONF_ANNUAL_CONSUMPTION_KWH: error}
 
 
 def _entry(hass: HomeAssistant) -> MockConfigEntry:

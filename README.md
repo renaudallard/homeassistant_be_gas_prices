@@ -394,8 +394,10 @@ runtime dependencies; Home Assistant installs them from the manifest.
    prints, stays as typed. That card has the two lower
    tiers only, so its yearly consumption stops at 150 000 kWh, and a
    measured year past it cannot be priced.
-4. **Household**: your yearly consumption in kWh (it picks the tier and the
-   excise slices until your meter has measured a full year), your meter size
+4. **Household**: your yearly consumption in kWh, without a thousands
+   separator (11280, not 11.280, which the field reads as 11,28 and refuses
+   as under 100 kWh; it picks the tier and the excise slices until your
+   meter has measured a full year), your meter size
    in Brussels, your gas meter (leave blank to use the Energy dashboard's),
    the **conversion factor** printed on your bill (such as 11,6, from 9 to
    13), whether the project's card archive may be

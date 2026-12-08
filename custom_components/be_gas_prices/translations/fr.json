@@ -80,7 +80,7 @@
           "daily_compare": "Comparer tous les contrats chaque jour"
         },
         "data_description": {
-          "annual_consumption_kwh": "En kWh, d'après votre dernière facture annuelle. Utilisée jusqu'à ce que votre compteur de gaz ait une année complète de relevés.",
+          "annual_consumption_kwh": "En kWh, d'après votre dernière facture annuelle, sans séparateur de milliers : 11280, et non 11.280. Utilisée jusqu'à ce que votre compteur de gaz ait une année complète de relevés.",
           "caliber": "Indiqué sur votre compteur de gaz ; la plupart des logements ont un G4 ou un G6. Il détermine une redevance bruxelloise.",
           "gas_meter": "Le capteur qui compte votre consommation de gaz, en m³ ou en kWh. Laissez-le vide pour utiliser celui du tableau de bord Énergie.",
           "conversion_factor": "Le nombre de kWh que vaut un m³ de gaz, indiqué sur votre facture (environ 11 à 12, par exemple 11,6). Laissez-le vide si vous ne l'avez pas : vous choisirez alors votre station de réception de gaz.",
@@ -146,6 +146,7 @@
       "stations_unavailable": "La liste des stations de réception n'a pas pu être lue chez Atrias ; indiquez plutôt le facteur de votre facture.",
       "invalid_factor": "Indiquez le facteur tel qu'il figure sur votre facture : un nombre de 9 à 13, par exemple 11,6.",
       "invalid_number": "Saisissez un nombre avec une virgule ou un point décimal, par exemple 8,25. Il ne peut être ni négatif ni plus élevé que ce qu'une carte indique.",
+      "volume_too_small": "Un ménage consomme au moins 100 kWh par an. Saisissez les kWh sans séparateur de milliers : 11.280 se lit 11,28 kWh, saisissez 11280.",
       "card_archive_needed": "Un contrat de cette année est chez un fournisseur qui publie ses cartes sous forme d'images, que seule l'archive des cartes du projet lit : activez cette option."
     }
   },
@@ -229,7 +230,7 @@
           "daily_compare": "Comparer tous les contrats chaque jour"
         },
         "data_description": {
-          "annual_consumption_kwh": "En kWh, d'après votre dernière facture annuelle. Utilisée jusqu'à ce que votre compteur de gaz ait une année complète de relevés.",
+          "annual_consumption_kwh": "En kWh, d'après votre dernière facture annuelle, sans séparateur de milliers : 11280, et non 11.280. Utilisée jusqu'à ce que votre compteur de gaz ait une année complète de relevés.",
           "caliber": "Indiqué sur votre compteur de gaz ; la plupart des logements ont un G4 ou un G6. Il détermine une redevance bruxelloise.",
           "gas_meter": "Le capteur qui compte votre consommation de gaz, en m³ ou en kWh. Laissez-le vide pour utiliser celui du tableau de bord Énergie.",
           "conversion_factor": "Le nombre de kWh que vaut un m³ de gaz, indiqué sur votre facture (environ 11 à 12, par exemple 11,6). Laissez-le vide si vous ne l'avez pas : vous choisirez alors votre station de réception de gaz.",
@@ -356,6 +357,7 @@
       "stations_unavailable": "La liste des stations de réception n'a pas pu être lue chez Atrias ; indiquez plutôt le facteur de votre facture.",
       "invalid_factor": "Indiquez le facteur tel qu'il figure sur votre facture : un nombre de 9 à 13, par exemple 11,6.",
       "invalid_number": "Saisissez un nombre avec une virgule ou un point décimal, par exemple 8,25. Il ne peut être ni négatif ni plus élevé que ce qu'une carte indique.",
+      "volume_too_small": "Un ménage consomme au moins 100 kWh par an. Saisissez les kWh sans séparateur de milliers : 11.280 se lit 11,28 kWh, saisissez 11280.",
       "switch_date_invalid": "Le nouveau contrat doit commencer après le 1er janvier, après le début du contrat actuel et après le dernier changement enregistré, et au plus tard aujourd'hui. Un contrat commencé le 1er janvier se règle dans « Modifier les paramètres ».",
       "card_archive_needed": "Un contrat de cette année est chez un fournisseur qui publie ses cartes sous forme d'images, que seule l'archive des cartes du projet lit : activez cette option.",
       "eneco_bill_not_a_bill": "Choisissez le capteur Dernière facture annuelle de l'intégration Eneco : ses autres capteurs ne portent aucune facture.",
