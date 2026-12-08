@@ -734,3 +734,45 @@ async def test_empty_house_cards_are_asked_under_the_code_of_their_month() -> No
         )
     assert asked == ["G_EMPTYHOUSE_R_GREY_C_I_36_W_F&monthOffset=1"]
     assert past is not None and past.publication_label == "2026-11"
+
+
+async def test_flow_cards_of_2024_are_asked_under_the_shorter_term() -> None:
+    """Engie serves Flow's cards up to December 2024 under term 12 (36 in
+    Brussels) and 404 under 24, the code of the cards since January 2025."""
+    served = {
+        "G_FLOW_R_GREY_C_I_12_W_F&monthOffset=24": _card("G_FLOW_R_GREY_C_I_12_W_F_202412.pdf"),
+        "G_FLOW_R_GREY_C_I_24_W_F&monthOffset=15": _card(_FLOW_2509),
+    }
+    asked: list[str] = []
+
+    async def _fake_pdf(session: object, url: str, **kwargs: object) -> str:
+        key = url.split("document=")[1].split("&segment=")[0]
+        asked.append(key)
+        if key in served:
+            return served[key]
+        raise ExtractorError(f"HTTP 404 fetching {url}")
+
+    with (
+        freeze_time(datetime(2026, 12, 8, 11)),
+        patch.object(engie, "fetch_pdf_text", _fake_pdf),
+    ):
+        december = await engie.fetch_for_month(
+            AsyncMock(), "engie_flow", REGION_WALLONIA, date(2024, 12, 1)
+        )
+        september = await engie.fetch_for_month(
+            AsyncMock(), "engie_flow", REGION_WALLONIA, date(2025, 9, 1)
+        )
+    assert asked == [
+        "G_FLOW_R_GREY_C_I_12_W_F&monthOffset=24",
+        "G_FLOW_R_GREY_C_I_24_W_F&monthOffset=15",
+    ]
+    assert december is not None and december.publication_label == "2024-12"
+    assert september is not None and september.publication_label == "2025-09"
+    energy = december.energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.index == "ZTPDAM"
+    assert energy.price == pytest.approx(0.06144)
+    assert energy.yearly_fixed_fee == pytest.approx(43.0)
+    assert energy.factor == pytest.approx(0.001 * 1.06)
+    assert energy.base == pytest.approx(0.01427 * 1.06)
+    assert set(december.dsos) == {DSO_ORES, DSO_RESA}

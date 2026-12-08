@@ -156,7 +156,15 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
         {"V": "12", "W": "12", "B": "36"},
     ),
     _ContractDef(
-        "engie_flow", "Engie Flow", "indexed", "FLOW", "I", {"V": "24", "W": "24", "B": "48"}
+        "engie_flow",
+        "Engie Flow",
+        "indexed",
+        "FLOW",
+        "I",
+        {"V": "24", "W": "24", "B": "48"},
+        # The cards up to December 2024 are served under the shorter term
+        # only; from January to September 2025 both codes serve the same card.
+        renumbered=(date(2025, 1, 1), {"V": "12", "W": "12", "B": "36"}),
     ),
     _ContractDef(
         "engie_direct_online",

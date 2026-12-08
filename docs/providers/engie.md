@@ -23,6 +23,13 @@ Tests: `tests/test_engie.py`, fixtures in `tests/fixtures/engie/`.
   each region had before, and every card is asked under its own month's:
   `fetch` takes Home Assistant's date, which is also the day the card
   archive replays a card at, and `fetch_for_month` the month asked.
+  Flow's cards up to December 2024 are filed under `12` (`36` in
+  Brussels) and answer 404 under `24` (`48`); from January to September
+  2025 both codes serve the same card, so Flow carries `renumbered` too,
+  from January 2025.
+- The cards before April 2024 print the excise in rows the reader does
+  not find and are refused, whatever the product (Flow and EASY Variable
+  in Wallonia, March 2024).
 - Engie's prices page (`/fr/energie/electricite-gaz/prix-conditions/`)
   links every residential card through the endpoint, so it names every
   current code; the extractor builds the codes itself.
@@ -198,3 +205,5 @@ Billed as printed:
   the November 2026 card under `36`: the current card, a past month on
   each side of the change, and a card read in October asked again where
   it was read.
+- Flow's December 2024 card asked under `12` and its September 2025 card
+  under `24`, the December card read in full.
