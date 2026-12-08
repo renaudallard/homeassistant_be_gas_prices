@@ -25,19 +25,29 @@
 
 """The two helpers a formula reader checks its figures with: the unit its
 card states for them, and the price its formula gives back. And the HTML
-table reader."""
+table reader and the row matcher."""
 
 from __future__ import annotations
 
+import random
 import re
 import time
+from difflib import SequenceMatcher
 
 import pytest
 
+from custom_components.be_gas_prices.const import DSO_FLUVIUS_ANTWERPEN
+from custom_components.be_gas_prices.providers import _parse, dots
+from custom_components.be_gas_prices.providers._network import (
+    FLUVIUS_LABELS,
+    ORES_LABELS,
+    read_dsos,
+)
 from custom_components.be_gas_prices.providers._parse import (
     finite_number,
     formula_gives,
     html_rows,
+    matching_row,
     stated_unit,
     to_float,
 )
@@ -221,3 +231,65 @@ def test_a_crafted_table_is_read_in_time_linear_in_it(page: str, rows: list[list
     started = time.monotonic()
     assert html_rows(page) == rows
     assert time.monotonic() - started < 1.0
+
+
+def _likest(rows: list[tuple[str, list[str]]], label: str) -> list[str] | None:
+    """The row table_row took before it tried the cheap bounds first."""
+    best: tuple[float, list[str]] | None = None
+    for row_label, cells in rows:
+        score = SequenceMatcher(None, row_label, label.lower()).ratio()
+        if score >= 0.82 and (best is None or score > best[0]):
+            best = (score, cells)
+    return None if best is None else best[1]
+
+
+def test_the_likest_row_is_the_one_a_full_likeness_finds() -> None:
+    """The cheap bounds of the likeness only spare working it out in full:
+    over labels misspelt a few letters each way, ties included, the row
+    taken is the one the likeness alone took."""
+    rng = random.Random(59)
+    labels = [*FLUVIUS_LABELS, *ORES_LABELS]
+    for _ in range(2000):
+        label = rng.choice(labels)
+        rows = []
+        for index in range(rng.randrange(1, 12)):
+            letters = list(rng.choice([label, *labels]).lower())
+            for _ in range(rng.randrange(5)):
+                at = rng.randrange(len(letters))
+                if rng.random() < 0.5:
+                    del letters[at]
+                else:
+                    letters.insert(at, rng.choice("aeiou -()"))
+            rows.append(("".join(letters), [str(index)]))
+        rows += rng.sample(rows, rng.randrange(len(rows)))
+        assert matching_row(rows, label) == _likest(rows, label)
+
+
+def test_a_table_is_split_once_and_likened_in_full_only_where_a_row_may_win(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Dots reads its eight Fluvius rows on the event loop, and split the
+    text and likened each row to each label in full: a crafted card of
+    100 000 characters held it 1,8 s on a Raspberry Pi. The text is split
+    once, and a row is likened in full only where the cheap upper bounds of
+    the likeness let it beat the best row so far."""
+    split: list[str] = []
+    likened: list[float] = []
+    split_row = _parse.split_row
+    ratio = SequenceMatcher.ratio
+
+    def splitting(line: str) -> tuple[str, list[str]]:
+        split.append(line)
+        return split_row(line)
+
+    def likening(matcher: SequenceMatcher[str]) -> float:
+        likened.append(ratio(matcher))
+        return likened[-1]
+
+    monkeypatch.setattr(_parse, "split_row", splitting)
+    monkeypatch.setattr(SequenceMatcher, "ratio", likening)
+    text = "Fluvius Antwerp 1 2 3 4 5 6 7 8\n" * 3000
+    dsos = read_dsos(text, FLUVIUS_LABELS, dots._COLUMNS, supplier="Acme")
+    assert list(dsos) == [DSO_FLUVIUS_ANTWERPEN]
+    assert len(split) == 3000
+    assert len(likened) <= len(FLUVIUS_LABELS)

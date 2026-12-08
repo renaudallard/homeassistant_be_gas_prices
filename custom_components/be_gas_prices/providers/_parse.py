@@ -398,18 +398,31 @@ def table_row(
     A wrong row is worse than no row, so the caller raises where the card
     promises one.
     """
+    return matching_row(table_rows(text, columns, after=after, before=before), label, threshold)
+
+
+def table_rows(
+    text: str,
+    columns: int | None = None,
+    *,
+    after: str | None = None,
+    before: str | None = None,
+) -> list[tuple[str, list[str]]]:
+    """Each row :func:`table_row` may take, as its label in lower case and
+    its cells, for a caller looking up several labels in one table to split
+    the text once."""
     body = text
     if after is not None:
         start = body.find(after)
         if start < 0:
-            return None
+            return []
         body = body[start + len(after) :]
     if before is not None:
         end = body.find(before)
         if end >= 0:
             body = body[:end]
 
-    best: tuple[float, list[str]] | None = None
+    rows: list[tuple[str, list[str]]] = []
     lines = body.splitlines()
     for index, line in enumerate(lines):
         row_label, cells = split_row(line)
@@ -421,7 +434,29 @@ def table_row(
             previous_label, previous_cells = split_row(lines[index - 1])
             if not previous_cells:
                 row_label = previous_label
-        score = SequenceMatcher(None, row_label.lower(), label.lower()).ratio()
-        if score >= threshold and (best is None or score > best[0]):
-            best = (score, cells)
-    return None if best is None else best[1]
+        rows.append((row_label.lower(), cells))
+    return rows
+
+
+def matching_row(
+    rows: list[tuple[str, list[str]]], label: str, threshold: float = 0.82
+) -> list[str] | None:
+    """The cells of the first of ``rows``, as :func:`table_rows` gives them,
+    whose label reads most as ``label``, at least ``threshold`` alike, or
+    None. Each row's quick upper bounds of the likeness are tried before the
+    likeness itself, which is what costs: a crafted Dots card of 100 000
+    characters held the event loop 1,8 s on a Raspberry Pi, and 0,2 s once
+    so, its text split once (0,4 s with each label's letters shuffled, which
+    the bounds let through)."""
+    matcher = SequenceMatcher(None, "", label.lower())
+    best: list[str] | None = None
+    best_score = -1.0
+    for row_label, cells in rows:
+        matcher.set_seq1(row_label)
+        for measure in (matcher.real_quick_ratio, matcher.quick_ratio, matcher.ratio):
+            score = measure()
+            if score < threshold or score <= best_score:
+                break
+        else:
+            best, best_score = cells, score
+    return best

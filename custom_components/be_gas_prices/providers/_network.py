@@ -65,7 +65,7 @@ from ..const import (
     TIER_T2,
     TIER_T3,
 )
-from ._parse import cell_value, table_row, to_float
+from ._parse import cell_value, matching_row, table_rows, to_float
 from .base import DsoOverlay, DsoTier, ExtractorError
 
 # Column roles a DSO table can carry. Proportional terms and transport are
@@ -194,8 +194,9 @@ def read_dsos(
     decides with :func:`require_region` whether that is a gap.
     """
     found: dict[str, DsoOverlay] = {}
+    rows = table_rows(text, len(columns), after=after, before=before)
     for label, key in labels.items():
-        cells = table_row(text, label, len(columns), after=after, before=before)
+        cells = matching_row(rows, label)
         if cells is None:
             continue
         overlay = dso_overlay(
