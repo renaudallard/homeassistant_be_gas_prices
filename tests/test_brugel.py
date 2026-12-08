@@ -12,9 +12,10 @@ import pytest
 
 from custom_components.be_gas_prices import brugel
 from custom_components.be_gas_prices.providers._pdf_render import extract_pdf_text
-from custom_components.be_gas_prices.providers.base import SheetNetwork
+from custom_components.be_gas_prices.providers.base import ExtractorError, SheetNetwork
 
 _SHEET_2026 = (Path(__file__).parent / "fixtures" / "brugel" / "gaz_2026.pdf").read_bytes()
+_SHEET_2027 = (Path(__file__).parent / "fixtures" / "brugel" / "gaz_2027.pdf").read_bytes()
 _GRID = (Path(__file__).parent / "fixtures" / "brugel" / "grille_2025_2029.pdf").read_bytes()
 
 
@@ -214,6 +215,52 @@ async def test_the_years_sheet_is_read_and_the_year_before_stands_in() -> None:
     session.asked.clear()
     await brugel.ensure_network(session, 2027)
     assert session.asked == [], "the backoff did not hold"
+
+
+_NOTYPE = "https://brugel.brussels/publication/document/notype/2026/fr/Tarif-distribution-"
+
+
+class _NamedSession(_Session):
+    """Brugel's 2027 sheet filed under the name in lower case, and the
+    status the name in capitals answers."""
+
+    def __init__(self, capitals: int) -> None:
+        super().__init__(_SHEET_2027)
+        self.capitals = capitals
+
+    def get(self, url: str, *_a: object, **_k: object) -> _Response:
+        self.asked.append(url)
+        if url == f"{_NOTYPE}gaz-2027.pdf":
+            return _Response(self.body)
+        return _Response(b"", self.capitals)
+
+
+@pytest.mark.parametrize("capitals", [404, 410])
+async def test_2027_is_read_under_its_name_in_lower_case(capitals: int) -> None:
+    """2026's sheet is "Tarif-distribution-Gaz-2026.pdf", 2027's
+    "Tarif-distribution-gaz-2027.pdf": the name in capitals is asked first,
+    then the other where nothing is filed under it."""
+    session: Any = _NamedSession(capitals)
+    terms = await brugel.read_network(session, 2027)
+    assert session.asked == [f"{_NOTYPE}Gaz-2027.pdf", f"{_NOTYPE}gaz-2027.pdf"]
+    assert terms == SheetNetwork(
+        t1_fixed=18.0,
+        t1_proportional=0.0172159,
+        t2_fixed=41.43,
+        t2_proportional=0.0127283,
+        metering_per_year=23.89,
+    )
+
+
+@pytest.mark.parametrize("capitals", [403, 500, 503])
+async def test_a_failure_that_may_pass_is_not_taken_for_the_wrong_name(capitals: int) -> None:
+    """Brugel refusing or failing the name in capitals is no answer that
+    nothing is filed there: it raises, and the tick asks again after the
+    backoff."""
+    session: Any = _NamedSession(capitals)
+    with pytest.raises(ExtractorError, match=f"HTTP {capitals}"):
+        await brugel.read_network(session, 2027)
+    assert session.asked == [f"{_NOTYPE}Gaz-2027.pdf"]
 
 
 async def test_the_sheet_is_read_off_the_event_loop() -> None:

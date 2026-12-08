@@ -31,6 +31,10 @@ a year as one small PDF, "Grille tarifaire - Gaz / Distribution Gaz Année
 
     https://brugel.brussels/publication/document/notype/<year-1>/fr/Tarif-distribution-Gaz-<year>.pdf
 
+the name in lower case from 2027 on, "Tarif-distribution-gaz-2027.pdf". The
+name in capitals is asked first, then the other where nothing is filed under
+it.
+
 2025, the first year of the 2025-2029 period, has no sheet of its own: it is
 the first page of the period's grid, "Grille-tarifaire-2025-2029-Gaz.pdf",
 whose later pages are the following years' figures as first planned, which
@@ -72,7 +76,7 @@ import aiohttp
 from homeassistant.util import dt as dt_util
 
 from .providers._parse import SIGN_CHARS, parse_sign, to_float
-from .providers._pdf import fetch_pdf_bytes, render_in_thread
+from .providers._pdf import fetch_pdf_bytes, is_not_filed_error, render_in_thread
 from .providers._pdf_render import extract_pdf_text
 from .providers.base import ExtractorError, SheetNetwork
 
@@ -80,8 +84,10 @@ _LOGGER = logging.getLogger(__name__)
 
 _URL: Final = (
     "https://brugel.brussels/publication/document/notype/{published}"
-    "/fr/Tarif-distribution-Gaz-{year}.pdf"
+    "/fr/Tarif-distribution-{name}-{year}.pdf"
 )
+# 2026's sheet is filed under the first, 2027's under the second.
+_NAMES: Final = ("Gaz", "gaz")
 # The years read off the period's grid, none having a sheet of its own.
 # 2024's sheet is published as page images and is not read: holding 2023's
 # instead would have it stand in for 2024.
@@ -160,15 +166,29 @@ async def ensure_network(session: aiohttp.ClientSession, year: int) -> None:
 async def read_network(session: aiohttp.ClientSession, year: int) -> SheetNetwork | None:
     """The year's network as its sheet gives it, or ``None`` where it does
     not read. Raises where the sheet is not served or is not a PDF."""
-    url = _GRID_URLS.get(year) or _URL.format(published=year - 1, year=year)
-    payload = await fetch_pdf_bytes(session, url, timeout=_TIMEOUT)
-    text = await render_in_thread(extract_pdf_text, payload)
+    text = await render_in_thread(extract_pdf_text, await _fetch_sheet(session, year))
     section = year_section(text, year)
     if section is None:
         return None
     # Off the event loop too: the text is the sheet's to make as long as it
     # likes.
     return await asyncio.to_thread(parse_network, section)
+
+
+async def _fetch_sheet(session: aiohttp.ClientSession, year: int) -> bytes:
+    """The year's sheet, under the first of its names something is filed
+    under. Raises where none is, or on any other failure, which may pass and
+    is not taken for the name being wrong."""
+    if year in _GRID_URLS:
+        return await fetch_pdf_bytes(session, _GRID_URLS[year], timeout=_TIMEOUT)
+    *first, last = (_URL.format(published=year - 1, name=name, year=year) for name in _NAMES)
+    for url in first:
+        try:
+            return await fetch_pdf_bytes(session, url, timeout=_TIMEOUT)
+        except ExtractorError as err:
+            if not is_not_filed_error(str(err)):
+                raise
+    return await fetch_pdf_bytes(session, last, timeout=_TIMEOUT)
 
 
 def year_section(text: str, year: int) -> str | None:

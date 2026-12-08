@@ -209,7 +209,8 @@ against what the cards print for the DSO (see
   card's figures. Only `bill_cost` reaches 2024, until 31 December 2026.
 - **Brussels** (`brugel.py`): Brugel's final sheet,
   `https://brugel.brussels/publication/document/notype/<year-1>/fr/Tarif-distribution-Gaz-<year>.pdf`,
-  "prix hors TVA": the "X = EUR / an" and "Y = EUR / kWh" rows, every row in
+  or `...-gaz-<year>.pdf` as 2027's is named, asked where nothing (404 or
+  410) is filed under the first, "prix hors TVA": the "X = EUR / an" and "Y = EUR / kWh" rows, every row in
   EUR / kWh below them, and the "Comptage YMR" term of a yearly-read meter,
   its text read in a worker thread, a figure starting where a number does.
   The "X = EUR / an" row and each row in EUR / kWh are read off the cells
