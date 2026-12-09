@@ -80,7 +80,8 @@ captured and no supplier contacted, and rewritten where the parse came out
 differently. A card whose text other readers, render code or OCR engine made
 is read again from its kept bytes, so a render fix, a reader upgrade and a
 new glyph library reach them as well. ``--removed-rows FILE`` lists the rows
-the replay removed and ``--ocr-failures FILE`` the cards the OCR engine could
+the replay removed, ``--unreplayable FILE`` those it could not replay but the
+ones known to be so, and ``--ocr-failures FILE`` the cards the OCR engine could
 not read, a removed row read off an image among them, for the workflow to
 file.
 
@@ -97,7 +98,7 @@ what reports the suppliers.
 Usage:
     python scripts/archive_cards.py --out tmp/archive [--pdfs tmp/pdfs]
         [--only engie ...] [--backfill 12] [--reparse] [--index-only]
-        [--ocr-failures FILE] [--removed-rows FILE]
+        [--ocr-failures FILE] [--removed-rows FILE] [--unreplayable FILE]
         [--pdf-base-url https://github.com/<owner>/be_price_cards/releases/download]
         [--archive-base-url https://github.com/<owner>/be_price_cards/blob/main/gas]
 """
@@ -118,7 +119,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import aiohttp
 from freezegun import freeze_time
@@ -1396,6 +1397,28 @@ def _forget_named_fees() -> None:
     frank._NAMED_FEES.clear()
 
 
+def _row_label(path: Path) -> str:
+    """How the walk names a stored row: supplier/contract/region/month."""
+    return "/".join((*path.parts[-4:-1], path.stem))
+
+
+# Rows the replay cannot replay by design, left out of what is filed (the
+# owner's choice): Dots read its cards off a page before November 2026 and
+# off an API since, which an offline replay cannot answer, so these rows stay
+# as read.
+_KNOWN_UNREPLAYABLE: Final = frozenset(
+    {
+        "dots/dots_connect_digital/flanders/2026-09",
+        "dots/dots_connect_digital/flanders/2026-10",
+    }
+)
+
+
+def unreplayable_to_file(lines: Iterable[str]) -> list[str]:
+    """The rows the replay could not replay, less those known to be so."""
+    return [line for line in lines if line.partition(":")[0] not in _KNOWN_UNREPLAYABLE]
+
+
 async def _replay_row(
     path: Path,
     registry: dict[str, SupplierExtractor],
@@ -1413,7 +1436,7 @@ async def _replay_row(
     """
     out = cards.archive
     supplier, contract, region = path.parts[-4:-1]
-    label = f"{supplier}/{contract}/{region}/{path.stem}"
+    label = _row_label(path)
     row = _read_row(path)
     extractor = registry.get(supplier)
     if row is None or extractor is None:
@@ -1548,7 +1571,7 @@ async def _replay_all(
         try:
             date.fromisoformat(day)
         except ValueError:
-            summary.unreplayable.extend(f"{path}: no capture day" for path in paths)
+            summary.unreplayable.extend(f"{_row_label(path)}: no capture day" for path in paths)
             continue
         # Ticking, so the loop's own timers and the render threads keep
         # working; the date stays the capture day for the seconds this takes.
@@ -1849,6 +1872,13 @@ def main() -> int:
         help="write the rows the replay removed to FILE, one a line with the reason",
     )
     parser.add_argument(
+        "--unreplayable",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="write the rows the replay could not replay, but those known to be so, to FILE",
+    )
+    parser.add_argument(
         "--index-only",
         action="store_true",
         help="only rewrite the coverage sheets from what is on disk; no fetch",
@@ -1879,6 +1909,8 @@ def main() -> int:
         _write_lines(args.ocr_failures, summary.ocr_failed)
     if args.removed_rows is not None:
         _write_lines(args.removed_rows, summary.refused)
+    if args.unreplayable is not None:
+        _write_lines(args.unreplayable, unreplayable_to_file(summary.unreplayable))
     return 0 if summary.stored or summary.unchanged else 1
 
 

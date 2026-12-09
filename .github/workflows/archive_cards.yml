@@ -142,6 +142,7 @@ jobs:
           --backfill "$BACKFILL"
           --ocr-failures tmp/ocr/ocr_failed.txt
           --removed-rows tmp/ocr/removed.txt
+          --unreplayable tmp/ocr/unreplayable.txt
           ${REPARSE:+"$REPARSE"}
 
       - name: Find glyphs the OCR library has not learnt
@@ -217,6 +218,7 @@ jobs:
             tmp/ocr/ocr_failed.txt
             tmp/ocr/unlearnt.txt
             tmp/ocr/removed.txt
+            tmp/ocr/unreplayable.txt
           if-no-files-found: error
           retention-days: 3
 
@@ -339,6 +341,36 @@ jobs:
             --title "[archive-cards] the replay removed rows" \
             --body removed_body.md \
             --fingerprint removed_fingerprint.txt \
+            --workflow .github/workflows/archive_cards.yml
+
+      - name: Report rows the replay could not replay
+        # Such a row stays as it was read, so a parser fix never reaches it
+        # and nothing else says so: the rows known to be so by design are
+        # left out by the script. The same rows posted once a week at most.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -s tmp/ocr/unreplayable.txt ] || exit 0
+          {
+            echo "## Rows the replay could not replay"
+            echo
+            echo "Each row stays as it was read until it can be parsed again. Each"
+            echo "line is the row and the reason:"
+            echo
+            echo '```'
+            # A hundred lines keep the body under GitHub's limit on an issue.
+            tr '\r' ' ' < tmp/ocr/unreplayable.txt | head -n 100 | sed 's/^/- /'
+            echo '```'
+            total=$(wc -l < tmp/ocr/unreplayable.txt)
+            [ "$total" -le 100 ] || echo "And $((total - 100)) more, in the walk's log."
+          } > unreplayable_body.md
+          cut -d ':' -f 1 tmp/ocr/unreplayable.txt | sort -u > unreplayable_fingerprint.txt
+          bash scripts/file_ci_issue.sh \
+            --label archive-cards-unreplayable \
+            --title "[archive-cards] the replay could not replay rows" \
+            --body unreplayable_body.md \
+            --fingerprint unreplayable_fingerprint.txt \
             --workflow .github/workflows/archive_cards.yml
 
   keep:

@@ -2128,6 +2128,7 @@ def test_the_glyph_check_cannot_hold_the_hand_over() -> None:
         ("Report cards the OCR could not read", "ocr_failed.txt"),
         ("Report glyphs the OCR library has not learnt", "unlearnt.txt"),
         ("Report rows the replay removed", "removed.txt"),
+        ("Report rows the replay could not replay", "unreplayable.txt"),
     ],
 )
 def test_the_walk_s_lists_stay_in_their_code_block(tmp_path: Path, step: str, listed: str) -> None:
@@ -2297,7 +2298,12 @@ async def test_an_ocr_reading_served_from_the_memo_is_listed_too(
 
 
 @pytest.mark.parametrize(
-    ("option", "listed"), [("--ocr-failures", "ocr_failed"), ("--removed-rows", "refused")]
+    ("option", "listed"),
+    [
+        ("--ocr-failures", "ocr_failed"),
+        ("--removed-rows", "refused"),
+        ("--unreplayable", "unreplayable"),
+    ],
 )
 def test_main_writes_its_lists_one_a_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, option: str, listed: str
@@ -2471,6 +2477,70 @@ def test_the_rows_the_replay_removed_are_filed_by_the_ocr_job(tmp_path: Path) ->
     )
     # Nothing removed, nothing filed.
     (work / "tmp" / "ocr" / "removed.txt").write_text("")
+    (work / "filed_label.txt").unlink()
+    subprocess.run(["bash", "-e", "-c", report["run"]], cwd=work, check=True)
+    assert not (work / "filed_label.txt").exists()
+
+
+def test_the_rows_known_not_to_replay_are_left_out_of_the_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dots's rows read off its page before November 2026 cannot be replayed
+    offline by design, and stay out of what is filed; any other row is
+    listed, a row with no capture day under its row label too."""
+    known = "dots/dots_connect_digital/flanders/2026-09: ExtractorError: a replay is offline"
+    other = "dots/dots_connect_digital/flanders/2026-11: ExtractorError: a replay is offline"
+    assert ac.unreplayable_to_file([known, other]) == [other]
+    path = tmp_path / "cards" / "acme" / "acme_fix" / "wallonia" / "2026-09.json"
+    assert ac._row_label(path) == "acme/acme_fix/wallonia/2026-09"
+    summary = ac._Summary(stored=1, unreplayable=[known, other])
+
+    async def archive(_out: Path, **_kwargs: Any) -> Any:
+        return summary
+
+    report = tmp_path / "unreplayable.txt"
+    monkeypatch.setattr(ac, "archive", archive)
+    argv = ["archive_cards.py", "--out", str(tmp_path), "--unreplayable", str(report)]
+    monkeypatch.setattr(sys, "argv", argv)
+    assert ac.main() == 0
+    assert report.read_text() == other + "\n"
+
+
+def test_the_rows_the_replay_could_not_replay_are_filed_by_the_ocr_job(tmp_path: Path) -> None:
+    """Handed over beside the removed rows and filed the same way, under a
+    label of their own; past a hundred rows the body names how many more."""
+    jobs = _archive_jobs()
+    store = next(s for s in jobs["walk"]["steps"] if s.get("id") == "store")
+    assert "--unreplayable tmp/ocr/unreplayable.txt" in store["run"]
+    handed = next(s for s in jobs["walk"]["steps"] if s.get("with", {}).get("name") == "walk-ocr")
+    assert "tmp/ocr/unreplayable.txt" in handed["with"]["path"].split()
+    report = next(
+        s
+        for s in jobs["ocr"]["steps"]
+        if s.get("name") == "Report rows the replay could not replay"
+    )
+    work = tmp_path / "work"
+    (work / "tmp" / "ocr").mkdir(parents=True)
+    listed = work / "tmp" / "ocr" / "unreplayable.txt"
+    listed.write_text(
+        "".join(f"acme/acme_fix/wallonia/{n:04d}-01: no kept copy of card\n" for n in range(103))
+    )
+    (work / "scripts").mkdir()
+    (work / "scripts" / "file_ci_issue.sh").write_text(
+        'while [ $# -gt 0 ]; do case "$1" in\n'
+        '  --label) echo "$2" > filed_label.txt ;;\n'
+        '  --body) cp "$2" filed_body.md ;;\n'
+        '  --fingerprint) cp "$2" filed_fingerprint.txt ;;\n'
+        "esac; shift; done\n"
+    )
+    subprocess.run(["bash", "-e", "-c", report["run"]], cwd=work, check=True)
+    assert (work / "filed_label.txt").read_text() == "archive-cards-unreplayable\n"
+    body = (work / "filed_body.md").read_text()
+    assert body.count("\n- acme/") == 100
+    assert "And 3 more, in the walk's log." in body
+    assert len((work / "filed_fingerprint.txt").read_text().splitlines()) == 103
+    # Nothing listed, nothing filed.
+    listed.write_text("")
     (work / "filed_label.txt").unlink()
     subprocess.run(["bash", "-e", "-c", report["run"]], cwd=work, check=True)
     assert not (work / "filed_label.txt").exists()
