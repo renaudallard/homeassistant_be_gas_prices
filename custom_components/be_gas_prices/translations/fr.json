@@ -49,14 +49,14 @@
               "contract_end_date": "Date de fin du contrat",
               "ytd_from_contract_start": "Compter le coût de cette année depuis le début du contrat",
               "signed_rate": "Saisir les chiffres de mon contrat",
-              "remove_dates": "Supprimer la date de la carte tarifaire et la date de fin"
+              "remove_dates": "Supprimer les dates"
             },
             "data_description": {
               "tariff_card_date": "Le jour de votre signature, quand votre carte n'est pas celle du mois où la fourniture a commencé. Elegant réédite sa carte fixe en cours de mois, les cartes fixes de Bolt et d'OCTA+ ont changé à la mi-mars 2026, les cartes variables de Bolt le 22 juin 2026 et celles d'EnergyVision le 2 mars et le 10 novembre 2026 : le jour choisit alors laquelle. Un renouvellement chez TotalEnergies suit la carte de trois mois plus tôt : indiquez un jour de ce mois.",
               "contract_end_date": "Sert seulement à un rappel de renouvellement.",
               "ytd_from_contract_start": "Désactivé : le coût courant et la consommation de l'année commencent au 1er janvier. Activé : ils commencent à la date de début du contrat quand elle est plus tardive.",
               "signed_rate": "Pour un contrat dont le prix diffère de la carte du fournisseur, ou dont la carte est introuvable. L'étape suivante les demande.",
-              "remove_dates": "Un champ de date ne peut pas être vidé : activez ceci pour supprimer les deux dates à l'enregistrement."
+              "remove_dates": "Un champ de date ne peut pas être vidé : activez ceci pour supprimer la date de début du contrat, la date de la carte tarifaire et la date de fin à l'enregistrement."
             }
           }
         }
@@ -199,14 +199,14 @@
               "contract_end_date": "Date de fin du contrat",
               "ytd_from_contract_start": "Compter le coût de cette année depuis le début du contrat",
               "signed_rate": "Saisir les chiffres de mon contrat",
-              "remove_dates": "Supprimer la date de la carte tarifaire et la date de fin"
+              "remove_dates": "Supprimer les dates"
             },
             "data_description": {
               "tariff_card_date": "Le jour de votre signature, quand votre carte n'est pas celle du mois où la fourniture a commencé. Elegant réédite sa carte fixe en cours de mois, les cartes fixes de Bolt et d'OCTA+ ont changé à la mi-mars 2026, les cartes variables de Bolt le 22 juin 2026 et celles d'EnergyVision le 2 mars et le 10 novembre 2026 : le jour choisit alors laquelle. Un renouvellement chez TotalEnergies suit la carte de trois mois plus tôt : indiquez un jour de ce mois.",
               "contract_end_date": "Sert seulement à un rappel de renouvellement.",
               "ytd_from_contract_start": "Désactivé : le coût courant et la consommation de l'année commencent au 1er janvier. Activé : ils commencent à la date de début du contrat quand elle est plus tardive.",
               "signed_rate": "Pour un contrat dont le prix diffère de la carte du fournisseur, ou dont la carte est introuvable. L'étape suivante les demande.",
-              "remove_dates": "Un champ de date ne peut pas être vidé : activez ceci pour supprimer les deux dates à l'enregistrement."
+              "remove_dates": "Un champ de date ne peut pas être vidé : activez ceci pour supprimer la date de début du contrat, la date de la carte tarifaire et la date de fin à l'enregistrement."
             }
           }
         }

@@ -370,8 +370,9 @@ runtime dependencies; Home Assistant installs them from the manifest.
    the card of three months before it, so give a day of that month), the
    **end date** for a renewal reminder, counting this year's cost from the
    contract start, and a switch to type the figures of your contract when
-   they differ from the card or the card cannot be reached. With either date
-   set, a switch there removes both, since a date field cannot be emptied.
+   they differ from the card or the card cannot be reached. With a date set,
+   a switch there removes the start, tariff card and end dates, since a date
+   field cannot be emptied.
    Picking another supplier or region in the settings empties these dates
    and figures, since the new contract was signed on none of them, except a
    start date on the day of a change of contract recorded this year. That is

@@ -407,7 +407,7 @@ class _FlowSteps:
             given.update(user_input.get(_ADVANCED, {}))
             signed = bool(given.pop(_SIGNED_RATE, False))
             if given.pop(_REMOVE_DATES, False):
-                for key in _DATE_FIELDS[1:]:
+                for key in _DATE_FIELDS:
                     given.pop(key, None)
             stale = self._old_contract_terms(given)
             for key in stale:
@@ -460,7 +460,7 @@ class _FlowSteps:
         has_figures = not no_figures and any(key in self._data for key in MANUAL_RATE_KEYS)
         if not no_figures:
             advanced[vol.Optional(_SIGNED_RATE, default=has_figures)] = BooleanSelector()
-        if any(self._data.get(key) for key in _DATE_FIELDS[1:]):
+        if any(self._data.get(key) for key in _DATE_FIELDS):
             advanced[vol.Optional(_REMOVE_DATES, default=False)] = BooleanSelector()
         # Folded unless the entry already uses one of them.
         folded = not has_figures and not any(self._data.get(key) for key in _ADVANCED_KEYS)

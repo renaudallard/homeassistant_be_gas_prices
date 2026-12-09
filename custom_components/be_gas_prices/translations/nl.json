@@ -49,14 +49,14 @@
               "contract_end_date": "Einddatum contract",
               "ytd_from_contract_start": "De kosten van dit jaar tellen vanaf de start van het contract",
               "signed_rate": "De cijfers van mijn contract invullen",
-              "remove_dates": "De datum van de tariefkaart en de einddatum verwijderen"
+              "remove_dates": "De datums verwijderen"
             },
             "data_description": {
               "tariff_card_date": "De dag waarop je tekende, als je kaart niet die van de maand is waarin de levering begon. Elegant geeft zijn vaste kaart binnen de maand opnieuw uit, de vaste kaarten van Bolt en OCTA+ veranderden half maart 2026, de variabele kaarten van Bolt op 22 juni 2026 en die van EnergyVision op 2 maart en 10 november 2026: de dag bepaalt dan welke. Een verlenging bij TotalEnergies volgt de kaart van drie maanden ervoor: geef een dag van die maand.",
               "contract_end_date": "Dient alleen voor een herinnering aan de verlenging.",
               "ytd_from_contract_start": "Uit: de lopende kosten en het verbruik van dit jaar beginnen op 1 januari. Aan: ze beginnen op de startdatum van het contract als die later valt.",
               "signed_rate": "Voor een contract waarvan de prijs afwijkt van de kaart van de leverancier, of waarvan de kaart niet te vinden is. De volgende stap vraagt ernaar.",
-              "remove_dates": "Een datumveld kan niet leeggemaakt worden: zet dit aan om beide datums bij het opslaan te verwijderen."
+              "remove_dates": "Een datumveld kan niet leeggemaakt worden: zet dit aan om de startdatum van het contract, de datum van de tariefkaart en de einddatum bij het opslaan te verwijderen."
             }
           }
         }
@@ -199,14 +199,14 @@
               "contract_end_date": "Einddatum contract",
               "ytd_from_contract_start": "De kosten van dit jaar tellen vanaf de start van het contract",
               "signed_rate": "De cijfers van mijn contract invullen",
-              "remove_dates": "De datum van de tariefkaart en de einddatum verwijderen"
+              "remove_dates": "De datums verwijderen"
             },
             "data_description": {
               "tariff_card_date": "De dag waarop je tekende, als je kaart niet die van de maand is waarin de levering begon. Elegant geeft zijn vaste kaart binnen de maand opnieuw uit, de vaste kaarten van Bolt en OCTA+ veranderden half maart 2026, de variabele kaarten van Bolt op 22 juni 2026 en die van EnergyVision op 2 maart en 10 november 2026: de dag bepaalt dan welke. Een verlenging bij TotalEnergies volgt de kaart van drie maanden ervoor: geef een dag van die maand.",
               "contract_end_date": "Dient alleen voor een herinnering aan de verlenging.",
               "ytd_from_contract_start": "Uit: de lopende kosten en het verbruik van dit jaar beginnen op 1 januari. Aan: ze beginnen op de startdatum van het contract als die later valt.",
               "signed_rate": "Voor een contract waarvan de prijs afwijkt van de kaart van de leverancier, of waarvan de kaart niet te vinden is. De volgende stap vraagt ernaar.",
-              "remove_dates": "Een datumveld kan niet leeggemaakt worden: zet dit aan om beide datums bij het opslaan te verwijderen."
+              "remove_dates": "Een datumveld kan niet leeggemaakt worden: zet dit aan om de startdatum van het contract, de datum van de tariefkaart en de einddatum bij het opslaan te verwijderen."
             }
           }
         }

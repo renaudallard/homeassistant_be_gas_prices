@@ -809,10 +809,18 @@ async def test_settings_saved_unchanged_keep_the_folded_dates(hass: HomeAssistan
 
 async def test_a_box_removes_the_folded_dates(hass: HomeAssistant) -> None:
     """The frontend's date fields cannot be emptied: the box offered with a
-    folded date stored removes both, and is not stored."""
+    date stored removes the start, tariff card and end dates, and is not
+    stored."""
     entry = _entry(hass)
     result = await _settings_to_contract(hass, entry, REGION_WALLONIA, "engie")
     assert "remove_dates" not in _advanced(result["data_schema"])
+    hass.config_entries.options.async_abort(result["flow_id"])
+    # A start date alone is enough to offer it.
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_CONTRACT_START_DATE: "2026-03-01"}
+    )
+    result = await _settings_to_contract(hass, entry, REGION_WALLONIA, "engie")
+    assert "remove_dates" in _advanced(result["data_schema"])
     hass.config_entries.options.async_abort(result["flow_id"])
     held = {
         CONF_CONTRACT_START_DATE: "2026-03-01",
@@ -840,7 +848,7 @@ async def test_a_box_removes_the_folded_dates(hass: HomeAssistant) -> None:
     )
     result = await _household_options(hass, result["flow_id"])
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.data[CONF_CONTRACT_START_DATE] == "2026-03-01"
+    assert CONF_CONTRACT_START_DATE not in entry.data
     assert CONF_TARIFF_CARD_DATE not in entry.data
     assert CONF_CONTRACT_END_DATE not in entry.data
     assert "remove_dates" not in entry.data
