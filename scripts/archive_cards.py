@@ -1405,11 +1405,16 @@ def _row_label(path: Path) -> str:
 # Rows the replay cannot replay by design, left out of what is filed (the
 # owner's choice): Dots read its cards off a page before November 2026 and
 # off an API since, which an offline replay cannot answer, so these rows stay
-# as read.
+# as read. TotalEnergies' Impact Variable, withdrawn from December 2026, is
+# replayed off the copies kept of each month, and its rows of September to
+# November 2026 hold only the cards read at the live address.
 _KNOWN_UNREPLAYABLE: Final = frozenset(
     {
         "dots/dots_connect_digital/flanders/2026-09",
         "dots/dots_connect_digital/flanders/2026-10",
+        "totalenergies/totalenergies_impact_variable/wallonia/2026-09",
+        "totalenergies/totalenergies_impact_variable/wallonia/2026-10",
+        "totalenergies/totalenergies_impact_variable/wallonia/2026-11",
     }
 )
 

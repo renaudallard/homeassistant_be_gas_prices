@@ -672,7 +672,9 @@ asks for something it never read is left as it was too, and so is the row
 of a contract no longer sold in its region, whose region the parser refuses
 outright. `--unreplayable FILE` lists those rows the replay could not
 replay, but the ones known to be so by design (`_KNOWN_UNREPLAYABLE`, Dots's
-rows read off its page before November 2026), and the workflow files them
+rows read off its page before November 2026 and TotalEnergies Impact's of
+September to November 2026, read at the live address before it was withdrawn),
+and the workflow files them
 under `archive-cards-unreplayable`, the first hundred in the body
 (`test_the_rows_the_replay_could_not_replay_are_filed_by_the_ocr_job`): a
 parser fix never reaches such a row, and the electricity archive held 21 of
