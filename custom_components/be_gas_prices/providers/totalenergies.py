@@ -158,20 +158,26 @@ class _ContractDef:
     kind: TariffKind
     slug: str  # the file name prefix
     regions: frozenset[str] = ALL_REGIONS
+    # The first day TotalEnergies no longer sold it (``Contract.withdrawn``).
+    withdrawn: date | None = None
 
 
-# Every residential gas card the cartes-tarifaires page links. The social
-# tariff is set by the CREG and assigned rather than chosen, so it is not
-# listed; myDrive and myDynamic have no gas card.
+# Every residential gas card the cartes-tarifaires page links, and the one it
+# stopped linking. The social tariff is set by the CREG and assigned rather
+# than chosen, so it is not listed; myDrive and myDynamic have no gas card.
 _CONTRACTS: tuple[_ContractDef, ...] = (
     _ContractDef("totalenergies_gaz_fixed", "Gaz Fixe", "fixed", "GAZ-FIXE"),
     _ContractDef("totalenergies_gaz_variable", "Gaz Variable", "indexed", "GAZ-VARIABLE"),
+    # Last published for November 2026: no December card came, and the
+    # listing stopped linking it between 13 and 15 December 2026, while the
+    # November card stayed up at the live address and as the copy kept.
     _ContractDef(
         "totalenergies_impact_variable",
         "Impact Variable",
         "indexed",
         "IMPACT",
         frozenset({REGION_WALLONIA}),
+        withdrawn=date(2026, 12, 1),
     ),
     _ContractDef("totalenergies_mycomfort_variable", "myComfort Variable", "indexed", "MYCOMFORT"),
     _ContractDef("totalenergies_mycomfort_fixed", "myComfort Fixe", "fixed", "MYCOMFORT-FIXED"),
@@ -203,6 +209,11 @@ def _latest_url(contract: _ContractDef, region: str) -> str:
 async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -> SupplierSnapshot:
     """The configured region's current card for ``contract_id``."""
     contract = _contract(contract_id, region)
+    if contract.withdrawn is not None:
+        raise ExtractorError(
+            f"TotalEnergies withdrew TotalEnergies {contract.product} on "
+            f"{contract.withdrawn:%Y-%m-%d}: only its past cards are read"
+        )
     return await _read(session, contract_id, region, _latest_url(contract, region))
 
 
@@ -606,6 +617,7 @@ EXTRACTOR = SupplierExtractor(
             label=f"TotalEnergies {c.product}",
             kind=c.kind,
             regions=c.regions,
+            withdrawn=c.withdrawn,
         )
         for c in _CONTRACTS
     ),

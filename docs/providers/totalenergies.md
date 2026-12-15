@@ -28,11 +28,18 @@ September 2026 cards all carry 1 September 2026 06:10 to 06:31 GMT.
 |---|---|---|---|---|
 | totalenergies_gaz_fixed | TotalEnergies Gaz Fixe | fixed | GAZ-FIXE | V W B |
 | totalenergies_gaz_variable | TotalEnergies Gaz Variable | indexed (TTF_M_RLP) | GAZ-VARIABLE | V W B |
-| totalenergies_impact_variable | TotalEnergies Impact Variable | indexed (TTF_M_RLP) | IMPACT | W |
+| totalenergies_impact_variable | TotalEnergies Impact Variable | indexed (TTF_M_RLP), withdrawn 2026-12-01 | IMPACT | W |
 | totalenergies_mycomfort_variable | TotalEnergies myComfort Variable | indexed (TTF_M_RLP) | MYCOMFORT | V W B |
 | totalenergies_mycomfort_fixed | TotalEnergies myComfort Fixe | fixed | MYCOMFORT-FIXED | V W B |
 | totalenergies_myessential_variable | TotalEnergies myEssential Variable | indexed (TTF_M_RLP) | MYESSENTIAL | V W B |
 | totalenergies_myessential_fixed | TotalEnergies myEssential Fixe | fixed | MYESSENTIAL-FIXED | V W B |
+
+Impact Variable was last published for November 2026: no December card came,
+and the listing stopped linking it between 13 and 15 December 2026, while its
+November card stayed up at the live address and as the copy kept. It is
+`withdrawn` from 2026-12-01: `fetch` refuses it, so nothing reads the live
+address as current, and the coordinator prices it on its November card, read
+off the card archive or `fetch_for_month`.
 
 The label is the product name as the card heading prints it, after
 "TotalEnergies". The energy price differs by region: the formula's base

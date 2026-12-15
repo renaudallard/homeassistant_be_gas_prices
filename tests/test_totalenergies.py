@@ -693,6 +693,37 @@ async def test_probe_heads_the_latest_card() -> None:
         assert head.call_count == 1
 
 
+def test_impact_is_withdrawn_in_december_2026() -> None:
+    """No December 2026 card came for Impact Variable, and the listing
+    stopped linking it in mid-December, its November card left up."""
+    withdrawn = {
+        c.id: c.withdrawn for c in totalenergies.EXTRACTOR.contracts if c.withdrawn is not None
+    }
+    assert withdrawn == {"totalenergies_impact_variable": date(2026, 12, 1)}
+
+
+async def test_a_withdrawn_product_is_not_fetched_but_its_past_months_are() -> None:
+    """Households on Impact keep its last card: the live address, which still
+    served November's on 15 December 2026, is not read as current, and a past
+    month is still read off the copy kept of it."""
+    text = _card("IMPACT_GAS_WAL_FR.pdf")
+    with (
+        freeze_time(datetime(2026, 12, 15, 12)),
+        patch.object(totalenergies, "fetch_pdf_text_layout", AsyncMock(return_value=text)) as got,
+    ):
+        with pytest.raises(
+            ExtractorError,
+            match="TotalEnergies withdrew TotalEnergies Impact Variable on 2026-12-01",
+        ):
+            await totalenergies.fetch(AsyncMock(), "totalenergies_impact_variable", REGION_WALLONIA)
+        got.assert_not_called()
+        snap = await totalenergies.fetch_for_month(
+            AsyncMock(), "totalenergies_impact_variable", REGION_WALLONIA, date(2026, 9, 1)
+        )
+    assert got.call_args.args[1] == _ARCHIVE + "2026_9_IMPACT_GAS_WAL_FR.pdf"
+    assert snap is not None and snap.publication_label == "2026-09"
+
+
 async def test_fetch_for_month_asks_for_the_unpadded_month() -> None:
     text = _card("2026_8_MYCOMFORT_GAS_WAL_FR.pdf")
     with (
