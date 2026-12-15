@@ -693,6 +693,44 @@ async def test_probe_heads_the_latest_card() -> None:
         assert head.call_count == 1
 
 
+@pytest.mark.parametrize(
+    ("region", "code", "printed", "base", "fixed"),
+    [
+        (REGION_FLANDERS, "VL", 0.1018, 0.684, 0.0889),
+        (REGION_WALLONIA, "WAL", 0.1028, 0.784, 0.0899),
+        (REGION_BRUSSELS, "BXL", 0.1104, 1.5, 0.0975),
+    ],
+)
+def test_mycomfort_smart_cards_of_december_2026(
+    region: str, code: str, printed: float, base: float, fixed: float
+) -> None:
+    """myComfort Smart and Smart Fixe, sold from December 2026: one price,
+    no bands, on the myComfort layout. Each variable card's indicative price
+    is its formula at November's TTF_M_RLP, 88,5 to 88,6 EUR/MWh in all three
+    regions ((10,18 / 1,06 - 0,684) / 0,1007 in Flanders), and neither card
+    is read as the other."""
+    variable = totalenergies.parse_snapshot(
+        "totalenergies_mycomfort_smart", region, _card(f"2026_12_MYCOMFORT-SMART_GAS_{code}_FR.pdf")
+    )
+    energy = variable.energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.price == pytest.approx(printed)
+    assert energy.yearly_fixed_fee == pytest.approx(90.0)
+    assert energy.factor == pytest.approx(0.1007 / 100 * 1.06)
+    assert energy.base == pytest.approx(base / 100 * 1.06)
+    # The factor is per EUR/MWh, so the price less the base solves to it.
+    assert 88.4 < (printed - energy.base) / energy.factor < 88.7
+    assert variable.publication_label == "2026-12"
+    fixed_text = _card(f"2026_12_MYCOMFORT-SMART-FIXED_GAS_{code}_FR.pdf")
+    snap = totalenergies.parse_snapshot("totalenergies_mycomfort_smart_fixed", region, fixed_text)
+    assert snap.energy == FixedRates(price=approx(fixed), yearly_fixed_fee=90.0)
+    assert snap.publication_label == "2026-12"
+    with pytest.raises(ExtractorError):
+        totalenergies.parse_snapshot("totalenergies_mycomfort_smart", region, fixed_text)
+    with pytest.raises(ExtractorError):
+        totalenergies.parse_snapshot("totalenergies_mycomfort_fixed", region, fixed_text)
+
+
 def test_impact_is_withdrawn_in_december_2026() -> None:
     """No December 2026 card came for Impact Variable, and the listing
     stopped linking it in mid-December, its November card left up."""

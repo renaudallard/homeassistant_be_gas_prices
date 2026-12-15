@@ -12,10 +12,10 @@ month:
     https://totalenergies.be/static/marketing-documents/b2c/tariff-card/latest/<SLUG>_GAS_<VL|WAL|BXL>_FR.pdf
 
 It is the electricity pattern with `_ELECTRICITY_` replaced by `_GAS_`. The
-URLs are fixed, so `fetch` builds them and does not read the listing. The
-listing also links `IMPACT_GAS_VL_FR.pdf` and `IMPACT_GAS_BXL_FR.pdf`, but
-both answer 200 with an HTML page (a soft 404), as does any card that does
-not exist. `fetch_pdf_text_layout` refuses them by their magic bytes.
+URLs are fixed, so `fetch` builds them and does not read the listing. Until
+December 2026 the listing also linked `IMPACT_GAS_VL_FR.pdf` and
+`IMPACT_GAS_BXL_FR.pdf`, but both answer 200 with an HTML page (a soft 404),
+as does any card that does not exist. `fetch_pdf_text_layout` refuses them by their magic bytes.
 `TARIFF_SOCIAL_GAS_ALL_FR.pdf` is the CREG social tariff and is not
 registered. myDrive and myDynamic have no gas card.
 
@@ -31,6 +31,8 @@ September 2026 cards all carry 1 September 2026 06:10 to 06:31 GMT.
 | totalenergies_impact_variable | TotalEnergies Impact Variable | indexed (TTF_M_RLP), withdrawn 2026-12-01 | IMPACT | W |
 | totalenergies_mycomfort_variable | TotalEnergies myComfort Variable | indexed (TTF_M_RLP) | MYCOMFORT | V W B |
 | totalenergies_mycomfort_fixed | TotalEnergies myComfort Fixe | fixed | MYCOMFORT-FIXED | V W B |
+| totalenergies_mycomfort_smart | TotalEnergies myComfort Smart | indexed (TTF_M_RLP) | MYCOMFORT-SMART | V W B |
+| totalenergies_mycomfort_smart_fixed | TotalEnergies myComfort Smart Fixe | fixed | MYCOMFORT-SMART-FIXED | V W B |
 | totalenergies_myessential_variable | TotalEnergies myEssential Variable | indexed (TTF_M_RLP) | MYESSENTIAL | V W B |
 | totalenergies_myessential_fixed | TotalEnergies myEssential Fixe | fixed | MYESSENTIAL-FIXED | V W B |
 
@@ -41,14 +43,21 @@ November card stayed up at the live address and as the copy kept. It is
 address as current, and the coordinator prices it on its November card, read
 off the card archive or `fetch_for_month`.
 
+myComfort Smart and myComfort Smart Fixe were first uploaded on 14 December
+2026, for December, and print the myComfort layout: one price, no bands (the
+electricity cards of the same names price three bands of hours, which is why
+the electricity integration does not register them). In December 2026 Smart
+costs 0.1007 * TTF_M_RLP + 0.684 in Flanders, 0.784 in Wallonia and 1.5 in
+Brussels, and Smart Fixe 8,89 / 8,99 / 9,75 c€/kWh, both with a 90 EUR fee.
+
 The label is the product name as the card heading prints it, after
 "TotalEnergies". The energy price differs by region: the formula's base
 (0.704 in Wallonia, 0.604 in Flanders and 1.42 in Brussels on myComfort
 Variable in September 2026) and the fixed price (8,45 / 8,35 / 9,21 on
 myComfort Fixe). The region's own card is therefore read.
 
-Each card of a one-year product (Gaz Fixe, Gaz Variable, Impact, myComfort
-and myComfort Fixe) applies to the contracts signed in its month and to
+Each card of a one-year product (Gaz Fixe, Gaz Variable, Impact, myComfort,
+myComfort Fixe, myComfort Smart and Smart Fixe) applies to the contracts signed in its month and to
 those renewed three months later: "Ces conditions sont applicables aux
 nouveaux contrats pour une durée d'un an établis en octobre 2026 et aux
 contrats renouvelés en janvier 2027". The myEssential contracts are open
@@ -219,7 +228,8 @@ Where the archive starts (checked on the Walloon cards on 2026-09-29):
 
 - the my* products from `2025_10` (`2025_9` is a soft 404);
 - Gaz Fixe and Gaz Variable from `2026_3`;
-- Impact from `2026_4`.
+- Impact from `2026_4`;
+- myComfort Smart and Smart Fixe from `2026_12`.
 
 The history page for Wallonia,
 https://totalenergies.be/fr/particuliers/produits-et-services/my-home/electricite-et-gaz/offre-electricite-gaz/historique-des-cartes-tarifaires-wallonie,
@@ -295,8 +305,10 @@ myComfort Variable and myComfort Fixe in Flanders and Brussels), the archived
 `2026_8_MYCOMFORT_GAS_WAL_FR.pdf` and `2026_3_GAZ-VARIABLE_GAS_WAL_FR.pdf`,
 the October 2026 `2026_10_GAZ-VARIABLE_GAS_WAL_FR.pdf` and
 `2026_10_MYESSENTIAL_GAS_WAL_FR.pdf`, the electricity card served as
-`2026_2_MYCOMFORT-FIXED_GAS_WAL_FR.pdf`, the index history PDF and the
-group purchase history PDF of 30 November 2026. The tests pin:
+`2026_2_MYCOMFORT-FIXED_GAS_WAL_FR.pdf`, the December 2026 myComfort Smart and
+Smart Fixe cards of all three regions (`2026_12_MYCOMFORT-SMART*`), the index
+history PDF and the group purchase history PDF of 30 November 2026. The tests
+pin:
 
 - the variable leg on myComfort Wallonia: index, factor, base, formula
   string, indicative price, fee, month and VAT;
@@ -335,4 +347,9 @@ group purchase history PDF of 30 November 2026. The tests pin:
 - `fetch`, `probe` and `fetch_for_month`: the URLs built (unpadded month),
   refusal of another month's card, the transient raise, the soft 404 as no
   card, the Brussels clock at a month boundary, and no request for a future
-  month or an unsold region.
+  month or an unsold region;
+- myComfort Smart and Smart Fixe: price, fee, formula and month in each
+  region, the indicative price at November's TTF_M_RLP, and neither card
+  read as the other or as myComfort Fixe;
+- Impact withdrawn from 2026-12-01: `fetch` refuses it without a download,
+  and a past month is still read off its kept copy.

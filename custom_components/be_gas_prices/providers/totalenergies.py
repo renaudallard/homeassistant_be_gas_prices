@@ -181,6 +181,14 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
     ),
     _ContractDef("totalenergies_mycomfort_variable", "myComfort Variable", "indexed", "MYCOMFORT"),
     _ContractDef("totalenergies_mycomfort_fixed", "myComfort Fixe", "fixed", "MYCOMFORT-FIXED"),
+    # Sold from December 2026, the first card uploaded on 14 December.
+    _ContractDef("totalenergies_mycomfort_smart", "myComfort Smart", "indexed", "MYCOMFORT-SMART"),
+    _ContractDef(
+        "totalenergies_mycomfort_smart_fixed",
+        "myComfort Smart Fixe",
+        "fixed",
+        "MYCOMFORT-SMART-FIXED",
+    ),
     _ContractDef(
         "totalenergies_myessential_variable", "myEssential Variable", "indexed", "MYESSENTIAL"
     ),
