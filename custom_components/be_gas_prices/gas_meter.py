@@ -74,6 +74,12 @@ _COMPILED = frozenset(c.value for c in SensorStateClass)
 _ENERGY_MANAGER_TIMEOUT_S = 10.0
 _ENERGY_MANAGER_LOAD: HassKey[asyncio.Task[Any]] = HassKey("be_gas_prices_energy_manager")
 
+# A change is one sum less another, and on a bucket that did not move it
+# can come out a float step off zero after imported or adjusted statistics
+# (2**-40 near 5000): a thousandth of a litre or a watt hour, in m3 or kWh.
+# Within it a change is the meter standing still.
+_SUM_NOISE = 1e-6
+
 
 class RecorderUnavailable(Exception):
     """A running recorder could not answer, or the meter's unit is unusable."""
@@ -208,7 +214,8 @@ async def daily_changes(
     end: date,
 ) -> dict[date, float]:
     """The meter's change in each local day of [start, end], as recorded, in
-    m3 or kWh by ``kind``: a negative one is kept (:func:`consumption`).
+    m3 or kWh by ``kind``: a negative one is kept (:func:`consumption`),
+    and one within float noise of 0 reads 0 (``_SUM_NOISE``).
 
     Days the recorder holds nothing for are absent. Raises
     :class:`RecorderUnavailable` when a running recorder could not answer;
@@ -309,8 +316,9 @@ async def hourly_changes(
     end: datetime,
 ) -> dict[datetime, float]:
     """The meter's change in each UTC hour of [start, end), as recorded:
-    a negative one is kept, so that a day's hours add up to its change.
-    Raises and returns as :func:`daily_changes` does."""
+    a negative one is kept, so that a day's hours add up to its change,
+    and one within float noise of 0 reads 0. Raises and returns as
+    :func:`daily_changes` does."""
     return await _changes(hass, statistic_id, kind, start, end, "hour")
 
 
@@ -344,5 +352,8 @@ async def _changes(
     for row in stats.get(statistic_id, []):
         change = row.get("change")
         if change is not None:
-            out[datetime.fromtimestamp(row["start"], UTC)] = float(change)
+            value = float(change)
+            out[datetime.fromtimestamp(row["start"], UTC)] = (
+                0.0 if abs(value) <= _SUM_NOISE else value
+            )
     return out

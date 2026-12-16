@@ -312,6 +312,48 @@ async def test_a_meter_that_stood_still_through_an_outage_reads_zero(
     }
 
 
+@pytest.mark.parametrize("noise", [-(2.0**-40), 2.0**-40])
+async def test_a_change_a_float_step_off_zero_reads_zero(
+    recorder_mock: Any, hass: HomeAssistant, noise: float
+) -> None:
+    """Hand readings imported as sums, none from the 2nd to the 4th, and a
+    day back that did not move but whose sum was worked out another way and
+    lands a float step off the last one: it reads 0, so the days it was
+    away are on record at 0 instead of missing behind a restarted sum."""
+    await _zone(hass)
+    start = dt_util.as_utc(dt_util.start_of_local_day(date(2026, 9, 1)))
+    last = 7190.883
+    rows = [
+        StatisticData(start=start + timedelta(hours=12), state=last, sum=last),
+        StatisticData(start=start + timedelta(days=4, hours=12), state=last, sum=last + noise),
+        StatisticData(start=start + timedelta(days=5, hours=12), state=last, sum=last + 3.0),
+    ]
+    async_import_statistics(
+        hass,
+        StatisticMetaData(
+            mean_type=StatisticMeanType.NONE,
+            has_sum=True,
+            name=None,
+            source="recorder",
+            statistic_id=METER,
+            unit_class="volume",
+            unit_of_measurement="m³",
+        ),
+        rows,
+    )
+    await async_wait_recording_done(hass)
+    days = await gas_meter.daily_changes(hass, METER, "volume", date(2026, 9, 1), date(2026, 9, 6))
+    assert days[date(2026, 9, 5)] == 0.0
+    assert gas_meter.spread_outages(days, date(2026, 9, 1)) == {
+        date(2026, 9, 1): pytest.approx(last),
+        **{date(2026, 9, n): 0.0 for n in range(2, 6)},
+        date(2026, 9, 6): pytest.approx(3.0),
+    }
+    back = start + timedelta(days=4)
+    hours = await gas_meter.hourly_changes(hass, METER, "volume", back, back + timedelta(days=1))
+    assert hours == {start + timedelta(days=4, hours=12): 0.0}
+
+
 async def test_an_outage_past_the_purge_reads_negative_and_stays_missing(
     recorder_mock: Any, hass: HomeAssistant, freezer: Any
 ) -> None:
