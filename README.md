@@ -302,6 +302,19 @@ five-minute statistics (`purge_keep_days`, 10 by default) starts its sum
 over and that gas is lost: the days stay missing. The monthly costs keep
 the gas on the day the recorder put it.
 
+Readings imported once or twice a month (a meter history entered by hand)
+are such gaps, and are shared out the same way. With one reading a month
+the rolling year and the projection are `unknown` about half the time: a
+gap that long can miss more days than the rolling year allows, or reach
+back past the sixteen days read ahead. The projection takes last year's
+days for the gas of the days to come, as if the meter records every day
+from now on, which suits a meter that does, its history entered by hand
+or not. While this year's readings are still entered by hand it is off
+both ways: the gas since the last reading is not counted yet, and the gas
+of the last days of December lands on 1 January, in the next year's
+costs. With readings on the 1st and the 16th it reads up to about half a
+December high, with one a month up to about a whole December.
+
 Startup reads no meter. Home Assistant waits on each integration's first
 refresh, with 300 s for all of them together, and a year of meter statistics
 can take seconds on a database on a NAS. So after a restart the cost and
