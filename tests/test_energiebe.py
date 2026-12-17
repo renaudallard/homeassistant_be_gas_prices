@@ -465,6 +465,33 @@ async def test_fetch_for_month_reads_the_archive_row() -> None:
     assert fetched.call_args.args[1].endswith(AUGUST)
 
 
+@pytest.mark.parametrize(
+    ("contract", "month", "card"),
+    [
+        # Each month's Fixed row before its Variable one.
+        ("energiebe_variable", date(2026, 5, 1), "Mei_Tariefkaart_Energie_be_Variabel_NG_Res_"),
+        # Variable before Fixed.
+        ("energiebe_fixed", date(2026, 8, 1), "Augustus_Tariefkaart_Energie_be_Vast_NG_Res_"),
+        # Dynamic, with no gas card, first.
+        ("energiebe_variable", date(2026, 12, 1), "gas_variable_residential_"),
+        ("energiebe_fixed", date(2026, 12, 1), "gas_fixed_residential_"),
+    ],
+)
+async def test_the_archive_row_of_the_contracts_own_product_is_read(
+    contract: str, month: date, card: str
+) -> None:
+    """The archive answered every product on 17 December 2026, whatever
+    tariffType asked, in no fixed order within a month: the row naming the
+    contract's own product is the one read."""
+    listing = fixture_page("energiebe", "tariff-cards_res_2026-12-17.json")
+    with patch.object(energiebe, "fetch_text", AsyncMock(return_value=listing)):
+        url = await energiebe._archive_card_url(
+            AsyncMock(), energiebe._CONTRACTS_BY_ID[contract], month
+        )
+    assert url is not None
+    assert url.rsplit("/", 1)[1].startswith(card)
+
+
 async def test_fetch_for_month_refuses_a_card_for_another_month() -> None:
     listing = fixture_page("energiebe", "tariff-cards_res_Variable.json")
     with (

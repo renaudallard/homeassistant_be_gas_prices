@@ -165,8 +165,14 @@ electricity cards that day.
 
 - https://www.energie.be/api/v1/data/tariff-cards?isProfessional=false&tariffType=Variable
   (or `Fixed`): `tariffCards[]` with `date` "YYYY/MM" and `gasDocument`.
-  34 months, November 2023 to August 2026, published in arrears: the running
-  month is never on it, and a month it does not list is None.
+  34 months, November 2023 to August 2026, published in arrears; a month it
+  does not list is None. On 17 December 2026 it ignored `tariffType` and
+  answered 114 rows, November 2023 to December 2026, the running month
+  included: Dynamic, Fixed and Variable for each month, in no fixed order,
+  each naming its product in `tariffTypeEnumValue`, which the row is
+  matched on. A row without it is taken as the product asked for, as
+  before. The Dynamic rows have no `gasDocument`. A card of the other
+  product is refused all the same, by its title.
 - The cards of January to November 2025 are page images (9 characters of
   text), so `CardNotReadableError`, so None; so are the June and December
   2024 cards checked. The November 2023 card has text but prints a formula
