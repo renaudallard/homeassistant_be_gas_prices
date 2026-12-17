@@ -292,12 +292,15 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
         if user_input is not None:
             self._compare_supplier = user_input[CONF_SUPPLIER]
             return await self.async_step_compare_contract()
-        # The custom supplier has no card of its own to quote, and the social
-        # tariff is for protected households only.
+        # The custom supplier has no card of its own to quote, the social
+        # tariff is for protected households only, and a supplier that no
+        # longer sells any of its products in the region has none to quote
+        # the household into.
         options = [
             o
             for o in _suppliers_for(region)
             if o["value"] not in (SUPPLIER_CUSTOM, SUPPLIER_SOCIAL)
+            and _contracts_for(o["value"], region)
         ]
         schema = vol.Schema({vol.Required(CONF_SUPPLIER): _select(options)})
         return self.async_show_form(step_id="compare", data_schema=schema)
@@ -372,7 +375,9 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
             data_schema=vol.Schema({}),
             description_placeholders={
                 "table": quote_table(
-                    [own] if other is own else sorted((own, other), key=cheapest_first), own=own
+                    [own] if other is own else sorted((own, other), key=cheapest_first),
+                    own=own,
+                    region=self.config_entry.data[CONF_REGION],
                 ),
                 "annual_kwh": f"{self._household().annual_kwh:.0f}",
             },
@@ -435,7 +440,7 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
             step_id="compare_all_result",
             data_schema=vol.Schema({}),
             description_placeholders={
-                "table": quote_table(quotes, own=own),
+                "table": quote_table(quotes, own=own, region=self.config_entry.data[CONF_REGION]),
                 "annual_kwh": f"{self._household().annual_kwh:.0f}",
                 "skipped": str(skipped),
             },
@@ -458,7 +463,7 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
             step_id="compare_all_stored",
             data_schema=vol.Schema({vol.Optional(_PRICE_AGAIN, default=False): BooleanSelector()}),
             description_placeholders={
-                "table": quote_table(quotes, own=own),
+                "table": quote_table(quotes, own=own, region=self.config_entry.data[CONF_REGION]),
                 "annual_kwh": f"{self._household().annual_kwh:.0f}",
                 "day": ranking.day.isoformat(),
             },

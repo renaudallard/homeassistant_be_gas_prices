@@ -218,7 +218,7 @@ async def backfill_prices(
     )
     if early:
         await coordinator.async_fill_month_cards(
-            published_months(early, coordinator.extractor, coordinator.contract)
+            published_months(early, coordinator.extractor, coordinator.contract, coordinator.region)
         )
         # The tick reads this year's network sheet only, and a card taking
         # its network off one prices its kWh on it.

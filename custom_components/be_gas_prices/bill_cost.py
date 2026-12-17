@@ -186,7 +186,9 @@ async def window_cost(
     due = belgian_today()
     due_months = [month for month in months_between(start, end) if card_key_due(month, due)]
     await coordinator.async_fill_month_cards(
-        published_months(due_months, coordinator.extractor, coordinator.contract)
+        published_months(
+            due_months, coordinator.extractor, coordinator.contract, coordinator.region
+        )
         # And the card the contract was signed on, which every month's
         # energy is billed off: a read of it that failed is asked again.
         + signing_keys_due(coordinator._data, coordinator.extractor, due, due_months)

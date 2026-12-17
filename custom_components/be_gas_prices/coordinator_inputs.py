@@ -255,7 +255,7 @@ class _InputsMixin:
         while f"{year}-{month:02d}" < current:
             months.append(f"{year}-{month:02d}")
             year, month = (year + 1, 1) if month == 12 else (year, month + 1)
-        months = published_months(months, self.extractor, self.contract)
+        months = published_months(months, self.extractor, self.contract, self.region)
         due = belgian_today()
         return months + signing_keys_due(self._data, self.extractor, due, months)
 
@@ -286,7 +286,7 @@ class _InputsMixin:
         if self.extractor.id == SUPPLIER_CUSTOM:
             # The typed card is every month's own.
             return self._snapshot
-        last = last_month_sold(self.extractor, self.contract)
+        last = last_month_sold(self.extractor, self.contract, self.region)
         if last is not None and month[:7] > last:
             # No card was published after a withdrawn contract's last one,
             # which bills the months after it, as for an earlier contract.
@@ -383,7 +383,7 @@ class _InputsMixin:
         switched = switch_day(self._data)
         first = "" if switched is None else month_key(switched)
         months = [m for m in months_between(*period) if card_key_due(m, due) and m >= first]
-        return published_months(months, self.extractor, self.contract)[-BILL_MONTHS:]
+        return published_months(months, self.extractor, self.contract, self.region)[-BILL_MONTHS:]
 
     def _bill_rates(self, month: str, signing_not_read: str | None) -> MonthRates | str:
         """What ``month`` is billed on here, for the bill check: its own

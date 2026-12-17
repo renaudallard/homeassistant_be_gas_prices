@@ -158,7 +158,7 @@ def _contracts_for(supplier: str, region: str, *, withdrawn: bool = False) -> li
     return [
         c
         for c in get_extractor(supplier).contracts
-        if region in c.regions and (withdrawn or c.withdrawn is None)
+        if region in c.regions and (withdrawn or c.withdrawn_in(region) is None)
     ]
 
 
@@ -471,7 +471,10 @@ class _FlowSteps:
                     # step's description explains in the user's language.
                     options=[
                         SelectOptionDict(
-                            value=c.id, label=c.label if c.withdrawn is None else f"{c.label} †"
+                            value=c.id,
+                            label=c.label
+                            if c.withdrawn_in(self._data[CONF_REGION]) is None
+                            else f"{c.label} †",
                         )
                         for c in contracts
                     ],

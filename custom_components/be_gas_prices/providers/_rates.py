@@ -76,6 +76,22 @@ class Contract:
     # fetches nothing and keeps pricing on the last card held, and the
     # comparisons leave it out.
     withdrawn: date | None = None
+    # The same date for a region the product left while it is still sold in
+    # the others, as (region, date) pairs: EnergyVision's Goedkope stroom -
+    # Gas left Brussels with the Brusol brand in December 2026. Read through
+    # ``withdrawn_in``, never on its own.
+    withdrawn_regions: tuple[tuple[str, date], ...] = ()
+
+    def withdrawn_in(self, region: str | None) -> date | None:
+        """The first day the supplier no longer sold this product in
+        ``region``: the earlier of its own ``withdrawn`` and the region's in
+        ``withdrawn_regions``, a region left before the product was withdrawn
+        everywhere keeping its own day. A region of None asks for the
+        product's own."""
+        days = [self.withdrawn]
+        if region is not None:
+            days.append(dict(self.withdrawn_regions).get(region))
+        return min((day for day in days if day is not None), default=None)
 
 
 @dataclass(frozen=True, kw_only=True)

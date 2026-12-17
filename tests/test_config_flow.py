@@ -1499,6 +1499,37 @@ async def test_options_compare_quotes_both_contracts(hass: HomeAssistant) -> Non
     assert entry.data[CONF_CONTRACT] == "engie_flow"
 
 
+async def test_options_compare_offers_no_supplier_with_nothing_sold_in_the_region(
+    hass: HomeAssistant,
+) -> None:
+    """EnergyVision sold only Goedkope stroom - Gas in Brussels, withdrawn
+    there in December 2026: a Brussels household is not offered it to
+    compare with, as it would have no contract to pick."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Engie Flow",
+        data={
+            CONF_REGION: REGION_BRUSSELS,
+            CONF_DSO: DSO_SIBELGA,
+            CONF_SUPPLIER: "engie",
+            CONF_CONTRACT: "engie_flow",
+            CONF_ANNUAL_CONSUMPTION_KWH: 17000.0,
+            CONF_CONVERSION_MODE: CONVERSION_MANUAL,
+            CONF_CONVERSION_FACTOR: 11.5,
+            CONF_CARD_ARCHIVE: False,
+        },
+    )
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "compare"}
+    )
+    schema = result["data_schema"]
+    assert schema is not None
+    offered = [o["value"] for o in schema.schema[CONF_SUPPLIER].config["options"]]
+    assert "engie" in offered and "energyvision" not in offered
+
+
 async def test_options_compare_the_own_contract_quotes_it_once(hass: HomeAssistant) -> None:
     """Picking the household's own contract shows it once, on the card it holds,
     rather than beside a second quote on the card of the month."""

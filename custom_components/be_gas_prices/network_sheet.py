@@ -44,7 +44,7 @@ from datetime import date
 import aiohttp
 
 from . import brugel, cwape, fluvius, network_archive
-from .const import BRUSSELS_DSO_KEYS, FLUVIUS_KEYS, WALLONIA_DSO_KEYS
+from .const import BRUSSELS_DSO_KEYS, FLUVIUS_KEYS, REGION_DSO_KEYS, WALLONIA_DSO_KEYS
 from .providers import get as get_extractor
 from .providers.base import ExtractorError, SheetNetwork, SupplierSnapshot
 
@@ -61,12 +61,18 @@ def card_year(card: SupplierSnapshot) -> int | None:
 
 
 def _withdrawn(card: SupplierSnapshot) -> bool:
-    """Whether the supplier of ``card`` withdrew its contract."""
+    """Whether the supplier of ``card`` withdrew its contract in the region
+    of the DSOs the card prints, a card being one region's."""
     try:
         contracts = get_extractor(card.supplier).contracts
     except ExtractorError:
         return False
-    return any(c.id == card.contract and c.withdrawn is not None for c in contracts)
+    regions = [region for region, dsos in REGION_DSO_KEYS.items() if dsos & card.dsos.keys()]
+    return any(
+        c.id == card.contract
+        and (c.withdrawn is not None or any(c.withdrawn_in(r) is not None for r in regions))
+        for c in contracts
+    )
 
 
 def takes_network_sheet(card: SupplierSnapshot, year: int) -> bool:

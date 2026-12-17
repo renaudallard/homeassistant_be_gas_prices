@@ -380,9 +380,11 @@ def targets(
         if ex.deprecated_until is not None and today > ex.deprecated_until:
             continue
         for contract in ex.contracts:
-            if contract.withdrawn is not None and not withdrawn:
-                continue
-            out.extend((ex, contract.id, region) for region in sorted(contract.regions))
+            out.extend(
+                (ex, contract.id, region)
+                for region in sorted(contract.regions)
+                if withdrawn or contract.withdrawn_in(region) is None
+            )
     return out
 
 

@@ -981,7 +981,7 @@ async def test_a_card_published_as_images_is_quoted_on_the_archive_reading() -> 
         )
     assert quote.read_by_ocr and quote.error is None and quote.annual_cost is not None
     assert row.await_count == 1
-    assert "Engie Easy Variable OCR" in quote_table([quote], own=None)
+    assert "Engie Easy Variable OCR" in quote_table([quote], own=None, region=REGION_FLANDERS)
     # An entry that keeps the archive out is not priced on it.
     assert refused.error is not None and refused.annual_cost is None
 
@@ -1291,7 +1291,9 @@ async def test_a_card_archive_down_leaves_the_month_to_the_supplier() -> None:
 def test_quote_table_bolds_the_own_row_and_signs_the_gap() -> None:
     own = _quote("own", 1600.0)
     table = quote_table(
-        [_quote("cheap", 1500.0, provisional=True), own, _quote("broken", None)], own=own
+        [_quote("cheap", 1500.0, provisional=True), own, _quote("broken", None)],
+        own=own,
+        region=REGION_FLANDERS,
     )
     lines = table.splitlines()
     assert lines[2].startswith("| 1 | cheap ~ | 1,500.00 | -100.00 |")
@@ -1311,14 +1313,16 @@ def test_quote_table_marks_a_withdrawn_own_contract() -> None:
     sold = replace(
         _quote("Eneco Aardgas Flex", 1500.0), supplier="eneco", contract="eneco_aardgas_flex"
     )
-    lines = quote_table([sold, own], own=own).splitlines()
+    lines = quote_table([sold, own], own=own, region=REGION_FLANDERS).splitlines()
     assert lines[2].startswith("| 1 | Eneco Aardgas Flex | ")
     assert lines[3].startswith("| 2 | **Eneco Aardgas Vast † ~** | ")
     ranking = DailyRanking.from_quotes(
         date(2026, 12, 8), [sold, own], ("eneco", "eneco_aardgas_vast")
     )
     stored = [row.quote() for row in ranking.rows]
-    assert "**Eneco Aardgas Vast † ~**" in quote_table(stored, own=stored[1])
+    assert "**Eneco Aardgas Vast † ~**" in quote_table(
+        stored, own=stored[1], region=REGION_FLANDERS
+    )
 
 
 def test_the_custom_card_follows_the_entry_dso_and_caliber() -> None:

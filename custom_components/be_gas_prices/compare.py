@@ -255,7 +255,9 @@ def candidates(region: str) -> list[tuple[SupplierExtractor, str]]:
         if extractor.deprecated_until is None
         and extractor.id not in (SUPPLIER_CUSTOM, SUPPLIER_SOCIAL)
         for contract in extractor.contracts
-        if region in contract.regions and not contract.professional and contract.withdrawn is None
+        if region in contract.regions
+        and not contract.professional
+        and contract.withdrawn_in(region) is None
     ]
     return sorted(pairs, key=lambda pair: pair[0].sweep_cost_s)
 

@@ -1937,6 +1937,24 @@ def test_a_withdrawn_contract_is_a_target_of_the_archive_s_backfill_only() -> No
     }
 
 
+def test_a_contract_withdrawn_in_one_region_is_checked_in_the_others() -> None:
+    """GSG left Brussels with Brusol in December 2026 and is still sold in
+    Flanders and Wallonia: only its Brussels card is left to the backfill."""
+    from custom_components.be_gas_prices.providers import energyvision
+
+    def gsg(withdrawn: bool) -> set[str]:
+        return {
+            region
+            for _, contract, region in lc.targets(
+                [energyvision.EXTRACTOR], TODAY, withdrawn=withdrawn
+            )
+            if contract == "energyvision_gas"
+        }
+
+    assert gsg(False) == {"flanders", "wallonia"}
+    assert gsg(True) == {"brussels", "flanders", "wallonia"}
+
+
 async def test_the_custom_and_withdrawn_suppliers_are_not_checked() -> None:
     withdrawn = _extractor("old", deprecated_until=date(2026, 8, 31))
     custom = _extractor("custom")

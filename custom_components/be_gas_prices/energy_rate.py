@@ -98,7 +98,9 @@ async def energy_rates(
     due = belgian_today()
     due_months = [month for month in months if card_key_due(month, due)]
     await coordinator.async_fill_month_cards(
-        published_months(due_months, coordinator.extractor, coordinator.contract)
+        published_months(
+            due_months, coordinator.extractor, coordinator.contract, coordinator.region
+        )
         + signing_keys_due(coordinator._data, coordinator.extractor, due, due_months)
     )
     current = month_key(today)

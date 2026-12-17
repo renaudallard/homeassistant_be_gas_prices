@@ -286,7 +286,7 @@ class _CardMixin:
         else from the supplier's own archive. A card held stays where
         neither has one. False on a failure that may recover, for the
         caller to ask again."""
-        month = last_month_sold(self.extractor, self.contract)
+        month = last_month_sold(self.extractor, self.contract, self.region)
         if month is None:
             return True
         try:

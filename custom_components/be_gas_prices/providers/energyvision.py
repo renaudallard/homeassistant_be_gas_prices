@@ -63,11 +63,15 @@ are still asked here, and the live check reads the index and fails where
 the card it shows differs from the one read
 (scripts/energyvision_listing.py).
 
-In Brussels the company sells as Brusol, on brusol.be, and only GSG,
+In Brussels the company sold as Brusol, on brusol.be, and only GSG,
 alongside its "Goedkope Stroom" electricity, which is "exclusief
-voorbehouden aan eigenaars van Brusol-zonnepanelen". The Brussels card is
+voorbehouden aan eigenaars van Brusol-zonnepanelen". The Brussels card was
 linked from the Goedkope Stroom signup page and filed under the month it was
 uploaded: ``/sites/default/files/<YYYY-MM>/EV-<MMYY>-GSG-BXL-nl.pdf``.
+EnergyVision said on 1 December 2026 that it was leaving Brussels, and the
+site went on the 16th: GSG is withdrawn there from that day
+(``_BRUSOL_WITHDRAWN``), the households it still supplies staying on the
+December card.
 
 GSG bills "1,02 x ZTP-RLP-M + 4,5 EUR/MWh", excluding VAT: the card states
 only that its prices include 6%, and EnergyVision's parameter document says
@@ -225,6 +229,17 @@ class _ContractDef:
     kind: TariffKind
     code: str
     cards: Mapping[str, _Card]
+    # Regions the product left while still sold in the others, with the
+    # first day it was no longer sold there (``Contract.withdrawn_regions``).
+    withdrawn_regions: tuple[tuple[str, date], ...] = ()
+
+
+# brusol.be went on 16 December 2026, redirecting to EnergyVision's Brussels
+# solar page, and every card on it answered 404: EnergyVision ends its
+# commercial activity in Brussels from 31 December 2026 and drops the Brusol
+# brand, while still supplying its customers there (Bruzz, 1 December 2026).
+# GSG is withdrawn there from that day, December 2026 its last card.
+_BRUSOL_WITHDRAWN = date(2026, 12, 16)
 
 
 _CONTRACTS: tuple[_ContractDef, ...] = (
@@ -238,6 +253,7 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
             REGION_WALLONIA: _WALLONIA_CARD,
             REGION_BRUSSELS: _BRUSSELS_CARD,
         },
+        withdrawn_regions=((REGION_BRUSSELS, _BRUSOL_WITHDRAWN),),
     ),
     # Not in Brussels: Brusol's page links no GS1JVG card and the name it
     # would carry answers 404 in both upload folders.
@@ -887,7 +903,13 @@ EXTRACTOR = SupplierExtractor(
     id="energyvision",
     label="EnergyVision",
     contracts=tuple(
-        Contract(id=c.contract_id, label=c.label, kind=c.kind, regions=frozenset(c.cards))
+        Contract(
+            id=c.contract_id,
+            label=c.label,
+            kind=c.kind,
+            regions=frozenset(c.cards),
+            withdrawn_regions=c.withdrawn_regions,
+        )
         for c in _CONTRACTS
     ),
     fetch=fetch,

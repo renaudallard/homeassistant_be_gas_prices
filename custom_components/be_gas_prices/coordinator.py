@@ -276,10 +276,12 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
 
     @property
     def withdrawn(self) -> bool:
-        """Whether the supplier withdrew the contract: no card of it is
-        published any more, so the last one held prices it."""
+        """Whether the supplier withdrew the contract in the entry's region:
+        no card of it is published there any more, so the last one held
+        prices it."""
         return any(
-            c.id == self.contract and c.withdrawn is not None for c in self.extractor.contracts
+            c.id == self.contract and c.withdrawn_in(self.region) is not None
+            for c in self.extractor.contracts
         )
 
     def window_start(self, today: date) -> date:

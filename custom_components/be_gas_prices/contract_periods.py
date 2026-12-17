@@ -151,17 +151,22 @@ def signing_keys_due(
     ]
 
 
-def last_month_sold(extractor: SupplierExtractor, contract: str) -> str | None:
-    """The month of a withdrawn contract's last card, that of the last day
-    the supplier sold it, or None for a contract still sold."""
-    withdrawn = next((c.withdrawn for c in extractor.contracts if c.id == contract), None)
+def last_month_sold(extractor: SupplierExtractor, contract: str, region: str) -> str | None:
+    """The month of a contract's last card in ``region``, withdrawn there,
+    that of the last day the supplier sold it, or None for a contract still
+    sold there."""
+    withdrawn = next(
+        (c.withdrawn_in(region) for c in extractor.contracts if c.id == contract), None
+    )
     return None if withdrawn is None else month_key(withdrawn - timedelta(days=1))
 
 
-def published_months(months: list[str], extractor: SupplierExtractor, contract: str) -> list[str]:
-    """``months`` without those after a withdrawn contract's last card, for
-    which no card was published: its last one bills them."""
-    last = last_month_sold(extractor, contract)
+def published_months(
+    months: list[str], extractor: SupplierExtractor, contract: str, region: str
+) -> list[str]:
+    """``months`` without those after the last card of a contract withdrawn
+    in ``region``, for which no card was published: its last one bills them."""
+    last = last_month_sold(extractor, contract, region)
     return months if last is None else [month for month in months if month <= last]
 
 
@@ -326,7 +331,7 @@ def _card_keys(
     supplied from ``start`` to ``end`` is billed on: its months', and its
     signing month's and signing day's."""
     wanted = _months_between(start, end)
-    last = last_month_sold(extractor, str(period[CONF_CONTRACT]))
+    last = last_month_sold(extractor, str(period[CONF_CONTRACT]), str(period[CONF_REGION]))
     if last is not None:
         # No card was published after it: its last one prices the months it
         # was no longer sold, and stands in for a month whose own card
@@ -471,8 +476,10 @@ class PeriodBilling:
             card = None
             if extractor.id == SUPPLIER_CUSTOM:
                 card = build_custom_snapshot(period)
-            elif (last := last_month_sold(extractor, contract)) is not None:
-                row = self._months.get(extractor.id, contract, str(period[CONF_REGION]), last)
+            elif (
+                last := last_month_sold(extractor, contract, region := str(period[CONF_REGION]))
+            ) is not None:
+                row = self._months.get(extractor.id, contract, region, last)
                 card = None if row is None else row.snapshot
             if card is not None:
                 out.append((card, str(period[CONF_DSO])))
@@ -565,7 +572,7 @@ class PeriodBilling:
             # as each month's own card.
             typed = build_custom_snapshot(period) if custom else None
 
-            last = last_month_sold(extractor, contract)
+            last = last_month_sold(extractor, contract, region)
 
             def month_card(
                 month: str,

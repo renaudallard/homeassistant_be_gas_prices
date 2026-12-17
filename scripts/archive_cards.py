@@ -1456,7 +1456,7 @@ async def _replay_row(
         return
     # A withdrawn contract's row is parsed again like any other, so that a
     # parser fix reaches it, and is kept whatever the parse makes of it.
-    withdrawn = sold[0].withdrawn is not None
+    withdrawn = sold[0].withdrawn_in(region) is not None
     try:
         seen_on = date.fromisoformat(row["_seen_on"])
         sources = [s for s in row["_sources"] if isinstance(s, dict)]
@@ -1512,8 +1512,8 @@ async def _replay_row(
     offline: Any = _Offline(s["url"] for s in sources if "pdf" in s)
     with memoise_text_fetches(memo), render_through(cards.render):
         try:
-            # A withdrawn contract's fetch refuses it outright: only the
-            # supplier's archive reads its cards. So a row captured while it
+            # A withdrawn contract's fetch refuses it outright, or reads a
+            # page that is gone: only the supplier's archive reads its cards. So a row captured while it
             # was sold is asked of the archive as well, which offline comes
             # to the row's own card or to nothing.
             if via == "archive" or withdrawn:

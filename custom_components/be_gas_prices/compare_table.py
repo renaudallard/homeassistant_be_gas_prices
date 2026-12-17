@@ -39,16 +39,16 @@ def _price(value: float | None) -> str:
     return "-" if value is None else f"{value:.4f}"
 
 
-def _withdrawn(quote: Quote) -> bool:
-    """Whether the quoted product is no longer sold, as the product list
-    marks it: only a household still on it is quoted on it."""
+def _withdrawn(quote: Quote, region: str) -> bool:
+    """Whether the quoted product is no longer sold in ``region``, as the
+    product list marks it: only a household still on it is quoted on it."""
     extractor = EXTRACTORS.get(quote.supplier)
     return extractor is not None and any(
-        c.id == quote.contract and c.withdrawn is not None for c in extractor.contracts
+        c.id == quote.contract and c.withdrawn_in(region) is not None for c in extractor.contracts
     )
 
 
-def quote_table(quotes: list[Quote], *, own: Quote | None) -> str:
+def quote_table(quotes: list[Quote], *, own: Quote | None, region: str) -> str:
     """One row per quote, cheapest first as given, the household's own row in
     bold and the gap to it signed. A row marked with a ~ is provisional:
     priced at the month before's index value or at the price its card
@@ -63,7 +63,7 @@ def quote_table(quotes: list[Quote], *, own: Quote | None) -> str:
     for rank, quote in enumerate(quotes, start=1):
         label = (
             quote.label
-            + (" †" if _withdrawn(quote) else "")
+            + (" †" if _withdrawn(quote, region) else "")
             + (" OCR" if quote.read_by_ocr else "")
             + (" ~" if quote.provisional else "")
         )
