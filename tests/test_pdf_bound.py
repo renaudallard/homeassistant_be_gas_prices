@@ -2127,7 +2127,9 @@ def test_each_rebuild_of_pypdf_s_table_counts_the_file_s_length(
     at object 0 whose entry it cannot read, and only the objects it read
     counted: 2000 rebuilds of a file of 1 MB took 4,3 s. Each counts the
     file's length, so that file is refused at the 33rd, while a Luminus
-    card pypdf rebuilds the table of once reads as pypdf reads it."""
+    card pypdf rebuilds the table of once reads as pypdf reads it. From
+    pypdf 7.4.1 the table is rebuilt once and the file reads empty, as
+    fast."""
     import io
     import time
 
@@ -2136,8 +2138,12 @@ def test_each_rebuild_of_pypdf_s_table_counts_the_file_s_length(
     from tests import FIXTURES
 
     started = time.perf_counter()
-    with pytest.raises(ExtractorError, match=r"^PDF streams decode to more than"):
-        extract_pdf_text(_rebuilt_tables_pdf(2000, 1_000_000))
+    try:
+        text = extract_pdf_text(_rebuilt_tables_pdf(2000, 1_000_000))
+    except ExtractorError as err:
+        assert str(err).startswith("PDF streams decode to more than")
+    else:
+        assert text == ""
     assert time.perf_counter() - started < 2.0
     assert extract_pdf_text(_rebuilt_tables_pdf(5, 1_000_000)) == ""
     payload = (
