@@ -111,6 +111,28 @@ def fixture_page(supplier: str, name: str) -> str:
     return (FIXTURES / supplier / name).read_text(encoding="utf-8")
 
 
+def energyvision_left_brussels() -> Any:
+    """EnergyVision's registry entry with Goedkope stroom - Gas withdrawn in
+    Brussels alone, as it is to be from 31 December 2026
+    (``Contract.withdrawn_regions``)."""
+    from dataclasses import replace
+    from datetime import date
+
+    from custom_components.be_gas_prices.const import REGION_BRUSSELS
+    from custom_components.be_gas_prices.providers import EXTRACTORS
+
+    extractor = EXTRACTORS["energyvision"]
+    return replace(
+        extractor,
+        contracts=tuple(
+            replace(c, withdrawn_regions=((REGION_BRUSSELS, date(2026, 12, 31)),))
+            if c.id == "energyvision_gas"
+            else c
+            for c in extractor.contracts
+        ),
+    )
+
+
 def approx(expected: float, **tolerance: Any) -> float:
     """``pytest.approx`` typed as the float it stands in for, so a dataclass
     built to compare against type-checks."""

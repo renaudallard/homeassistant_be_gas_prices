@@ -95,8 +95,8 @@ from custom_components.be_gas_prices.const import (
 )
 from custom_components.be_gas_prices.contract_periods import record_switch
 from custom_components.be_gas_prices.daily_ranking import DailyRanking
-from custom_components.be_gas_prices.providers import engie
-from tests import fixture_text
+from custom_components.be_gas_prices.providers import EXTRACTORS, engie
+from tests import energyvision_left_brussels, fixture_text
 from tests.harness import MockConfigEntry
 
 STATIONS = [
@@ -1502,9 +1502,10 @@ async def test_options_compare_quotes_both_contracts(hass: HomeAssistant) -> Non
 async def test_options_compare_offers_no_supplier_with_nothing_sold_in_the_region(
     hass: HomeAssistant,
 ) -> None:
-    """EnergyVision sold only Goedkope stroom - Gas in Brussels, withdrawn
-    there in December 2026: a Brussels household is not offered it to
-    compare with, as it would have no contract to pick."""
+    """EnergyVision sells only Goedkope stroom - Gas in Brussels, to be
+    withdrawn there on 31 December 2026: once it is, a Brussels household is
+    not offered EnergyVision to compare with, as it would have no contract
+    to pick."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Engie Flow",
@@ -1520,14 +1521,20 @@ async def test_options_compare_offers_no_supplier_with_nothing_sold_in_the_regio
         },
     )
     entry.add_to_hass(hass)
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "compare"}
-    )
-    schema = result["data_schema"]
-    assert schema is not None
-    offered = [o["value"] for o in schema.schema[CONF_SUPPLIER].config["options"]]
-    assert "engie" in offered and "energyvision" not in offered
+    energyvision = EXTRACTORS["energyvision"]
+    left = energyvision_left_brussels()
+    for extractor, offered_here in ((energyvision, True), (left, False)):
+        with patch.dict(EXTRACTORS, {extractor.id: extractor}):
+            result = await hass.config_entries.options.async_init(entry.entry_id)
+            result = await hass.config_entries.options.async_configure(
+                result["flow_id"], {"next_step_id": "compare"}
+            )
+        schema = result["data_schema"]
+        assert schema is not None
+        offered = [o["value"] for o in schema.schema[CONF_SUPPLIER].config["options"]]
+        assert "engie" in offered
+        assert ("energyvision" in offered) is offered_here
+        hass.config_entries.options.async_abort(result["flow_id"])
 
 
 async def test_options_compare_the_own_contract_quotes_it_once(hass: HomeAssistant) -> None:

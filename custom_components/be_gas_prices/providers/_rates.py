@@ -78,8 +78,8 @@ class Contract:
     withdrawn: date | None = None
     # The same date for a region the product left while it is still sold in
     # the others, as (region, date) pairs: EnergyVision's Goedkope stroom -
-    # Gas left Brussels with the Brusol brand in December 2026. Read through
-    # ``withdrawn_in``, never on its own.
+    # Gas is to leave Brussels with the Brusol brand on 31 December 2026.
+    # Read through ``withdrawn_in``, never on its own.
     withdrawn_regions: tuple[tuple[str, date], ...] = ()
 
     def withdrawn_in(self, region: str | None) -> date | None:

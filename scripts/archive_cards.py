@@ -1513,9 +1513,10 @@ async def _replay_row(
     with memoise_text_fetches(memo), render_through(cards.render):
         try:
             # A withdrawn contract's fetch refuses it outright, or reads a
-            # page that is gone: only the supplier's archive reads its cards. So a row captured while it
-            # was sold is asked of the archive as well, which offline comes
-            # to the row's own card or to nothing.
+            # page that may be gone: only the supplier's archive reads its
+            # cards. So a row captured while it was sold is asked of the
+            # archive as well, which offline comes to the row's own card or
+            # to nothing.
             if via == "archive" or withdrawn:
                 if extractor.fetch_for_month is None:
                     summary.unreplayable.append(f"{label}: the supplier keeps no archive now")

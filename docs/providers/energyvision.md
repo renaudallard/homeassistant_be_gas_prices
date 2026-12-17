@@ -44,17 +44,14 @@ Tests: `tests/test_energyvision.py`, fixtures in
   `-2_1`), whose base names answer 404. The names are still asked here; the
   live check reads the index and fails where the card it shows differs from
   the one read (`scripts/energyvision_listing.py`).
-- Brusol (Brussels), withdrawn from 16 December 2026: on that day brusol.be
-  started redirecting to EnergyVision's Brussels solar page and every card
-  on it, the November one's included, answered 404. EnergyVision ends its
-  commercial activity in Brussels from 31 December 2026 and drops the Brusol
-  brand, while still supplying its customers there (Bruzz, 1 December 2026),
-  and its listing (v2.29) has no Brussels card. GSG is withdrawn there alone
-  (`Contract.withdrawn_regions`): December 2026's card is its last, the
-  comparisons leave it out in Brussels, the contract picker offers it there
-  marked † to a household still on it, and the live check and the card
-  archive no longer fetch it. Until then:
-  https://www.brusol.be/nl/elektriciteit-en-gas/schrijf-je-in-voor-goedkope-stroom-van-brusol
+- Brusol leaves: EnergyVision withdraws from Brussels from 31 December 2026
+  and drops the Brusol brand, still supplying its customers there (its news
+  item, and Bruzz on 1 December 2026). GSG is to be withdrawn in Brussels
+  alone from that day, by its `withdrawn_regions`: nothing in the code waits
+  for the day. From the afternoon of 16 December 2026 the site redirected to
+  EnergyVision's Brussels solar page and every card on it answered 404; it
+  came back on the evening of the 17th with the December cards.
+- Brusol (Brussels): https://www.brusol.be/nl/elektriciteit-en-gas/schrijf-je-in-voor-goedkope-stroom-van-brusol
   links `https://www.brusol.be/sites/default/files/<upload YYYY-MM>/EV-<MMYY>-GSG-BXL-nl.pdf`,
   from October 2026 with a space before the closing quote. The page sends no ETag or Last-Modified, so Brussels has no probe key.
   The page can lag the upload: on 3 November 2026 it still linked October's
@@ -78,7 +75,7 @@ eigenaars van Brusol-zonnepanelen".
 
 | Contract id | Label | Code | Kind | Regions |
 |---|---|---|---|---|
-| `energyvision_gas` | EnergyVision Goedkope stroom - Gas | GSG | indexed (monthly ZTP-RLP-M) | Flanders, Wallonia; Brussels until it was withdrawn there on 2026-12-16 |
+| `energyvision_gas` | EnergyVision Goedkope stroom - Gas | GSG | indexed (monthly ZTP-RLP-M) | Flanders, Wallonia, Brussels |
 | `energyvision_gas_1_jaar_vast` | EnergyVision Goedkope stroom 1 jaar vast - Gas | GS1JVG | fixed, one year | Flanders, Wallonia |
 | `energyvision_gas_goedkope_groene_stroom` | EnergyVision Goedkope groene stroom - Gas | GGSG | indexed (monthly ZTP-RLP-M) | Flanders, Wallonia |
 
@@ -334,11 +331,12 @@ Not modelled: the one-off welcome credit the Flemish cards print
   asked.
 - The index document table and `fetch_index` following the page link, the
   first on EnergyVision's own site, none when every link is elsewhere.
-- GSG withdrawn in Brussels alone: the day, the last month sold, the
-  comparison, the contract picker and the dagger of the comparison table in
-  Brussels only, the December card taking Sibelga's 2027 sheet, and the
-  live check fetching it in Flanders and Wallonia alone. A day the product
-  is withdrawn everywhere leaves an earlier regional one as it was.
+- A product withdrawn in Brussels alone, as GSG is to be from 31 December
+  2026: the last month sold, the comparison, the contract picker and the
+  dagger of the comparison table in Brussels only, its last card taking
+  Sibelga's next-year sheet, and the live check fetching it in Flanders and
+  Wallonia alone. A day the product is withdrawn everywhere leaves an
+  earlier regional one as it was.
 - Brusol's page and the index page with an href of 128 kB of card or
   document names read in under a second: each href is read to its closing
   quote and the name looked for in it.

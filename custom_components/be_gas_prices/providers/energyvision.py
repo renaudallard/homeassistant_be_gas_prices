@@ -63,15 +63,15 @@ are still asked here, and the live check reads the index and fails where
 the card it shows differs from the one read
 (scripts/energyvision_listing.py).
 
-In Brussels the company sold as Brusol, on brusol.be, and only GSG,
+In Brussels the company sells as Brusol, on brusol.be, and only GSG,
 alongside its "Goedkope Stroom" electricity, which is "exclusief
-voorbehouden aan eigenaars van Brusol-zonnepanelen". The Brussels card was
+voorbehouden aan eigenaars van Brusol-zonnepanelen". The Brussels card is
 linked from the Goedkope Stroom signup page and filed under the month it was
 uploaded: ``/sites/default/files/<YYYY-MM>/EV-<MMYY>-GSG-BXL-nl.pdf``.
-EnergyVision said on 1 December 2026 that it was leaving Brussels, and the
-site went on the 16th: GSG is withdrawn there from that day
-(``_BRUSOL_WITHDRAWN``), the households it still supplies staying on the
-December card.
+EnergyVision withdraws from Brussels from 31 December 2026 and drops the
+Brusol brand, still supplying its customers there: GSG is sold there until
+then, and is to be withdrawn in Brussels alone from that day
+(``Contract.withdrawn_regions``).
 
 GSG bills "1,02 x ZTP-RLP-M + 4,5 EUR/MWh", excluding VAT: the card states
 only that its prices include 6%, and EnergyVision's parameter document says
@@ -234,14 +234,6 @@ class _ContractDef:
     withdrawn_regions: tuple[tuple[str, date], ...] = ()
 
 
-# brusol.be went on 16 December 2026, redirecting to EnergyVision's Brussels
-# solar page, and every card on it answered 404: EnergyVision ends its
-# commercial activity in Brussels from 31 December 2026 and drops the Brusol
-# brand, while still supplying its customers there (Bruzz, 1 December 2026).
-# GSG is withdrawn there from that day, December 2026 its last card.
-_BRUSOL_WITHDRAWN = date(2026, 12, 16)
-
-
 _CONTRACTS: tuple[_ContractDef, ...] = (
     _ContractDef(
         "energyvision_gas",
@@ -253,7 +245,6 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
             REGION_WALLONIA: _WALLONIA_CARD,
             REGION_BRUSSELS: _BRUSSELS_CARD,
         },
-        withdrawn_regions=((REGION_BRUSSELS, _BRUSOL_WITHDRAWN),),
     ),
     # Not in Brussels: Brusol's page links no GS1JVG card and the name it
     # would carry answers 404 in both upload folders.

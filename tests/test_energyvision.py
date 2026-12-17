@@ -28,6 +28,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date, datetime
 from unittest.mock import AsyncMock, patch
@@ -55,12 +56,12 @@ from custom_components.be_gas_prices.contract_periods import last_month_sold
 from custom_components.be_gas_prices.flow_steps import _contracts_for
 from custom_components.be_gas_prices.network_sheet import takes_network_sheet
 from custom_components.be_gas_prices.pricing import PricingError, compute_breakdown
-from custom_components.be_gas_prices.providers import energyvision
+from custom_components.be_gas_prices.providers import EXTRACTORS, energyvision
 from custom_components.be_gas_prices.providers._pdf import is_transient_fetch_error
 from custom_components.be_gas_prices.providers._rates import Contract, FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers._resolve import resolve_for_delivery
-from custom_components.be_gas_prices.providers.base import ExtractorError
-from tests import approx, fixture_page, fixture_text
+from custom_components.be_gas_prices.providers.base import ExtractorError, SupplierExtractor
+from tests import approx, energyvision_left_brussels, fixture_page, fixture_text
 
 _GSG = "energyvision_gas"
 _GS1JVG = "energyvision_gas_1_jaar_vast"
@@ -1333,25 +1334,42 @@ async def test_fetch_for_month_has_no_brussels_fixed_card() -> None:
     fetched.assert_not_called()
 
 
-def test_goedkope_stroom_gas_is_withdrawn_in_brussels_alone() -> None:
-    """brusol.be went on 16 December 2026, EnergyVision leaving Brussels: GSG
-    is withdrawn there, December its last card, while still sold in Flanders
-    and Wallonia. Only in Brussels is it left out of the comparison and the
-    contracts a household is quoted into."""
+@pytest.fixture
+def left_brussels() -> Iterator[SupplierExtractor]:
+    extractor: SupplierExtractor = energyvision_left_brussels()
+    with patch.dict(EXTRACTORS, {extractor.id: extractor}):
+        yield extractor
+
+
+def test_goedkope_stroom_gas_is_still_sold_in_brussels() -> None:
+    """EnergyVision leaves Brussels from 31 December 2026: until then GSG is
+    sold there as in the other regions."""
     gsg = next(c for c in energyvision.EXTRACTOR.contracts if c.id == _GSG)
     assert gsg.withdrawn is None
-    assert gsg.withdrawn_in(REGION_BRUSSELS) == date(2026, 12, 16)
+    assert gsg.withdrawn_regions == ()
+    assert ("energyvision", _GSG) in {(e.id, c) for e, c in candidates(REGION_BRUSSELS)}
+
+
+def test_a_product_withdrawn_in_brussels_alone(left_brussels: SupplierExtractor) -> None:
+    """Withdrawn in Brussels while still sold in Flanders and Wallonia: only
+    in Brussels is it left out of the comparison and the contracts a
+    household is quoted into, December its last card there."""
+    gsg = next(c for c in left_brussels.contracts if c.id == _GSG)
+    assert gsg.withdrawn is None
+    assert gsg.withdrawn_in(REGION_BRUSSELS) == date(2026, 12, 31)
     assert gsg.withdrawn_in(REGION_FLANDERS) is None
     assert gsg.withdrawn_in(REGION_WALLONIA) is None
-    assert last_month_sold(energyvision.EXTRACTOR, _GSG, REGION_BRUSSELS) == "2026-12"
-    assert last_month_sold(energyvision.EXTRACTOR, _GSG, REGION_FLANDERS) is None
+    assert last_month_sold(left_brussels, _GSG, REGION_BRUSSELS) == "2026-12"
+    assert last_month_sold(left_brussels, _GSG, REGION_FLANDERS) is None
     for region, sold in ((REGION_BRUSSELS, False), (REGION_FLANDERS, True)):
         assert (("energyvision", _GSG) in {(e.id, c) for e, c in candidates(region)}) is sold
         assert (_GSG in {c.id for c in _contracts_for("energyvision", region)}) is sold
         assert _GSG in {c.id for c in _contracts_for("energyvision", region, withdrawn=True)}
 
 
-def test_the_comparison_table_marks_gsg_withdrawn_in_brussels_only() -> None:
+def test_the_comparison_table_marks_a_product_withdrawn_in_brussels_there_only(
+    left_brussels: SupplierExtractor,
+) -> None:
     own = Quote(
         "energyvision", _GSG, "EnergyVision Goedkope stroom - Gas", 1500.0, 0.08, 190.0, True, False
     )
@@ -1360,24 +1378,27 @@ def test_the_comparison_table_marks_gsg_withdrawn_in_brussels_only() -> None:
 
 
 def test_a_later_withdrawal_everywhere_keeps_the_earlier_regional_day() -> None:
-    """Withdrawn in Brussels on 16 December 2026, then everywhere on 1 March
+    """Withdrawn in Brussels on 31 December 2026, then everywhere on 1 March
     2027: Brussels' last card stays December's, the other regions' February's."""
     contract = Contract(
         id="x",
         label="x",
         kind="indexed",
         withdrawn=date(2027, 3, 1),
-        withdrawn_regions=((REGION_BRUSSELS, date(2026, 12, 16)),),
+        withdrawn_regions=((REGION_BRUSSELS, date(2026, 12, 31)),),
     )
-    assert contract.withdrawn_in(REGION_BRUSSELS) == date(2026, 12, 16)
+    assert contract.withdrawn_in(REGION_BRUSSELS) == date(2026, 12, 31)
     assert contract.withdrawn_in(REGION_FLANDERS) == date(2027, 3, 1)
     assert contract.withdrawn_in(None) == date(2027, 3, 1)
     assert Contract(id="y", label="y", kind="fixed").withdrawn_in(REGION_BRUSSELS) is None
 
 
-def test_the_last_brussels_card_takes_the_next_years_network_off_the_sheet() -> None:
-    """The December 2026 card of a household left on GSG in Brussels prices
-    2027 with Sibelga's 2027 sheet; a Flemish card is replaced by 2027's."""
+def test_the_last_brussels_card_takes_the_next_years_network_off_the_sheet(
+    left_brussels: SupplierExtractor,
+) -> None:
+    """The December 2026 card of a household left on a product withdrawn in
+    Brussels prices 2027 with Sibelga's 2027 sheet; a Flemish card is
+    replaced by 2027's."""
     brussels = energyvision.parse_snapshot(
         _GSG, REGION_BRUSSELS, _card("brusol/EV-0926-GSG-BXL-nl.pdf")
     )
