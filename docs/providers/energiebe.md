@@ -7,18 +7,21 @@ Module: `custom_components/be_gas_prices/providers/energiebe.py`. Tests:
 
 - Current cards: https://www.energie.be/api/v1/data/contracts, the JSON the
   site itself reads. The gas card of a product is
-  `contracts[tariffType].contractTypeNgRes.tariffDocument`, tariffType
-  `Variable` or `Fixed` (`contractTypeElRes` is the electricity card). The URL
-  is an opaque blob, e.g.
-  `https://energie.blob.core.windows.net/cms/assets/Energie_be_Gas_Particulier_18ddc53692.pdf`.
+  `contracts[tariffType].contractTypeNgRes.gasDocument`, tariffType
+  `Variable` or `Fixed`. Until December 2026 it was the `tariffDocument` of
+  `contractTypeNgRes`, `contractTypeElRes` holding the electricity card; on
+  17 December 2026 both held `electricityDocument`, `gasDocument`,
+  `elecAndInjectionCombinedDocument` and, for Variable, `injectionDocument`,
+  with no `tariffDocument`. The URL is an opaque blob, e.g.
+  `https://energie.blob.core.windows.net/cms/assets/gas_variable_residential_69c189a3eb_68f3c5efbd.pdf`.
   All 154 card links the two endpoints gave on 6 November 2026 were on that
   storage account, and a link anywhere else is passed over as no card.
 - There is no gas document key. The Dynamic contract has no gas card: the
   site says a gas contract beside it "is standaard variabel".
 - No probe: the contracts endpoint answers HEAD with a 405, and the blob's
-  Last-Modified is only reachable after reading it. The blob name stays from
-  card to card: the September, October and November 2026 cards were served
-  at the same two addresses, each replacing the last.
+  Last-Modified is only reachable after reading it. The September, October
+  and November 2026 cards were served at the same two addresses, each
+  replacing the last; the December 2026 ones came under new names.
 
 ## Products and regions
 

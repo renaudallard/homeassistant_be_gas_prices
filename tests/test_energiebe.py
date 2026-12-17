@@ -377,7 +377,7 @@ async def test_fetch_reads_the_gas_document_of_the_contract() -> None:
     ):
         snap = await energiebe.fetch(session, "energiebe_fixed", REGION_FLANDERS)
     url = fetched.call_args.args[1]
-    assert url.endswith("/VAST_Energie_be_RES_GAS_pdf_276e3f8ac3.pdf")
+    assert url.endswith("/gas_fixed_residential_24f1c74b24_25af161f74.pdf")
     assert snap.source_url == url
     assert isinstance(snap.energy, FixedRates)
 
@@ -399,7 +399,7 @@ async def test_a_card_link_off_energiebes_storage_is_not_read(link: str) -> None
     contracts = json.loads(fixture_page("energiebe", "contracts.json"))
     for row in contracts["contracts"]:
         if isinstance(gas := row.get("contractTypeNgRes"), dict):
-            gas["tariffDocument"] = link
+            gas["gasDocument"] = link
     archive = json.loads(fixture_page("energiebe", "tariff-cards_res_Variable.json"))
     for row in archive["tariffCards"]:
         row["gasDocument"] = link
@@ -425,7 +425,7 @@ async def test_a_card_link_off_energiebes_storage_is_not_read(link: str) -> None
 async def test_an_endpoint_answer_past_its_cap_is_not_parsed(
     socket_enabled: None, tmp_path: Path
 ) -> None:
-    """The contracts endpoint answers 3 kB. One of 300 kB is refused as it
+    """The contracts endpoint answers 6 kB. One of 300 kB is refused as it
     streams, before json.loads would hold the event loop on it."""
     body = fixture_page("energiebe", "contracts.json") + " " * 300_000
 
