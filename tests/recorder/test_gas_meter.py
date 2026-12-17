@@ -316,17 +316,21 @@ async def test_a_meter_that_stood_still_through_an_outage_reads_zero(
 async def test_a_change_a_float_step_off_zero_reads_zero(
     recorder_mock: Any, hass: HomeAssistant, noise: float
 ) -> None:
-    """Hand readings imported as sums, none from the 2nd to the 4th, and a
-    day back that did not move but whose sum was worked out another way and
-    lands a float step off the last one: it reads 0, so the days it was
-    away are on record at 0 instead of missing behind a restarted sum."""
+    """Hand readings with a sum apart from the reading, none from the 2nd
+    to the 4th, and a day back that did not move but whose sum was worked
+    out another way and lands a float step off the last one: it reads 0, so
+    the days it was away are on record at 0 instead of missing behind a
+    restarted sum."""
     await _zone(hass)
     start = dt_util.as_utc(dt_util.start_of_local_day(date(2026, 9, 1)))
     last = 7190.883
+    reading = last + 100.0
     rows = [
-        StatisticData(start=start + timedelta(hours=12), state=last, sum=last),
-        StatisticData(start=start + timedelta(days=4, hours=12), state=last, sum=last + noise),
-        StatisticData(start=start + timedelta(days=5, hours=12), state=last, sum=last + 3.0),
+        StatisticData(start=start + timedelta(hours=12), state=reading, sum=last),
+        StatisticData(start=start + timedelta(days=4, hours=12), state=reading, sum=last + noise),
+        StatisticData(
+            start=start + timedelta(days=5, hours=12), state=reading + 3.0, sum=last + 3.0
+        ),
     ]
     async_import_statistics(
         hass,
@@ -352,6 +356,51 @@ async def test_a_change_a_float_step_off_zero_reads_zero(
     back = start + timedelta(days=4)
     hours = await gas_meter.hourly_changes(hass, METER, "volume", back, back + timedelta(days=1))
     assert hours == {start + timedelta(days=4, hours=12): 0.0}
+
+
+@pytest.mark.parametrize(("offset", "kept"), [(0.0, False), (100.0, True)])
+async def test_a_history_imported_with_the_reading_as_its_sum_bills_no_register(
+    recorder_mock: Any, hass: HomeAssistant, offset: float, kept: bool
+) -> None:
+    """Hourly readings imported from 1 March with the meter's reading as the
+    sum: the recorder measures the first row against 0, so its change is the
+    whole register. It is left out by the day and by the hour, and the next
+    ones read the gas they hold. A sum apart from the reading, as the
+    recorder's own compile keeps, is a meter's first use and is kept."""
+    await _zone(hass)
+    start = dt_util.as_utc(dt_util.start_of_local_day(date(2026, 3, 1)))
+    rows = [
+        StatisticData(
+            start=start + timedelta(hours=n),
+            state=5000.0 + 0.5 * (n + 1) + offset,
+            sum=5000.0 + 0.5 * (n + 1),
+        )
+        for n in range(48)
+    ]
+    async_import_statistics(
+        hass,
+        StatisticMetaData(
+            mean_type=StatisticMeanType.NONE,
+            has_sum=True,
+            name=None,
+            source="recorder",
+            statistic_id=METER,
+            unit_class="volume",
+            unit_of_measurement="m³",
+        ),
+        rows,
+    )
+    await async_wait_recording_done(hass)
+    days = await gas_meter.daily_changes(hass, METER, "volume", date(2026, 2, 1), date(2026, 3, 2))
+    first = {date(2026, 3, 1): pytest.approx(5012.0)} if kept else {}
+    assert days == {**first, date(2026, 3, 2): pytest.approx(12.0)}
+    hours = await gas_meter.hourly_changes(hass, METER, "volume", start, start + timedelta(hours=3))
+    first_hour = {start: pytest.approx(5000.5)} if kept else {}
+    assert hours == {
+        **first_hour,
+        start + timedelta(hours=1): pytest.approx(0.5),
+        start + timedelta(hours=2): pytest.approx(0.5),
+    }
 
 
 async def test_an_outage_past_the_purge_reads_negative_and_stays_missing(

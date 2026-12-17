@@ -315,6 +315,15 @@ of the last days of December lands on 1 January, in the next year's
 costs. With readings on the 1st and the 16th it reads up to about half a
 December high, with one a month up to about a whole December.
 
+A history imported with the meter's reading as its sum, state and sum the
+same, starts on a row whose change is the whole register: that first day,
+or hour, is left out rather than billed. The next day is then the first
+on record and the rolling year leaves it out too, so with hand readings the
+gas up to the second reading is missing from it, and the rolling year and
+the projection can stay `unknown` some days past the history's first year.
+A meter that counts from 0 (an integration or utility meter helper) has
+the same state and sum, and so loses its first day, and hour, that moved.
+
 Startup reads no meter. Home Assistant waits on each integration's first
 refresh, with 300 s for all of them together, and a year of meter statistics
 can take seconds on a database on a NAS. So after a restart the cost and
