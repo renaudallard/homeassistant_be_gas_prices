@@ -317,12 +317,11 @@ December high, with one a month up to about a whole December.
 
 A history imported with the meter's reading as its sum, state and sum the
 same, starts on a row whose change is the whole register: that first day,
-or hour, is left out rather than billed. The next day is then the first
-on record and the rolling year leaves it out too, so with hand readings the
-gas up to the second reading is missing from it, and the rolling year and
-the projection can stay `unknown` some days past the history's first year.
-A meter that counts from 0 (an integration or utility meter helper) has
-the same state and sum, and so loses its first day, and hour, that moved.
+or hour, reads as a sum the recorder started over. No gas is billed for
+it, the gas up to the next reading is shared out from it as after an
+outage, and `bill_cost` calls a window holding it not covered. A meter
+that counts from 0 (an integration or utility meter helper) has the same
+state and sum, and so loses its first day, and hour, that moved.
 
 Startup reads no meter. Home Assistant waits on each integration's first
 refresh, with 300 s for all of them together, and a year of meter statistics
