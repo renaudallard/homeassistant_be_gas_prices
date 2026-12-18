@@ -9,7 +9,7 @@ Module: `custom_components/be_gas_prices/providers/sparki.py`. Tests:
   first, linking every card as a WordPress upload:
   `https://sparki.be/wp-content/uploads/<YYYY>/<MM>/Sparki_Tariefkaart_<month>_Particulier_<product>_Gas_<NL|FR>.pdf`,
   the product as the File column below spells it. The pattern ends the
-  product at `_Gas`, so SelfService never takes a SelfServiceWinterdeal
+  product at `_Gas_`, so SelfService never takes a SelfServiceWinterdeal
   card, nor the reverse.
 - `<month>` is the Dutch month name on both languages, with no year. The
   upload folder is not the price month (April to June 2026 were uploaded in

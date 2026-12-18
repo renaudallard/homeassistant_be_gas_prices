@@ -109,6 +109,8 @@ most of it Home Assistant and the recorder.
   names looking at the first hundred card links or names only.
 - `test_file_ci_issue.py`: `scripts/file_ci_issue.sh` against a fake `gh`
   that answers from files and logs its calls.
+- `test_doc_ref_check.py`: `scripts/doc_ref_check.py` on docs trees of its
+  own, and on this one.
 - `test_autorelease.py`: the release job of `autorelease.yml`, its own
   steps run under `bash -e` against a scratch origin and a fake `gh`: the
   retries, a re-run over a pushed tag, and a draft left by a failed publish.
@@ -762,6 +764,21 @@ the run of 5 November 2026, the first after the render digest moved to
 live check serves the archive's OCR readings as they are: it installs no
 engine and checks the figures the archive read.
 
+## scripts/doc_ref_check.py
+
+The docs and the README name files and symbols, never line numbers. The
+check fails on what a rename breaks: a file named in backticks or linked
+that is not there (a link resolved from the doc, as a browser follows it),
+an anchor no heading gives, as GitHub slugs headings, and a private name
+(one with a leading underscore, bare or behind a module) the tree defines
+nowhere. Other backticked names beside a file that nothing defines are
+counted, and listed with `--verbose`, but never fail it: most are prose
+words, service ids and Home Assistant's own names. A file a workflow
+writes into the card archive goes in its `NOT_OURS`. CI runs it before the
+suite, and `test_doc_ref_check.py` runs it on this tree too. It is
+electricity's script, with this tree's folders and the README checked like
+a doc.
+
 ## scripts/refresh_postcodes.py
 
 Rebuilds `postcode_map.py` from bpost's postcode list and Synergrid's "DNB in
@@ -794,7 +811,7 @@ can quote one.
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `test.yml` | push to main, pull requests, daily, called by `autorelease.yml` | two jobs, on the newest of the integration's requirements and on their floor: ruff, `mypy --strict` on the integration and `mypy` on tests and scripts in the first, the test suite in both; pip's downloads, the two mypy caches and the fixture text, keyed per job on what was installed, are kept between runs with `actions/cache`; a third, `test-current-ha`, runs the suite on a current Home Assistant and its own harness |
+| `test.yml` | push to main, pull requests, daily, called by `autorelease.yml` | two jobs, on the newest of the integration's requirements and on their floor: ruff, `doc_ref_check.py`, `mypy --strict` on the integration and `mypy` on tests and scripts in the first, the test suite in both; pip's downloads, the two mypy caches and the fixture text, keyed per job on what was installed, are kept between runs with `actions/cache`; a third, `test-current-ha`, runs the suite on a current Home Assistant and its own harness |
 | `validate.yml` | push, pull requests, daily | HACS and hassfest |
 | `live_check.yml` | daily, and on pull requests that touch a provider, the readers of the law, of FPS Finance's tariff, of the card archive's tables, of the regulators' network sheets or of Atrias, the regulated figures in `const.py`, the check, or what picks its readers (`requirements-dev.txt`, the manifest, `install_requirements.sh`) | `live_check.py --texts` against a read-only clone of be_price_cards, with a read-only `github.token`; on exit 1 one issue labelled `live-check`, fingerprinted on the failing labels and filed by a `file` job that alone holds the issue token and posts the report the check hands over inside a code block it fences itself |
 | `archive_cards.yml` | daily at 05:53 UTC, before the live check | seven jobs, so no token shares a runner with third-party code, each passing what it made to the next as an artifact: `walk`, with no token, on Python 3.14 with the OCR engine, clones be_price_cards without credentials and archives into `gas/`; `keep` uploads the PDFs as `gas-<YYYY-MM>` releases with `BE_GAS_CARDS` and prunes those past 36 months, taking only a folder named `gas-YYYY-MM` and a file named by its SHA-256, the names the walk writes, and skipping anything else the artifact holds (`test_only_the_cards_the_walk_names_are_uploaded`), the asset listing and each upload tried three times, an upload sent with `--clobber`, the month's files that landed recorded before a failed upload ends the step (`test_an_upload_is_tried_again_and_what_landed_is_recorded`), a release the existence check missed taken as there when making it fails and a read finds it (`test_a_release_the_check_missed_is_taken_as_there`), and only an asset in the `uploaded` state counted as held; `index`, with no token, whenever the walk succeeded even if an upload failed, rewrites the sheets and writes the root and `gas/` READMEs; `push` checks that the fresh clone's `gas/` is the tree the walk cloned, by the id `git rev-parse HEAD:gas` gave the walk (checked as 40 hex digits), and fails before committing when it is not: the walk's `gas/` replaces the clone's whole, so a hand repair pushed while the walk ran would be reverted, and the failure is filed by `report` for a new run to walk the repaired tree (`test_the_push_refuses_a_gas_tree_changed_during_the_walk`); it then lays them over the clone and pushes with `BE_GAS_CARDS` through gh's credential helper (`gh auth git-credential`), on no command line and in no file, and a rebase retry; `token` warns 14 days before the token expires; `ocr` files the cards the OCR could not read (`archive-cards-ocr`), the glyphs its library lacks (`archive-cards-glyphs`) the rows the replay removed (`archive-cards-removed`) and those it could not replay (`archive-cards-unreplayable`); `report` files an issue when a job failed. Only `ocr`, `token` and `report` get a `github.token` that writes issues |

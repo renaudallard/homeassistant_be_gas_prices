@@ -8,7 +8,7 @@ Tests: `tests/test_energyvision.py`, fixtures in
 
 - EnergyVision (Flanders, Wallonia): the cards are filed as
   `/sites/default/files/inline-files/EV-<MMYY>-<CODE>-<nl|WAL-fr>[_N].pdf`,
-  `_N` being Drupal's re-upload suffix (`_0`, then `_1` and so on, the
+  `[_N]` being Drupal's re-upload suffix (`_0`, then `_1` and so on, the
   earlier files kept). Since 30 October 2026
   https://www.energyvision.be/nl-be/tariefkaart links none: its script,
   `/sites/default/files/ftp/tariefkaarten.min.js`, builds the names and

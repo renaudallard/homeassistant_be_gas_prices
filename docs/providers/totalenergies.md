@@ -256,8 +256,8 @@ and 25 February 2026: 4,43 and 4,95 c€/kWh, fee 90).
 
 ## Card quirks and errors
 
-These were seen on the September 2026 cards and compared with
-`tmp/research/regulated/FINDINGS.md` and the other suppliers' cards.
+These were seen on the September 2026 cards and compared with the
+regulated figures in force and the other suppliers' cards.
 
 - Every regulated figure is rounded to two decimals:
   - excise 1,09 / 1,18 (law: 1,09286 / 1,18296);

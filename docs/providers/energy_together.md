@@ -56,7 +56,7 @@ Comfortflex (Marktflex), Smappee's Lite, Smart and Sunplus (Variabel Smiles).
   `<h3>`, then links
   `<a href="/web/content/xx.product.group.tariff.card/<id>/file">` with the
   card's name in the second `<span>` ("Tariefkaart_NOVA_NG"). The gas card is
-  the one whose name ends in `_NG` or `_Gas` (`current_card_path`); a group
+  the one whose name ends in "_NG" or "_Gas" (`current_card_path`); a group
   with none or two is refused.
 - The ids change every month, and groups sharing a card link different ids
   to byte-identical files. The names drift (Power2You: B2C_VAR_NG,

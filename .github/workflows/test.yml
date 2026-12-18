@@ -86,6 +86,11 @@ jobs:
         run: |
           ruff check .
           ruff format --check .
+      - name: Doc references
+        if: matrix.requirements == 'newest'
+        # A file, anchor or private name the docs name that is not there.
+        # Nothing here needs the network or the fixtures.
+        run: python scripts/doc_ref_check.py
       - name: Type check (production code, --strict)
         if: matrix.requirements == 'newest'
         # One cache per run: the two runs check with different options, and
