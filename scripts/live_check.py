@@ -354,6 +354,24 @@ def label_month(label: str) -> tuple[int, int] | None:
     return int(match.group(1)), int(match.group(2))
 
 
+def copied_row(held: object, month: str) -> bool:
+    """Whether ``held``, the archive's row for ``month``, is a copy of an
+    earlier month's card, filed there for being seen in force in it
+    (``_seen_in_force``, scripts/archive_cards.py), not a card published for
+    that month: a live card with no end date whose label names an earlier
+    month. Known by its shape alone, as electricity knows its copies."""
+    if not isinstance(held, Mapping) or held.get("_via", "live") != "live":
+        return False
+    label = held.get("publication_label")
+    named = label_month(label) if isinstance(label, str) else None
+    return (
+        "valid_until" in held
+        and held["valid_until"] is None
+        and named is not None
+        and f"{named[0]:04d}-{named[1]:02d}" < month
+    )
+
+
 def _lag(today: date, month: tuple[int, int]) -> int:
     """How many months ``month`` is before today's."""
     return (today.year - month[0]) * 12 + today.month - month[1]

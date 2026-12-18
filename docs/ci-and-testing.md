@@ -620,7 +620,9 @@ under `gas/`:
   (`taxes.card_vat_rate`) when three suppliers or more state one rate and
   none states another, which `vat_rates.py` reads; a month they disagree on
   is written as `disputed`, one stated by too few as `too_few`, and neither
-  is billed on.
+  is billed on. A copy of an earlier month's card (`copied_row`) states
+  nothing for the month it was copied to: its rate is counted in the month
+  its card names.
 - `law.json`: per month from January 2025 up to the current one, what the
   integration bills on from the law as the run read it (`_write_law`), a
   month it no longer gives keeping what was written, which `law_archive.py`

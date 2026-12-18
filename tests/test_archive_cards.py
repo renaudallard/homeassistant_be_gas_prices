@@ -288,6 +288,55 @@ def _digest(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def _copy_shaped(label: str, vat: float, *, valid_until: str | None = None) -> dict[str, Any]:
+    return {
+        "publication_label": label,
+        "valid_until": valid_until,
+        "_via": "live",
+        "taxes": {"card_vat_rate": vat},
+    }
+
+
+@pytest.mark.parametrize(
+    ("row", "month", "copy"),
+    [
+        (_copy_shaped("2026-10", 0.06), "2026-12", True),
+        (_copy_shaped("2026-12", 0.06), "2026-12", False),
+        (_copy_shaped("2026-10", 0.06, valid_until="2026-10-31"), "2026-12", False),
+        ({**_copy_shaped("2026-10", 0.06), "_via": "archive"}, "2026-12", False),
+        (
+            {k: v for k, v in _copy_shaped("2026-10", 0.06).items() if k != "valid_until"},
+            "2026-12",
+            False,
+        ),
+        (None, "2026-12", False),
+    ],
+)
+def test_a_copy_is_known_by_its_shape(row: Any, month: str, copy: bool) -> None:
+    """A live card with no end date naming an earlier month than its file."""
+    assert ac.copied_row(row, month) is copy
+
+
+def test_a_copy_adds_nothing_to_the_vat_table(tmp_path: Path) -> None:
+    """A copy states the rate of the month its card names, counted there:
+    in the month it was copied to, it would vote a second time and on a card
+    no longer the month's own."""
+    out = tmp_path / "gas"
+    for where, row in {
+        "a/a1/flanders/2026-12": _copy_shaped("2026-12", 0.06, valid_until="2026-12-31"),
+        "b/b1/flanders/2026-12": _copy_shaped("2026-12", 0.06, valid_until="2026-12-31"),
+        "bolt/bolt_variable/flanders/2026-10": _copy_shaped("2026-10", 0.21),
+        "bolt/bolt_variable/flanders/2026-12": _copy_shaped("2026-10", 0.21),
+    }.items():
+        path = out / ac.ROWS / f"{where}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(row), encoding="utf-8")
+    ac._write_vat(out)
+    table = json.loads((out / "vat.json").read_text(encoding="utf-8"))["residential"]
+    assert "bolt" not in json.dumps(table["2026-12"])
+    assert "bolt" in json.dumps(table["2026-10"])
+
+
 async def test_a_row_is_what_the_integration_reads_for_a_past_month(
     tmp_path: Path, web: _Session, law_reads: list[tuple[str, Any]]
 ) -> None:

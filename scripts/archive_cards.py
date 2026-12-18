@@ -153,6 +153,7 @@ from live_check import (  # type: ignore[import-not-found]  # noqa: E402
     Patience,
     check_excise_law,
     check_excise_tariff,
+    copied_row,
     escape_stdout,
     fetch_with_retry,
     is_transient,
@@ -1072,12 +1073,16 @@ def _write_vat(out: Path) -> None:
 
     Built from the rows on disk, each carrying the rate its card states
     (``taxes.card_vat_rate``), per card month. A row whose card states none
-    adds nothing, and every gas card is residential. Deterministic, so a day
-    that changed nothing rewrites the same bytes.
+    adds nothing, and every gas card is residential. A copy of an earlier
+    month's card (``copied_row``) adds nothing either: its rate is that
+    month's, counted there. Deterministic, so a day that changed nothing
+    rewrites the same bytes.
     """
     stated: dict[str, dict[str, set[float]]] = {}
     for path in sorted(out.glob(ROWS_GLOB)):
         row = _read_row(path)
+        if copied_row(row, path.stem):
+            continue
         rate = (row or {}).get("taxes", {}).get("card_vat_rate")
         if not isinstance(rate, (int, float)) or isinstance(rate, bool):
             continue
