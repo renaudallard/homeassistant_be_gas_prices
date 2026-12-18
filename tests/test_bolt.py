@@ -733,6 +733,10 @@ async def test_a_fixed_card_past_files_boltenergie_is_the_current_one_of_its_mon
         (_VAR_13, "20260915", date(2026, 9, 20), True),
         # Dated in an earlier month and not replaced since.
         (_VAR_13, "20260801", date(2026, 9, 9), True),
+        # Titled September and still current in October, as June 2026's card
+        # was through July and August.
+        (_VAR_13, "20260901", date(2026, 10, 1), True),
+        (_VAR_13, "20260901", date(2026, 10, 20), True),
     ],
 )
 async def test_a_variable_card_past_files_boltenergie_is_the_current_one_while_in_force(
