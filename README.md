@@ -507,9 +507,9 @@ is missing or does not parse raises no Repairs card while the entry still
 prices on a card, if its failures began that month: suppliers are often late
 then, or change their cards, and the project's daily checks flag such a
 failure on their next run, so a fix can be out before the 6th. From the 6th
-the `card_missing` or `extractor_failed` card appears as below, and it clears
-once the card is fetched. An entry with no card at all raises it at once,
-since nothing prices it. A card missing for more than a few days may have
+the `card_missing` or `extractor_failed` card appears at once, as below, and
+it clears once the card is fetched. An entry with no card at all raises it
+from the 1st too, since nothing prices it. A card missing for more than a few days may have
 moved instead: Engie's Empty House card went to a new address on 1 November
 2026, when the product became a three-year contract, Elegant renamed its
 files the next day and Dots moved its card to a rebuilt site by the 4th. For
@@ -529,14 +529,20 @@ has gone stale (a week without a successful fetch, or a week past the month it
 prices), the project's card archive stands in. Fixing the `snapshot_stale`
 Repairs card fetches the card again, and says so when the fetch worked but the
 supplier still serves the card of a month that ended over a week ago: the
-repair stays until a newer card is out. `extractor_failed` appears after two
-failures in a row that a retry will not fix, and `card_missing` in its place
-when the last of them found no card at the address (a 404 or 410, a web page
-served instead, or a supplier listing that names no card for the product),
-which is a card not published yet or moved rather than a layout change. From
-the 1st to the 5th of a month both are held back while a card still prices
-the entry, as told under
-[Suppliers are often late](#suppliers-are-often-late). A card that states its
+repair stays until a newer card is out. `extractor_unreachable` appears after
+two fetches in a row that the supplier's site did not answer (a timeout, a
+lost connection, a 5xx, or a 403, 408 or 429 that a retry usually gets past),
+and clears once it answers, with a card or without. `extractor_failed` appears at the first failure a
+retry will not fix, and `card_missing` in its place when it found no card at
+the address (a 404 or 410, a web page served instead, or a supplier listing
+that names no card for the product), which is a card not published yet or
+moved rather than a layout change. While the site does not answer, the
+other two are left as they were, so one you ignored stays ignored. From the 1st to the 5th of a
+month `extractor_failed` and `card_missing` are held back while a card still
+prices the entry, as told under
+[Suppliers are often late](#suppliers-are-often-late). A card published as
+page images raises `card_unreadable` while an earlier card prices the entry,
+and `card_unreadable_no_prices` when none does. A card that states its
 formula, its price or its fee in a unit its supplier's cards never used, or
 whose formula no longer gives back the price it prints at the index it names,
 fails to parse like a layout change: read on the old scale it would bill ten
@@ -749,7 +755,8 @@ administrator can call it, since it fetches the cards of the months asked.
 
 **Settings, Devices & services, Belgian Gas Prices**, then the entry's menu,
 **Download diagnostics**: the entry's settings, the last error, whether the
-card was found unreadable, missing or read by OCR, the card as parsed, the
+card was found unreadable, missing or read by OCR, how many fetches in a row
+the supplier's site did not answer, the card as parsed, the
 computed state (the price breakdown, fixed costs, index, conversion, tier,
 consumption and costs), and the meter's coverage: the first day of history
 read (a year and sixteen days back at most), how many of the rolling year's

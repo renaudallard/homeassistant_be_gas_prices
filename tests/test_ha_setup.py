@@ -311,8 +311,6 @@ async def test_a_card_gone_from_its_address_is_no_layout_change(
     issues = ir.async_get(hass)
     fetch.side_effect = error
     await coordinator.async_force_refresh(wait=True)
-    assert issues.async_get_issue(DOMAIN, f"card_missing_{entry.entry_id}") is None
-    await coordinator.async_force_refresh(wait=True)
     assert issues.async_get_issue(DOMAIN, f"card_missing_{entry.entry_id}") is not None
     assert issues.async_get_issue(DOMAIN, f"extractor_failed_{entry.entry_id}") is None
     assert hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"]["missing"] is True
@@ -320,6 +318,7 @@ async def test_a_card_gone_from_its_address_is_no_layout_change(
     fetch.side_effect = ExtractorError("network error fetching https://x: timeout")
     await coordinator.async_force_refresh(wait=True)
     assert issues.async_get_issue(DOMAIN, f"card_missing_{entry.entry_id}") is not None
+    assert issues.async_get_issue(DOMAIN, f"extractor_unreachable_{entry.entry_id}") is None
     # A parse failure is a layout change again.
     fetch.side_effect = ExtractorError("Engie: variable price block or formula not found")
     await coordinator.async_force_refresh(wait=True)
@@ -328,6 +327,120 @@ async def test_a_card_gone_from_its_address_is_no_layout_change(
     fetch.side_effect = None
     await coordinator.async_force_refresh(wait=True)
     assert issues.async_get_issue(DOMAIN, f"extractor_failed_{entry.entry_id}") is None
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+@pytest.mark.parametrize(
+    "outage",
+    [
+        ExtractorError("network error fetching https://x: timeout"),
+        ExtractorError("HTTP 503 fetching https://x/card.pdf"),
+    ],
+)
+async def test_a_site_not_answering_twice_is_unreachable(
+    hass: HomeAssistant, fetch: AsyncMock, hass_storage: dict[str, Any], outage: Exception
+) -> None:
+    """The card saying the supplier cannot be reached waits for a second
+    failure in a row, leaves the card the last answer raised as it was while
+    it shows, ignored by the user here, and goes with the next answer."""
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+    issues = ir.async_get(hass)
+    unreachable = f"extractor_unreachable_{entry.entry_id}"
+    failed = f"extractor_failed_{entry.entry_id}"
+
+    def ignored() -> bool:
+        issue = issues.async_get_issue(DOMAIN, failed)
+        assert issue is not None
+        return issue.dismissed_version is not None
+
+    fetch.side_effect = ExtractorError("Engie: variable price block or formula not found")
+    await coordinator.async_force_refresh(wait=True)
+    ir.async_ignore_issue(hass, DOMAIN, failed, True)
+    fetch.side_effect = outage
+    await coordinator.async_force_refresh(wait=True)
+    assert issues.async_get_issue(DOMAIN, unreachable) is None
+    assert ignored()
+    await coordinator.async_force_refresh(wait=True)
+    assert issues.async_get_issue(DOMAIN, unreachable) is not None
+    assert ignored()
+    assert hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"]["unreachable"] == 2
+    # The site answers with the card that does not parse.
+    fetch.side_effect = ExtractorError("Engie: variable price block or formula not found")
+    await coordinator.async_force_refresh(wait=True)
+    assert issues.async_get_issue(DOMAIN, unreachable) is None
+    assert ignored()
+    fetch.side_effect = None
+    await coordinator.async_force_refresh(wait=True)
+    assert issues.async_get_issue(DOMAIN, failed) is None
+    assert coordinator.unreachable == 0
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_a_probe_answering_ends_a_run_of_unanswered_fetches(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """The site answers again with the card in hand, so nothing is fetched:
+    the card saying it cannot be reached goes all the same."""
+    probe = AsyncMock(return_value="etag-1")
+    stub = replace(providers.EXTRACTORS["engie"], probe=probe)
+    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        entry = await _setup(hass)
+        coordinator = entry.runtime_data
+        key = f"extractor_unreachable_{entry.entry_id}"
+        issues = ir.async_get(hass)
+        # A probe answers None when the site does not answer.
+        probe.return_value = None
+        fetch.side_effect = ExtractorError("network error fetching https://x: timeout")
+        for step in (timedelta(hours=25), timedelta(hours=1)):
+            freezer.tick(step)
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done()
+        assert coordinator.unreachable == 2
+        assert issues.async_get_issue(DOMAIN, key) is not None
+        fetches = fetch.await_count
+        probe.return_value = "etag-1"
+        freezer.tick(timedelta(hours=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert fetch.await_count == fetches
+    assert coordinator.unreachable == 0
+    assert issues.async_get_issue(DOMAIN, key) is None
+
+
+@pytest.mark.freeze_time("2026-11-02 10:00:00+01:00")
+async def test_a_site_not_answering_at_the_month_start_is_not_held(
+    hass: HomeAssistant, fetch: AsyncMock
+) -> None:
+    """The month-start hold is for a card late or changed, not for a site
+    that does not answer."""
+    await hass.config.async_set_time_zone("Europe/Brussels")
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+    fetch.side_effect = ExtractorError("network error fetching https://x: timeout")
+    for _ in range(2):
+        await coordinator.async_force_refresh(wait=True)
+    key = f"extractor_unreachable_{entry.entry_id}"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, key) is not None
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_a_count_of_unanswered_fetches_stays_through_a_restart(
+    hass: HomeAssistant, fetch: AsyncMock, hass_storage: dict[str, Any]
+) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, title="Engie Flow", data=DATA)
+    key = f"{DOMAIN}.{entry.entry_id}"
+    hass_storage[key] = {
+        "version": 1,
+        "key": key,
+        "data": {"unreachable": 1, "failures_for": ["engie", "engie_flow", REGION_WALLONIA]},
+    }
+    fetch.side_effect = ExtractorError("network error fetching https://x: timeout")
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"extractor_unreachable_{entry.entry_id}")
+    assert issue is not None
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
@@ -547,8 +660,10 @@ async def test_disabling_a_retrying_entry_clears_its_repairs_cards(
     assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.SETUP_RETRY
     issues = ir.async_get(hass)
-    key = f"card_unreadable_{entry.entry_id}"
+    # No card held: nothing prices the entry.
+    key = f"card_unreadable_no_prices_{entry.entry_id}"
     assert issues.async_get_issue(DOMAIN, key) is not None
+    assert issues.async_get_issue(DOMAIN, f"card_unreadable_{entry.entry_id}") is None
     await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
     await hass.async_block_till_done()
     assert issues.async_get_issue(DOMAIN, key) is None
@@ -575,7 +690,7 @@ async def test_an_entry_stopped_for_good_takes_its_repairs_cards_with_it(
         assert not await hass.config_entries.async_setup(entry.entry_id)
         assert entry.state is ConfigEntryState.SETUP_RETRY
     issues = ir.async_get(hass)
-    key = f"card_unreadable_{entry.entry_id}"
+    key = f"card_unreadable{'' if loaded else '_no_prices'}_{entry.entry_id}"
     assert issues.async_get_issue(DOMAIN, key) is not None
     if stop == "disable":
         await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
@@ -2080,7 +2195,8 @@ async def test_the_meter_read_after_setup_asks_no_supplier_again(
     assert fetch.await_count == 1
     assert entry.runtime_data.failures == 1
     issues = ir.async_get(hass)
-    assert issues.async_get_issue(DOMAIN, f"extractor_failed_{entry.entry_id}") is None
+    # Raised at the first failure, as a card that does not parse is.
+    assert issues.async_get_issue(DOMAIN, f"extractor_failed_{entry.entry_id}") is not None
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
@@ -2673,8 +2789,7 @@ async def test_a_fix_flow_during_the_startup_reprice_fetches_once(
     hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
 ) -> None:
     """The stale card's Repairs fix confirmed while the meter is read after
-    setup, the card failing for good: one fetch, one failure, and no card
-    saying the extractor failed."""
+    setup, the card failing for good: one fetch and one failure."""
     gate = asyncio.Event()
 
     async def slow(_self: Any, _today: date) -> Any:
@@ -2700,8 +2815,6 @@ async def test_a_fix_flow_during_the_startup_reprice_fetches_once(
         await hass.async_block_till_done(wait_background_tasks=True)
     assert fetch.await_count == before + 1
     assert coordinator.failures == 1
-    issues = ir.async_get(hass)
-    assert issues.async_get_issue(DOMAIN, f"extractor_failed_{entry.entry_id}") is None
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
@@ -2786,8 +2899,6 @@ async def test_a_forced_fetch_that_failed_is_not_made_again_by_a_reprice(
         await hass.async_block_till_done(wait_background_tasks=True)
     assert fetch.await_count == before + 1
     assert coordinator.failures == 1
-    issues = ir.async_get(hass)
-    assert issues.async_get_issue(DOMAIN, f"extractor_failed_{entry.entry_id}") is None
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
@@ -2852,8 +2963,6 @@ async def test_a_press_during_an_hourly_probe_fetches_once(
         await hass.async_block_till_done(wait_background_tasks=True)
     assert fetch.await_count == before + 1
     assert coordinator.failures == 1
-    issues = ir.async_get(hass)
-    assert issues.async_get_issue(DOMAIN, f"extractor_failed_{entry.entry_id}") is None
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
@@ -3070,12 +3179,13 @@ async def test_an_unreadable_card_stays_marked_through_a_restart(
 
 
 def _failing_coordinator(**values: Any) -> SimpleNamespace:
-    """A coordinator as sync_issues reads it, two fetches in a row failed."""
+    """A coordinator as sync_issues reads it, a fetch having failed."""
     base: dict[str, Any] = {
         "entry": SimpleNamespace(title="Engie Flow", entry_id="e1", data={}),
         "extractor": SimpleNamespace(label="Engie", contract_label=lambda _c: "Engie Flow"),
         "contract": "engie_flow",
-        "failures": 2,
+        "failures": 1,
+        "unreachable": 0,
         "failing_since": date(2026, 11, 2),
         "card_held": True,
         "last_error": "Engie: variable price block or formula not found",
@@ -3178,9 +3288,9 @@ async def test_setup_retries_with_no_card_count_their_failures_on(
     stored: dict[str, Any] | None,
 ) -> None:
     """Each setup retry runs a new coordinator: with no card to keep, the
-    count of failed fetches goes through the store, so the second retry
-    that fails raises the card. A count stored for another card is not
-    counted on."""
+    count of failed fetches goes through the store, and the card raised at
+    the first stays through the second. A count stored for another card is
+    not counted on."""
     entry = MockConfigEntry(domain=DOMAIN, title="Engie Flow", data=DATA)
     store = f"{DOMAIN}.{entry.entry_id}"
     if stored is not None:
@@ -3191,13 +3301,14 @@ async def test_setup_retries_with_no_card_count_their_failures_on(
     assert entry.state is ConfigEntryState.SETUP_RETRY
     issues = ir.async_get(hass)
     key = f"extractor_failed_{entry.entry_id}"
-    assert issues.async_get_issue(DOMAIN, key) is None
+    assert issues.async_get_issue(DOMAIN, key) is not None
     assert hass_storage[store]["data"]["failures"] == 1
     freezer.tick(timedelta(minutes=10))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert fetch.await_count == 2
     assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert hass_storage[store]["data"]["failures"] == 2
     assert issues.async_get_issue(DOMAIN, key) is not None
     await hass.config_entries.async_unload(entry.entry_id)
 
@@ -3211,7 +3322,7 @@ async def test_a_good_fetch_that_cannot_price_resets_the_stored_count(
 ) -> None:
     """A fetch fails, the next one reads the card but setup cannot price
     the household on it, and the one after fails again: a single failure
-    since the last good fetch, so no card is raised."""
+    since the last good fetch."""
     err = ExtractorError("Engie: variable price block or formula not found")
     fetch.side_effect = [err, fetch.return_value, err]
     # Sibelga is not on a Walloon card: a card read does not price it.
@@ -3226,8 +3337,6 @@ async def test_a_good_fetch_that_cannot_price_resets_the_stored_count(
     assert fetch.await_count == 3
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert hass_storage[store]["data"]["failures"] == 1
-    issues = ir.async_get(hass)
-    assert issues.async_get_issue(DOMAIN, f"extractor_failed_{entry.entry_id}") is None
     await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -4853,16 +4962,30 @@ async def test_a_new_entry_on_last_month_s_ocr_reading_waits_for_the_archive(
             freezer.tick(timedelta(hours=1))
             async_fire_time_changed(hass)
             await hass.async_block_till_done()
-    assert coordinator.data.card_source == "archive"
-    assert coordinator.card_read_by_ocr and not coordinator.card_unreadable
-    assert coordinator.failures == 0
-    assert not coordinator.snapshot_stale()
-    own = coordinator.own_contract()
-    assert own is not None and own.read_by_ocr
-    issues = ir.async_get(hass)
-    assert issues.async_get_issue(DOMAIN, f"card_read_by_ocr_{entry.entry_id}") is not None
-    assert issues.async_get_issue(DOMAIN, f"card_unreadable_{entry.entry_id}") is None
-    assert issues.async_get_issue(DOMAIN, f"snapshot_stale_{entry.entry_id}") is None
+        assert coordinator.data.card_source == "archive"
+        assert coordinator.card_read_by_ocr and not coordinator.card_unreadable
+        assert coordinator.failures == 0
+        assert not coordinator.snapshot_stale()
+        own = coordinator.own_contract()
+        assert own is not None and own.read_by_ocr
+        issues = ir.async_get(hass)
+        assert issues.async_get_issue(DOMAIN, f"card_read_by_ocr_{entry.entry_id}") is not None
+        assert issues.async_get_issue(DOMAIN, f"card_unreadable_{entry.entry_id}") is None
+        assert issues.async_get_issue(DOMAIN, f"snapshot_stale_{entry.entry_id}") is None
+        # A wait for the archive is no site failing to answer.
+        unreachable = f"extractor_unreachable_{entry.entry_id}"
+        assert coordinator.unreachable == 0
+        assert issues.async_get_issue(DOMAIN, unreachable) is None
+        # And it ends a run of fetches the site did not answer: it answered.
+        fetch.side_effect = ExtractorError("network error fetching https://x: timeout")
+        for _ in range(2):
+            await coordinator.async_force_refresh(wait=True)
+        assert issues.async_get_issue(DOMAIN, unreachable) is not None
+        fetch.side_effect = CardNotReadableError("card has no text layer")
+        await coordinator.async_force_refresh(wait=True)
+    assert coordinator.unreachable == 0
+    assert issues.async_get_issue(DOMAIN, unreachable) is None
+    assert coordinator.card_read_by_ocr
 
 
 @pytest.mark.freeze_time("2026-10-01 08:00:00+02:00")
@@ -4962,11 +5085,12 @@ async def test_a_card_published_as_images_without_a_reading_is_unreadable(
         assert not await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state.name == "SETUP_RETRY"
     issues = ir.async_get(hass)
-    assert issues.async_get_issue(DOMAIN, f"card_unreadable_{entry.entry_id}") is not None
+    key = f"card_unreadable_no_prices_{entry.entry_id}"
+    assert issues.async_get_issue(DOMAIN, key) is not None
     assert issues.async_get_issue(DOMAIN, f"card_read_by_ocr_{entry.entry_id}") is None
     # Removed while retrying, it is never unloaded: its cards go with it.
     await hass.config_entries.async_remove(entry.entry_id)
-    assert issues.async_get_issue(DOMAIN, f"card_unreadable_{entry.entry_id}") is None
+    assert issues.async_get_issue(DOMAIN, key) is None
 
 
 _PRIVATE = {

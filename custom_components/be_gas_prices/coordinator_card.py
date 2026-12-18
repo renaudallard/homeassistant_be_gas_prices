@@ -87,6 +87,7 @@ class _CardMixin:
     _card_source: str
     _failing_since: date | None
     _failures: int
+    _unreachable: int
     _fetched_at: datetime | None
     _force_asked: int
     _force_made: int
@@ -189,7 +190,7 @@ class _CardMixin:
             # Nothing to fetch: the last card held, from the store, else the
             # card of the last month it was sold, keeps pricing the contract.
             self._force_made = self._force_asked
-            self._failures = 0
+            self._failures = self._unreachable = 0
             self.card_unreadable = self.card_missing = False
             if self._snapshot is None or self._reread_last_card:
                 # None held, or the one another release stored, which may
@@ -203,11 +204,14 @@ class _CardMixin:
             return
         due, key = await self._card_is_due()
         if not due:
-            if key is not None and not self.card_read_by_ocr:
-                # The supplier still serves the card in hand: as good as a
-                # fetch, and what keeps a month's card from ageing into
-                # staleness between two publications.
-                self._fetched_at = dt_util.utcnow()
+            if key is not None:
+                # The site answers, with the card in hand.
+                self._unreachable = 0
+                if not self.card_read_by_ocr:
+                    # The supplier still serves the card in hand: as good as
+                    # a fetch, and what keeps a month's card from ageing into
+                    # staleness between two publications.
+                    self._fetched_at = dt_util.utcnow()
             return
         try:
             async with asyncio.timeout(CARD_FETCH_BUDGET_S):
@@ -228,7 +232,7 @@ class _CardMixin:
                 # once a day, so this is a wait, not an unreadable card.
                 self.card_unreadable = False
                 self.card_read_by_ocr = True
-                self._fetch_failed(str(err), transient=True)
+                self._fetch_failed(str(err), transient=True, reached=True)
             else:
                 self.card_unreadable = True
                 self.card_read_by_ocr = False
@@ -260,7 +264,7 @@ class _CardMixin:
             self._card_source = source
             self._stand_in = False
             self._force_refresh = False
-            self._failures = 0
+            self._failures = self._unreachable = 0
             self.card_unreadable = False
             self.card_missing = False
             self.card_read_by_ocr = source == "ocr"
@@ -269,7 +273,11 @@ class _CardMixin:
         if self._snapshot is None or self.snapshot_stale():
             await self._adopt_archived_card()
 
-    def _fetch_failed(self, message: str, *, transient: bool) -> None:
+    def _fetch_failed(self, message: str, *, transient: bool, reached: bool = False) -> None:
+        """Count a failed fetch: towards the card the supplier answered with,
+        or, ``transient`` and not ``reached``, towards a site not answering.
+        Waiting on the card archive's OCR reading is neither, and a site
+        that answered ends a run of ones that did not."""
         # A parser's message can quote the card or page, as long as they make
         # it; last_error reaches every user's attributes and diagnostics.
         message = shown_text(message)
@@ -278,6 +286,7 @@ class _CardMixin:
             if not self._failures:
                 self._failing_since = dt_util.now().date()
             self._failures += 1
+        self._unreachable = self._unreachable + 1 if transient and not reached else 0
         _LOGGER.warning("%s: tariff card not refreshed: %s", self.extractor.label, message)
 
     async def _adopt_last_card(self) -> bool:

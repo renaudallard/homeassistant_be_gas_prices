@@ -471,17 +471,25 @@
         }
       }
     },
+    "extractor_unreachable": {
+      "title": "{supplier} ist nicht erreichbar",
+      "description": "Die Tarifkarte für {entry} konnte zweimal nacheinander nicht heruntergeladen werden: {error}. Die letzte gute Karte, falls vorhanden, rechnet weiter. Meist ist das eine vorübergehende Störung beim Lieferanten, und diese Meldung verschwindet von selbst, sobald seine Website wieder antwortet."
+    },
     "extractor_failed": {
       "title": "Die Tarifkarte von {supplier} konnte nicht gelesen werden",
-      "description": "Die Karte für {entry} konnte zweimal nacheinander nicht gelesen werden: {error}. Die letzte gute Karte, falls vorhanden, rechnet weiter. Wenn das anhält, hat der Lieferant wahrscheinlich sein Layout geändert. Aktualisieren Sie zuerst die Integration: Eine neuere Version liest die neue Karte vielleicht schon. Zeigt die neueste Version diese Meldung weiterhin, sehen Sie sich zuerst die offenen Issues auf GitHub an, bevor Sie eines mit den Diagnosedaten öffnen."
+      "description": "Die Karte für {entry} konnte nicht gelesen werden: {error}. Die letzte gute Karte, falls vorhanden, rechnet weiter. Wenn das anhält, hat der Lieferant wahrscheinlich sein Layout geändert. Aktualisieren Sie zuerst die Integration: Eine neuere Version liest die neue Karte vielleicht schon. Zeigt die neueste Version diese Meldung weiterhin, sehen Sie sich zuerst die offenen Issues auf GitHub an, bevor Sie eines mit den Diagnosedaten öffnen."
     },
     "card_missing": {
       "title": "Die Tarifkarte von {supplier} ist nicht verfügbar",
-      "description": "Die Karte für {entry} konnte zweimal nacheinander nicht gelesen werden, zuletzt weil die Website des Lieferanten unter der Adresse, die die Integration liest, keine Karte hat: {error}. Möglicherweise hat der Lieferant die Karte dieses Monats noch nicht veröffentlicht, das Produkt eingestellt oder seine Karten verschoben. Die letzte gute Karte, falls vorhanden, rechnet weiter. Diese Meldung verschwindet von selbst, sobald die Karte wieder abgerufen werden kann. Hält es länger als einige Tage an, obwohl der Lieferant das Produkt noch anbietet, aktualisieren Sie zuerst die Integration: Eine neuere Version findet die Karte vielleicht schon. Zeigt die neueste Version diese Meldung weiterhin, sehen Sie sich zuerst die offenen Issues auf GitHub an, bevor Sie eines mit den Diagnosedaten öffnen."
+      "description": "Die Karte für {entry} konnte nicht abgerufen werden, weil die Website des Lieferanten unter der Adresse, die die Integration liest, keine Karte hat: {error}. Möglicherweise hat der Lieferant die Karte dieses Monats noch nicht veröffentlicht, das Produkt eingestellt oder seine Karten verschoben. Die letzte gute Karte, falls vorhanden, rechnet weiter. Diese Meldung verschwindet von selbst, sobald die Karte wieder abgerufen werden kann. Hält es länger als einige Tage an, obwohl der Lieferant das Produkt noch anbietet, aktualisieren Sie zuerst die Integration: Eine neuere Version findet die Karte vielleicht schon. Zeigt die neueste Version diese Meldung weiterhin, sehen Sie sich zuerst die offenen Issues auf GitHub an, bevor Sie eines mit den Diagnosedaten öffnen."
     },
     "card_unreadable": {
       "title": "{supplier} veröffentlicht seine Karte als Bilder",
-      "description": "Die Karte für {entry} hat keine Textebene und kann hier daher nicht gelesen werden. Die letzte gute Karte, falls vorhanden, rechnet weiter; das Kartenarchiv des Projekts rechnet mit seiner eigenen Lesung der Karte, sobald es eine hat, wenn der Eintrag es lesen lässt."
+      "description": "Die Karte für {entry} hat keine Textebene und kann hier daher nicht gelesen werden. Die letzte gute Karte rechnet weiter; das Kartenarchiv des Projekts rechnet mit seiner eigenen Lesung der Karte, sobald es eine hat, wenn der Eintrag es lesen lässt."
+    },
+    "card_unreadable_no_prices": {
+      "title": "Keine Preise für {supplier}: seine Karte ist als Bilder veröffentlicht",
+      "description": "Die Karte für {entry} hat keine Textebene und kann hier daher nicht gelesen werden, und der Eintrag hat keine frühere Karte, nach der er rechnen könnte. Das Kartenarchiv des Projekts rechnet mit seiner eigenen Lesung der Karte, sobald es eine hat: Schalten Sie in den Optionen des Eintrags „Das Kartenarchiv des Projekts verwenden“ ein, falls es aus ist."
     },
     "card_read_by_ocr": {
       "title": "{supplier}-Tarifkarte aus ihrem Bild gelesen",

@@ -471,17 +471,25 @@
         }
       }
     },
+    "extractor_unreachable": {
+      "title": "{supplier} could not be reached",
+      "description": "The tariff card for {entry} could not be downloaded twice in a row: {error}. The last good card, if any, keeps pricing. This is usually a passing outage at the supplier, and it clears by itself once its site answers again."
+    },
     "extractor_failed": {
       "title": "{supplier} tariff card could not be read",
-      "description": "The card for {entry} failed to parse twice in a row: {error}. The last good card, if any, keeps pricing. If this persists the supplier probably changed its layout. Update the integration first: a newer version may already read the new card. If the latest version still shows this, check the open issues on GitHub before opening one with the diagnostics."
+      "description": "The card for {entry} could not be parsed: {error}. The last good card, if any, keeps pricing. If this persists the supplier probably changed its layout. Update the integration first: a newer version may already read the new card. If the latest version still shows this, check the open issues on GitHub before opening one with the diagnostics."
     },
     "card_missing": {
       "title": "{supplier} tariff card is not available",
-      "description": "The card for {entry} failed twice in a row, the last time because the supplier's site has no card at the address the integration reads: {error}. The supplier may not have published this month's card yet, may have withdrawn the product or may have moved its cards. The last good card, if any, keeps pricing. This clears by itself once the card can be fetched again. If it lasts more than a few days while the supplier still sells the product, update the integration first: a newer version may already find the card. If the latest version still shows this, check the open issues on GitHub before opening one with the diagnostics."
+      "description": "The card for {entry} could not be fetched because the supplier's site has no card at the address the integration reads: {error}. The supplier may not have published this month's card yet, may have withdrawn the product or may have moved its cards. The last good card, if any, keeps pricing. This clears by itself once the card can be fetched again. If it lasts more than a few days while the supplier still sells the product, update the integration first: a newer version may already find the card. If the latest version still shows this, check the open issues on GitHub before opening one with the diagnostics."
     },
     "card_unreadable": {
       "title": "{supplier} publishes its card as images",
-      "description": "The card for {entry} has no text layer, so it cannot be read here. The last good card, if any, keeps pricing; the project's card archive prices on its own reading of the card once it has one, where the entry lets it be read."
+      "description": "The card for {entry} has no text layer, so it cannot be read here. The last good card keeps pricing; the project's card archive prices on its own reading of the card once it has one, where the entry lets it be read."
+    },
+    "card_unreadable_no_prices": {
+      "title": "No prices for {supplier}: its card is published as images",
+      "description": "The card for {entry} has no text layer, so it cannot be read here, and the entry holds no earlier card to price on. The project's card archive prices on its own reading of the card once it has one: turn on \"Read the project's card archive\" in the entry's options if it is off."
     },
     "card_read_by_ocr": {
       "title": "{supplier} card read from its image",

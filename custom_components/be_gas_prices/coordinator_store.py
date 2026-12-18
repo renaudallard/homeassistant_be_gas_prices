@@ -75,6 +75,7 @@ class _StoreMixin:
     _card_source: str
     _failing_since: date | None
     _failures: int
+    _unreachable: int
     _fetched_at: datetime | None
     _gcv: dict[str, float]
     _held: dict[str, Any] | None
@@ -155,6 +156,8 @@ class _StoreMixin:
         if restored or blob.get("failures_for") == self._card_key():
             failures = blob.get("failures")
             self._failures = failures if isinstance(failures, int) else 0
+            unreachable = blob.get("unreachable")
+            self._unreachable = unreachable if isinstance(unreachable, int) else 0
             since = blob.get("failing_since")
             try:
                 self._failing_since = date.fromisoformat(since) if since else None
@@ -224,6 +227,7 @@ class _StoreMixin:
             "read_by_ocr": self.card_read_by_ocr,
             "reread_last_card": self._reread_last_card,
             "failures": self._failures,
+            "unreachable": self._unreachable,
             "failing_since": None if since is None else since.isoformat(),
             "unreadable": self.card_unreadable,
             "missing": self.card_missing,

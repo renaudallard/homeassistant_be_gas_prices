@@ -471,17 +471,25 @@
         }
       }
     },
+    "extractor_unreachable": {
+      "title": "{supplier} is niet bereikbaar",
+      "description": "De tariefkaart voor {entry} kon twee keer na elkaar niet gedownload worden: {error}. De laatste goede kaart, als er een is, blijft rekenen. Meestal is dit een tijdelijke storing bij de leverancier, en deze melding verdwijnt vanzelf zodra zijn site weer antwoordt."
+    },
     "extractor_failed": {
       "title": "Tariefkaart van {supplier} kon niet gelezen worden",
-      "description": "De kaart voor {entry} kon twee keer na elkaar niet gelezen worden: {error}. De laatste goede kaart, als er een is, blijft rekenen. Als dit aanhoudt heeft de leverancier waarschijnlijk zijn opmaak gewijzigd. Werk eerst de integratie bij: een nieuwere versie leest de nieuwe kaart misschien al. Toont de nieuwste versie deze melding nog, kijk dan eerst bij de open issues op GitHub voor je er een opent met de diagnostiek."
+      "description": "De kaart voor {entry} kon niet gelezen worden: {error}. De laatste goede kaart, als er een is, blijft rekenen. Als dit aanhoudt heeft de leverancier waarschijnlijk zijn opmaak gewijzigd. Werk eerst de integratie bij: een nieuwere versie leest de nieuwe kaart misschien al. Toont de nieuwste versie deze melding nog, kijk dan eerst bij de open issues op GitHub voor je er een opent met de diagnostiek."
     },
     "card_missing": {
       "title": "Tariefkaart van {supplier} is niet beschikbaar",
-      "description": "De kaart voor {entry} kon twee keer na elkaar niet gelezen worden, de laatste keer omdat de site van de leverancier geen kaart heeft op het adres dat de integratie leest: {error}. Mogelijk heeft de leverancier de kaart van deze maand nog niet gepubliceerd, het product stopgezet of zijn kaarten verplaatst. De laatste goede kaart, als er een is, blijft rekenen. Deze melding verdwijnt vanzelf zodra de kaart weer opgehaald kan worden. Duurt het langer dan enkele dagen terwijl de leverancier het product nog aanbiedt, werk dan eerst de integratie bij: een nieuwere versie vindt de kaart misschien al. Toont de nieuwste versie deze melding nog, kijk dan eerst bij de open issues op GitHub voor je er een opent met de diagnostiek."
+      "description": "De kaart voor {entry} kon niet opgehaald worden omdat de site van de leverancier geen kaart heeft op het adres dat de integratie leest: {error}. Mogelijk heeft de leverancier de kaart van deze maand nog niet gepubliceerd, het product stopgezet of zijn kaarten verplaatst. De laatste goede kaart, als er een is, blijft rekenen. Deze melding verdwijnt vanzelf zodra de kaart weer opgehaald kan worden. Duurt het langer dan enkele dagen terwijl de leverancier het product nog aanbiedt, werk dan eerst de integratie bij: een nieuwere versie vindt de kaart misschien al. Toont de nieuwste versie deze melding nog, kijk dan eerst bij de open issues op GitHub voor je er een opent met de diagnostiek."
     },
     "card_unreadable": {
       "title": "{supplier} publiceert zijn kaart als afbeeldingen",
-      "description": "De kaart voor {entry} heeft geen tekstlaag en kan hier dus niet gelezen worden. De laatste goede kaart, als er een is, blijft rekenen; het kaartarchief van het project rekent op zijn eigen lezing van de kaart zodra het die heeft, als het item het archief laat lezen."
+      "description": "De kaart voor {entry} heeft geen tekstlaag en kan hier dus niet gelezen worden. De laatste goede kaart blijft rekenen; het kaartarchief van het project rekent op zijn eigen lezing van de kaart zodra het die heeft, als het item het archief laat lezen."
+    },
+    "card_unreadable_no_prices": {
+      "title": "Geen prijzen voor {supplier}: zijn kaart is als afbeeldingen gepubliceerd",
+      "description": "De kaart voor {entry} heeft geen tekstlaag en kan hier dus niet gelezen worden, en het item heeft geen eerdere kaart om op te rekenen. Het kaartarchief van het project rekent op zijn eigen lezing van de kaart zodra het die heeft: zet \"Het kaartarchief van het project gebruiken\" aan in de opties van het item als dat nog niet zo is."
     },
     "card_read_by_ocr": {
       "title": "{supplier}-tariefkaart gelezen uit haar afbeelding",

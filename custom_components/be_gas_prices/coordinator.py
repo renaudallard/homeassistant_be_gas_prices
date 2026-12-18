@@ -184,6 +184,8 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
         self._failures = 0
         # The day the run of failures _failures counts began.
         self._failing_since: date | None = None
+        # Fetches in a row the supplier's site did not answer.
+        self._unreachable = 0
         self.last_error = ""
         # The last error was the card failing to price the household.
         self._pricing_error = ""
@@ -385,6 +387,11 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
     def failures(self) -> int:
         """Consecutive fetches that failed for a reason a retry will not fix."""
         return self._failures
+
+    @property
+    def unreachable(self) -> int:
+        """Consecutive fetches the supplier's site did not answer."""
+        return self._unreachable
 
     @property
     def failing_since(self) -> date | None:

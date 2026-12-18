@@ -46,8 +46,10 @@ from .markdown_text import escape_markdown
 if TYPE_CHECKING:
     from .coordinator import GasCoordinator
 
-# A failed fetch is usually a transient outage the next tick recovers; the
-# card saying the layout may have changed waits for this many in a row.
+# A site that did not answer is usually a passing outage the next tick
+# recovers from, so the card saying so waits for this many in a row. A card
+# the supplier answered with and that does not read, or no card at all, is
+# raised at the first.
 EXTRACTOR_ISSUE_THRESHOLD = 2
 
 # From the 1st to the 5th of a month a card that is missing or does not
@@ -61,9 +63,11 @@ MONTH_START_HOLD_DAYS = 5
 
 ISSUES = (
     "snapshot_stale",
+    "extractor_unreachable",
     "extractor_failed",
     "card_missing",
     "card_unreadable",
+    "card_unreadable_no_prices",
     "card_read_by_ocr",
     "meter_unit",
     "several_meters",
@@ -129,28 +133,50 @@ def sync_issues(hass: HomeAssistant, coordinator: GasCoordinator) -> None:
         {**base, "error": fetch_error},
         fixable=True,
     )
-    failed = (
-        coordinator.failures >= EXTRACTOR_ISSUE_THRESHOLD
-        and not coordinator.card_unreadable
-        and not _held_at_month_start(coordinator)
-    )
-    # No card at the address is a card not published yet, a product
-    # withdrawn or a card moved, which a layout report fits none of.
+    unreachable = coordinator.unreachable >= EXTRACTOR_ISSUE_THRESHOLD
     _sync(
         hass,
         entry.entry_id,
-        "extractor_failed",
-        failed and not coordinator.card_missing,
+        "extractor_unreachable",
+        unreachable,
         {**base, "error": fetch_error},
     )
+    # While the site does not answer, the card of its last answer is left
+    # as it was: deleting it there and raising it again once the site
+    # answers would lose a user's choice to ignore it.
+    if not unreachable:
+        failed = (
+            coordinator.failures > 0
+            and not coordinator.card_unreadable
+            and not _held_at_month_start(coordinator)
+        )
+        # No card at the address is a card not published yet, a product
+        # withdrawn or a card moved, which a layout report fits none of.
+        _sync(
+            hass,
+            entry.entry_id,
+            "extractor_failed",
+            failed and not coordinator.card_missing,
+            {**base, "error": fetch_error},
+        )
+        _sync(
+            hass,
+            entry.entry_id,
+            "card_missing",
+            failed and coordinator.card_missing,
+            {**base, "error": fetch_error},
+        )
+    # With no card held nothing prices the entry, which is the one thing
+    # the user then needs to know.
+    held = coordinator.card_held
+    _sync(hass, entry.entry_id, "card_unreadable", coordinator.card_unreadable and held, base)
     _sync(
         hass,
         entry.entry_id,
-        "card_missing",
-        failed and coordinator.card_missing,
-        {**base, "error": fetch_error},
+        "card_unreadable_no_prices",
+        coordinator.card_unreadable and not held,
+        base,
     )
-    _sync(hass, entry.entry_id, "card_unreadable", coordinator.card_unreadable, base)
     _sync(
         hass,
         entry.entry_id,
