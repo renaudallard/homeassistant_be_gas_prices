@@ -56,6 +56,7 @@ from custom_components.be_gas_prices.const import (
 from custom_components.be_gas_prices.providers import bolt
 from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers.base import (
+    CardNotListedError,
     ExtractorError,
     SupplierSnapshot,
     TaxOverlay,
@@ -611,6 +612,51 @@ async def test_fetch_reads_the_cdn_card() -> None:
     url = _CDN + "plenty_fix_res_ng_fr_wal_20261201.pdf"
     assert fetched.call_args.args[1] == url
     assert snap.source_url == url
+
+
+@pytest.mark.parametrize(
+    ("now", "stamp"),
+    [
+        # 23:30 UTC on 31 December is already 1 January in Belgium.
+        (datetime(2026, 12, 31, 22, 59, tzinfo=UTC), "20261201"),
+        (datetime(2026, 12, 31, 23, 30, tzinfo=UTC), "20270101"),
+    ],
+)
+async def test_fetch_takes_no_cdn_card_ahead_of_its_day(now: datetime, stamp: str) -> None:
+    """A card linked before the day its name dates it by is not in force
+    yet, for a variable card as for a fixed one."""
+    listing = "".join(
+        f'<a href="{_CDN}bolt_res_ng_fr_vlg_{day}.pdf">' for day in ("20261201", "20270101")
+    )
+    with (
+        freeze_time(now),
+        patch.object(bolt, "fetch_text", AsyncMock(return_value=listing)),
+        patch.object(bolt, "head_freshness_key", AsyncMock(return_value="x")) as head,
+    ):
+        await bolt.probe(AsyncMock(), "bolt_variable", REGION_FLANDERS)
+    assert head.call_args.args[1] == f"{_CDN}bolt_res_ng_fr_vlg_{stamp}.pdf"
+
+
+async def test_a_cdn_card_linked_only_ahead_of_its_day_is_no_current_card() -> None:
+    # A card not listed yet, which is a card missing, not a layout changed.
+    listing = f'<a href="{_CDN}bolt_res_ng_fr_vlg_20270101.pdf">'
+    with (
+        freeze_time(datetime(2026, 12, 20, 12, tzinfo=UTC)),
+        patch.object(bolt, "fetch_text", AsyncMock(return_value=listing)),
+        patch.object(bolt, "fetch_pdf_text_layout", AsyncMock()) as fetched,
+        pytest.raises(CardNotListedError, match="bolt gas card is linked from 2027-01-01"),
+    ):
+        await bolt.fetch(AsyncMock(), "bolt_variable", REGION_FLANDERS)
+    fetched.assert_not_called()
+
+
+async def test_a_listing_linking_no_card_at_all_is_a_layout_changed() -> None:
+    with (
+        patch.object(bolt, "fetch_text", AsyncMock(return_value="<html></html>")),
+        pytest.raises(ExtractorError, match="links no bolt gas card") as raised,
+    ):
+        await bolt.fetch(AsyncMock(), "bolt_variable", REGION_FLANDERS)
+    assert not isinstance(raised.value, CardNotListedError)
 
 
 def test_a_cdn_link_is_the_newest_of_its_region_and_dated_by_a_real_day() -> None:

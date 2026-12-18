@@ -156,8 +156,9 @@ from ._pdf import (
     is_not_filed_error,
 )
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
-from ._validity import card_or_none, day_card, end_of_month, made_by, month_card
+from ._validity import belgium_zone, card_or_none, day_card, end_of_month, made_by, month_card
 from .base import (
+    CardNotListedError,
     DsoOverlay,
     ExtractorError,
     IndexTable,
@@ -273,17 +274,19 @@ def _cdn_card(
 
 
 async def _current_url(session: aiohttp.ClientSession, contract: _ContractDef, region: str) -> str:
-    """The card the listing links for ``contract``: on the CDN, else the
-    latest on files.boltenergie.be, for a fixed card the newest month and of
-    that month the highest reissue ("202603_2"), the card in force."""
+    """The card the listing links for ``contract``: on the CDN the newest
+    dated by today in Belgium, else the latest on files.boltenergie.be, for a
+    fixed card the newest month and of that month the highest reissue
+    ("202603_2"). One linked ahead of its day is no card in force yet."""
     listing = await fetch_text(session, _LISTING_URL)
-    cdn = _cdn_card(listing, contract, region)
-    if cdn is not None:
+    today = dt_util.now(await belgium_zone("Bolt")).date()
+    if (cdn := _cdn_card(listing, contract, region, today)) is not None:
         return cdn[0]
-    linked = _files_links(listing, contract)
-    if not linked:
-        raise ExtractorError(f"Bolt: the listing links no {contract.slug} gas card")
-    return _card_url(contract, max(linked)[2])
+    if linked := _files_links(listing, contract):
+        return _card_url(contract, max(linked)[2])
+    if (ahead := _cdn_card(listing, contract, region)) is not None:
+        raise CardNotListedError(f"Bolt: the {contract.slug} gas card is linked from {ahead[1]}")
+    raise ExtractorError(f"Bolt: the listing links no {contract.slug} gas card")
 
 
 def _check_region(region: str) -> None:
@@ -504,9 +507,7 @@ async def _read_on_day(
         if not named:
             raise
     if len(named) > 1:
-        belgium = await dt_util.async_get_time_zone(_BELGIUM)
-        if belgium is None:
-            raise ExtractorError(f"Bolt: no time zone data for {_BELGIUM}")
+        belgium = await belgium_zone("Bolt")
         uploads = [(url, await head_or_raise(session, url)) for url in named]
         chosen: str | None = made_by(uploads, day, belgium)[0]
     else:
@@ -915,7 +916,6 @@ def _parse_older(
 # ---- index values ------------------------------------------------------------
 
 _HISTORY_KEY = '"priceHistory":'
-_BELGIUM = "Europe/Brussels"
 # The last day of a month, in Belgium, on which the series' value for the
 # month before can still move: October 2026 read 87,87 EUR/MWh on
 # 1 November and 88,06 from the 2nd on.
@@ -979,9 +979,7 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """The monthly means Bolt publishes for the months that are over in
     Belgium. East of it, Home Assistant's month turns first, while the
     series still holds the running month's forward value."""
-    belgium = await dt_util.async_get_time_zone(_BELGIUM)
-    if belgium is None:
-        raise ExtractorError(f"Bolt: no time zone data for {_BELGIUM}")
+    belgium = await belgium_zone("Bolt")
     listing = await fetch_text(session, _LISTING_URL)
     return parse_index(listing, dt_util.now(belgium).date(), belgium)
 

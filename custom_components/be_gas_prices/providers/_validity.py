@@ -47,6 +47,14 @@ def end_of_month(year: int, month: int) -> date:
     return date(year, month, calendar.monthrange(year, month)[1])
 
 
+async def belgium_zone(supplier: str) -> tzinfo:
+    """Belgium's zone, which ``supplier`` dates its cards and months in."""
+    zone = await dt_util.async_get_time_zone("Europe/Brussels")
+    if zone is None:
+        raise ExtractorError(f"{supplier}: no time zone data for Europe/Brussels")
+    return zone
+
+
 def earliest_priced_month(today: date) -> date:
     """The first month the price history can be backfilled from, January of
     last year, and so the oldest month an index read off cards reaches."""

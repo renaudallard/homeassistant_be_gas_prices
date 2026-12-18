@@ -13,7 +13,10 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   region's name, and on 18 December each was byte for byte the card
   files.boltenergie.be served (December 2026 for the fixed cards, version 14
   for the variable ones). `fetch` and the probe take the newest date linked
-  for the region, else for another region. The CDN holds the current cards
+  for the region by today in Belgium, else for another region: a card linked
+  ahead of its date is not in force yet, and a product linked only so has
+  no card listed (the card missing repair, as a card not published yet,
+  rather than a layout changed). The CDN holds the current cards
   only: 20261101 and 20261115 answered 403, which reads as a passing
   failure, so no earlier date is ever asked for there.
 - files.boltenergie.be, which the listing linked before, still serves every
