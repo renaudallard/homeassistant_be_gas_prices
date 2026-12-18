@@ -35,8 +35,10 @@ endpoint the site itself reads names the current card of each product:
 
 Until December 2026 the card was the tariffDocument of contractTypeNgRes,
 contractTypeElRes's being the electricity card; since then each of the two
-links every card of the product, by energy. The Dynamic contract has no gas
-card: the site says a gas contract beside it is variable.
+links every card of the product, by energy. The tariffDocument is still
+read where there is no gasDocument, as in the answers the card archive
+captured before. The Dynamic contract has no gas card: the site says a
+gas contract beside it is variable.
 
 The archive is a second endpoint, one row per month with its gas card:
 
@@ -198,7 +200,11 @@ async def _current_card_url(session: aiohttp.ClientSession, contract: _ContractD
         if not isinstance(row, dict) or row.get("tariffType") != contract.tariff_type:
             continue
         gas = row.get("contractTypeNgRes")
-        url = _card_link(gas.get("gasDocument")) if isinstance(gas, dict) else None
+        url = (
+            _card_link(gas.get("gasDocument") or gas.get("tariffDocument"))
+            if isinstance(gas, dict)
+            else None
+        )
         if url is not None:
             return url
     raise ExtractorError(f"energie.be: no {contract.tariff_type} gas card in the contracts list")

@@ -12,7 +12,9 @@ Module: `custom_components/be_gas_prices/providers/energiebe.py`. Tests:
   `contractTypeNgRes`, `contractTypeElRes` holding the electricity card; on
   17 December 2026 both held `electricityDocument`, `gasDocument`,
   `elecAndInjectionCombinedDocument` and, for Variable, `injectionDocument`,
-  with no `tariffDocument`. The URL is an opaque blob, e.g.
+  with no `tariffDocument`. Where an answer has no `gasDocument`, as in
+  those the card archive captured before, the `tariffDocument` is read.
+  The URL is an opaque blob, e.g.
   `https://energie.blob.core.windows.net/cms/assets/gas_variable_residential_69c189a3eb_68f3c5efbd.pdf`.
   All 154 card links the two endpoints gave on 6 November 2026 were on that
   storage account, and a link anywhere else is passed over as no card.

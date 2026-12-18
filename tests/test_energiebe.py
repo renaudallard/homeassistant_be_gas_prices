@@ -382,6 +382,54 @@ async def test_fetch_reads_the_gas_document_of_the_contract() -> None:
     assert isinstance(snap.energy, FixedRates)
 
 
+@pytest.mark.parametrize(
+    ("contract", "name", "link"),
+    [
+        ("energiebe_fixed", NOVEMBER_FIXED, "/VAST_Energie_be_RES_GAS_pdf_276e3f8ac3.pdf"),
+        ("energiebe_variable", NOVEMBER_VARIABLE, "/Energie_be_Gas_Particulier_18ddc53692.pdf"),
+    ],
+)
+async def test_an_answer_of_before_december_2026_reads_the_tariff_document(
+    contract: str, name: str, link: str
+) -> None:
+    """Until December 2026 the contracts endpoint named the gas card as the
+    tariffDocument of contractTypeNgRes, as in the answers the card archive
+    replays (gas #25). This is one it captured in November 2026."""
+    with (
+        patch.object(
+            energiebe,
+            "fetch_text",
+            AsyncMock(return_value=fixture_page("energiebe", "contracts_2026-11.json")),
+        ),
+        patch.object(
+            energiebe, "fetch_pdf_text_layout", AsyncMock(return_value=_card(name))
+        ) as fetched,
+        patch.object(
+            energiebe,
+            "fetch_pdf_text",
+            AsyncMock(return_value=fixture_text("energiebe", name, "plain")),
+        ),
+    ):
+        snap = await energiebe.fetch(AsyncMock(), contract, REGION_FLANDERS)
+    assert fetched.call_args.args[1].endswith(link)
+    assert snap.publication_label == "2026-11"
+
+
+async def test_the_gas_document_wins_over_a_tariff_document() -> None:
+    contracts = json.loads(fixture_page("energiebe", "contracts.json"))
+    for row in contracts["contracts"]:
+        if isinstance(gas := row.get("contractTypeNgRes"), dict):
+            gas["tariffDocument"] = "https://energie.blob.core.windows.net/cms/assets/old.pdf"
+    with (
+        patch.object(energiebe, "fetch_text", AsyncMock(return_value=json.dumps(contracts))),
+        patch.object(
+            energiebe, "fetch_pdf_text_layout", AsyncMock(return_value=_card(FIXED))
+        ) as fetched,
+    ):
+        await energiebe.fetch(AsyncMock(), "energiebe_fixed", REGION_FLANDERS)
+    assert fetched.call_args.args[1].endswith("/gas_fixed_residential_24f1c74b24_25af161f74.pdf")
+
+
 _ELSEWHERE = [
     "https://energie.blob.core.windows.net.example.com/cms/assets/x.pdf",
     "https://energie.blob.core.windows.net@example.com/cms/assets/x.pdf",
@@ -419,6 +467,23 @@ async def test_a_card_link_off_energiebes_storage_is_not_read(link: str) -> None
             )
             is None
         )
+    fetched.assert_not_called()
+
+
+@pytest.mark.parametrize("link", _ELSEWHERE)
+async def test_a_tariff_document_off_energiebes_storage_is_not_read(link: str) -> None:
+    """The tariffDocument an answer of before December 2026 names is held to
+    energie.be's storage account as the gasDocument is."""
+    contracts = json.loads(fixture_page("energiebe", "contracts_2026-11.json"))
+    for row in contracts["contracts"]:
+        if isinstance(gas := row.get("contractTypeNgRes"), dict):
+            gas["tariffDocument"] = link
+    with (
+        patch.object(energiebe, "fetch_text", AsyncMock(return_value=json.dumps(contracts))),
+        patch.object(energiebe, "fetch_pdf_text_layout", AsyncMock()) as fetched,
+        pytest.raises(ExtractorError, match="no Fixed gas card"),
+    ):
+        await energiebe.fetch(AsyncMock(), "energiebe_fixed", REGION_FLANDERS)
     fetched.assert_not_called()
 
 
