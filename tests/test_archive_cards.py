@@ -409,6 +409,161 @@ async def test_a_card_is_filed_under_the_month_its_label_names(
     assert [p.name for p in (out / ROW).iterdir()] == ["2026-10.json"]
 
 
+class _OpenEnded(_Acme):
+    """A card in force until another replaces it, as Bolt's variable ones."""
+
+    async def fetch(self, session: Any, contract: str, region: str) -> SupplierSnapshot:
+        return replace(await super().fetch(session, contract, region), valid_until=None)
+
+
+def _rows(out: Path) -> dict[str, tuple[str, str]]:
+    """Each row's month: the month its card names and the day it was seen."""
+    return {
+        path.stem: (row["publication_label"], row["_seen_on"])
+        for path in sorted((out / ROW).iterdir())
+        for row in [json.loads(path.read_text(encoding="utf-8"))]
+    }
+
+
+async def test_a_card_in_force_past_the_month_it_names_is_that_month_s_row_too(
+    tmp_path: Path, web: _Session
+) -> None:
+    """Bolt left June 2026's variable card current, still titled June, through
+    July and August. Seen in September, August's open-ended card is
+    September's row as well, which an installation reads for the month once
+    Bolt's CDN serves the card no more; its bytes go to August's release."""
+    web.pages[CARD_URL] = _card("2026-08", "0.08")
+    out = tmp_path / "gas"
+    summary = await ac.archive(
+        out,
+        extractors=[_OpenEnded().extractor()],
+        now=NOW,
+        sleep=_no_sleep,
+        pdf_dir=tmp_path / "pdfs",
+    )
+    assert summary.stored == 2
+    assert _rows(out) == {
+        "2026-08": ("2026-08", "2026-09-11"),
+        "2026-09": ("2026-08", "2026-09-11"),
+    }
+    assert [p.name for p in (tmp_path / "pdfs").iterdir()] == ["gas-2026-08"]
+    september = (out / ROW / "2026-09.json").read_bytes()
+    reader = _Session({f"{CARD_ARCHIVE_URL}/acme/acme_fix/wallonia/2026-09.json": september})
+    card = await fetch_archived_card(reader, "acme", "acme_fix", "wallonia", "2026-09")  # type: ignore[arg-type]
+    assert card is not None
+    assert card.publication_label == "2026-08"
+
+    # The day after, nothing changed and nothing is written.
+    before = _tree(out)
+    again = await ac.archive(
+        out, extractors=[_OpenEnded().extractor()], now=NOW + timedelta(days=1), sleep=_no_sleep
+    )
+    assert (again.stored, again.unchanged) == (0, 2)
+    assert _tree(out) == before
+
+
+async def test_a_card_naming_the_month_is_not_replaced_by_one_naming_an_earlier(
+    tmp_path: Path, web: _Session
+) -> None:
+    """Retitled for September, the card takes September's row; a card still
+    titled August seen later in the month leaves it alone."""
+    web.pages[CARD_URL] = _card("2026-08", "0.08")
+    out = tmp_path / "gas"
+    await ac.archive(out, extractors=[_OpenEnded().extractor()], now=NOW, sleep=_no_sleep)
+    web.pages[CARD_URL] = _card("2026-09", "0.09")
+    await ac.archive(
+        out, extractors=[_OpenEnded().extractor()], now=NOW + timedelta(days=1), sleep=_no_sleep
+    )
+    web.pages[CARD_URL] = _card("2026-08", "0.07")
+    summary = await ac.archive(
+        out, extractors=[_OpenEnded().extractor()], now=NOW + timedelta(days=2), sleep=_no_sleep
+    )
+    assert summary.stored == 1
+    assert _rows(out) == {
+        "2026-08": ("2026-08", "2026-09-13"),
+        "2026-09": ("2026-09", "2026-09-12"),
+    }
+
+
+async def test_a_card_with_an_end_date_is_filed_only_under_the_month_it_names(
+    tmp_path: Path, web: _Session
+) -> None:
+    """August's fixed card still up in September is August's alone: the
+    supplier is late, and September's card is the one its archive serves."""
+    web.pages[CARD_URL] = _card("2026-08", "0.08")
+    out = tmp_path / "gas"
+    await ac.archive(out, extractors=[_Acme().extractor()], now=NOW, sleep=_no_sleep)
+    assert list(_rows(out)) == ["2026-08"]
+
+
+async def test_a_replay_keeps_the_row_of_a_month_a_card_was_seen_in_force(
+    tmp_path: Path, web: _Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Parsed again, September's row still gives August's card, seen in
+    force on its capture day in September: it is parsed again like any
+    row, not removed as another month's card."""
+    web.pages[CARD_URL] = _card("2026-08", "0.08")
+    out = tmp_path / "gas"
+    await ac.archive(out, extractors=[_OpenEnded().extractor()], now=NOW, sleep=_no_sleep)
+    web.pages[CARD_URL] = _card("2026-10", "0.09")
+    monkeypatch.setattr(ac, "_parser_digest", lambda: "a parser that changed")
+    summary = await ac.archive(
+        out,
+        extractors=[_OpenEnded(factor=2.0).extractor()],
+        now=NOW + timedelta(days=1),
+        sleep=_no_sleep,
+    )
+    assert not summary.refused
+    # October's card, put up in September, is October's row alone.
+    assert (summary.replayed, summary.reparsed) == (3, 2)
+    for month in ("2026-08", "2026-09"):
+        row = json.loads((out / ROW / f"{month}.json").read_text(encoding="utf-8"))
+        assert row["energy"]["price"] == pytest.approx(0.16)
+        assert row["_seen_on"] == "2026-09-11"
+
+
+async def test_an_unreadable_card_current_in_the_month_drops_the_earlier_card_s_row(
+    tmp_path: Path, web: _Session
+) -> None:
+    """Bolt's version 12 did not read in Flanders while in force: a month it
+    was current in is not billed on the card before it. September's row of
+    August's card goes once another card, unreadable, is current, and the
+    unreadable card stays named under September."""
+    web.pages[CARD_URL] = _card("2026-08", "0.08")
+    out = tmp_path / "gas"
+    await ac.archive(out, extractors=[_OpenEnded().extractor()], now=NOW, sleep=_no_sleep)
+    web.pages[CARD_URL] = b"%PDF-1.4 a layout no reader knows"
+    summary = await ac.archive(
+        out, extractors=[_OpenEnded().extractor()], now=NOW + timedelta(days=1), sleep=_no_sleep
+    )
+    assert summary.failed
+    assert list(_rows(out)) == ["2026-08"]
+    assert json.loads((out / "unparsed.json").read_text()) == {
+        "acme/acme_fix/wallonia/2026-09": [{"url": CARD_URL, "pdf": _digest(web.pages[CARD_URL])}]
+    }
+
+
+async def test_a_card_seen_in_force_that_stops_parsing_keeps_its_month(
+    tmp_path: Path, web: _Session
+) -> None:
+    """A fetch that fails on the very card September's row holds says
+    nothing new of the month: the row stays, as a named month's does."""
+    web.pages[CARD_URL] = _card("2026-08", "0.08")
+    out = tmp_path / "gas"
+    await ac.archive(out, extractors=[_OpenEnded().extractor()], now=NOW, sleep=_no_sleep)
+
+    class _Failing(_OpenEnded):
+        async def fetch(self, session: Any, contract: str, region: str) -> SupplierSnapshot:
+            await super().fetch(session, contract, region)
+            raise ExtractorError("Acme: card not read")
+
+    summary = await ac.archive(
+        out, extractors=[_Failing().extractor()], now=NOW + timedelta(days=1), sleep=_no_sleep
+    )
+    assert summary.failed
+    assert list(_rows(out)) == ["2026-08", "2026-09"]
+
+
 async def test_a_day_on_which_nothing_changed_writes_nothing(tmp_path: Path, web: _Session) -> None:
     """The listing carries a nonce and the run is a day later, but the card
     is the same: not a byte of the archive moves, the PDF is not kept twice

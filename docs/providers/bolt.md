@@ -24,8 +24,13 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   day) while it is in force: a fixed card dated in the month, a variable
   card whose title names the month or an earlier one. A card dated after
   the day asked replaced one the CDN no longer serves, and the day has no
-  card of its own. Bolt retitles the variable card every month, so a month
-  that is over comes from the card archive.
+  card of its own. A month that is over comes from the card archive, which
+  files the current variable card under the month its title names and under
+  the month it was seen in when that is later, unless a card titled for that
+  month is held there: June 2026's card, in force untitled through July and
+  August, would give those months their rows. A month in which a card that
+  does not read was current too loses that row, so it is not billed on the
+  card before it.
 - Fixed cards: `https://files.boltenergie.be/pricelists/fix/<fix|plenty_fix>_res_ng_fr_<YYYYMM>.pdf`,
   the electricity pattern with `_ng_` for `_el_`.
 - Variable cards: `https://files.boltenergie.be/pricelists/var/<bolt|online|plenty|plenty_online>_res_ng_fr_<n>.pdf`,

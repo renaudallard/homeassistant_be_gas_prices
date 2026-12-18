@@ -672,7 +672,10 @@ Bolt's own archive stops at December 2026: since 18 December 2026 its price
 list links only the current cards, on a site that serves no earlier one.
 From January 2027 a Bolt month is priced on its card while that card is
 still the current one, and once Bolt has replaced it on the card archive's
-row, or on the current card with the option off.
+row, or on the current card with the option off. The archive files a variable
+card under every month it was seen current in, so a month Bolt left the card
+of an earlier month in force for has a row too, unless a card that does not
+read was current in that month as well.
 
 ## Services
 
