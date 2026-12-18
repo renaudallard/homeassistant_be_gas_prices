@@ -18,7 +18,8 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   failure, so no earlier date is ever asked for there.
 - files.boltenergie.be, which the listing linked before, still serves every
   card up to December 2026 (`_FILES_LAST_MONTH`) and is read for those
-  months and days. A later month is the card archive's, or that of the
+  months and days; in December 2026, which the listing left on the 18th,
+  after the CDN's card while it is in force. A later month is the card archive's, or that of the
   newest card linked dated by its last day (by the day asked, for a signing
   day) while it is in force: a fixed card dated in the month, a variable
   card whose title names the month or an earlier one. A card dated after
@@ -241,7 +242,9 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   answered for 202501, 202506, 202512, 202601, 202608 and 202609, and
   `plenty_fix` for the same months except 202501 (404). The next month
   (202610) is 404 for both.
-- `fetch_for_month` builds the URL from the month asked for; 404 is no card, a
+- `fetch_for_month` builds the URL on files.boltenergie.be from the month
+  asked for, up to December 2026 (in December 2026 after the CDN's card
+  dated by the day, past it the CDN's alone); 404 is no card, a
   transient failure raises, and a card naming another month is refused. A
   card naming the days it is for is read on to the "_2" card when the
   month's last day is not among them: the month's card is the one in force
@@ -376,7 +379,9 @@ pays pdfplumber's 45 s on a Raspberry Pi):
   before it nor of the month before, and the month's card is found linked
   beside the next one's; a variable card titled for the month is its card
   and that of its days from its date, not of the month before, and one
-  dated in an earlier month stays in force.
+  dated in an earlier month stays in force. In the month the listing moved:
+  the CDN's fixed card from its date and as the month's, the old host's
+  before it; a variable month on the CDN card in force, else on the walk.
 - A fixed card reissued within its month: `fetch` and `probe` on the highest
   reissue of the newest month, linked beside the first card or alone, a
   version with a number after it passed over, and March 2026 as a past

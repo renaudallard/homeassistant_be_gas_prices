@@ -747,6 +747,71 @@ async def test_a_variable_card_past_files_boltenergie_is_the_current_one_while_i
         layout.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    ("ask", "source"),
+    [
+        # From the CDN card's date on, its card, the month's at its end
+        # too; before it, the old host's.
+        (date(2026, 9, 20), f"{_CDN}fix_res_ng_fr_vlg_20260914.pdf"),
+        (date(2026, 9, 1), f"{_CDN}fix_res_ng_fr_vlg_20260914.pdf"),
+        (date(2026, 9, 10), f"{_FIX_FILES}fix_res_ng_fr_202609.pdf"),
+    ],
+)
+async def test_the_month_the_listing_moved_asks_the_cdn_then_files_boltenergie(
+    ask: date, source: str
+) -> None:
+    """The listing moved on 18 December 2026, within the last month
+    files.boltenergie.be holds: a card the CDN dates by then is in force,
+    and the old host's otherwise. Here as if that month were September."""
+    listing = f'<a href="{_CDN}fix_res_ng_fr_vlg_20260914.pdf">'
+    with (
+        patch.object(bolt, "_FILES_LAST_MONTH", date(2026, 9, 1)),
+        patch.object(bolt, "fetch_text", AsyncMock(return_value=listing)),
+        patch.object(bolt, "fetch_pdf_text_layout", AsyncMock(return_value=_card(_FIX_202609))),
+    ):
+        if ask.day == 1:
+            snap = await bolt.fetch_for_month(AsyncMock(), "bolt_fix", REGION_WALLONIA, ask)
+        else:
+            snap = await bolt.fetch_on_day(AsyncMock(), "bolt_fix", REGION_WALLONIA, ask)
+    assert snap is not None and snap.source_url == source
+
+
+@pytest.mark.parametrize(
+    ("titled", "source"),
+    [
+        (_VAR_13, f"{_CDN}bolt_res_ng_fr_vlg_20260901.pdf"),
+        # Not in force in the month: the old host's walk answers.
+        (_VAR_14, _VAR_URL.format(13)),
+    ],
+)
+async def test_a_variable_month_the_listing_moved_asks_the_cdn_then_the_walk(
+    titled: str, source: str
+) -> None:
+    cdn = f"{_CDN}bolt_res_ng_fr_vlg_20260901.pdf"
+    walk = _versions({14: _VAR_14, 13: _VAR_13})
+
+    async def titles(session: object, url: str, **kw: object) -> str:
+        if url == cdn:
+            return fixture_text("bolt", titled, "plain")
+        return str(await walk(session, url, **kw))
+
+    layout = AsyncMock(return_value=_card(_VAR_13))
+    with (
+        patch.object(bolt, "_FILES_LAST_MONTH", date(2026, 9, 1)),
+        patch.object(bolt, "fetch_text", AsyncMock(return_value=f'<a href="{cdn}">')),
+        patch.object(bolt, "fetch_pdf_text", AsyncMock(side_effect=titles)),
+        patch.object(bolt, "fetch_pdf_text_layout", layout),
+    ):
+        month = await bolt.fetch_for_month(
+            AsyncMock(), "bolt_variable", REGION_WALLONIA, date(2026, 9, 1)
+        )
+        day = await bolt.fetch_on_day(
+            AsyncMock(), "bolt_variable", REGION_WALLONIA, date(2026, 9, 9)
+        )
+    assert month is not None and month.source_url == source
+    assert day is not None and day.source_url == source
+
+
 async def test_fetch_for_month_builds_the_month_url() -> None:
     with patch.object(
         bolt, "fetch_pdf_text_layout", AsyncMock(return_value=_card(_FIX_202608))

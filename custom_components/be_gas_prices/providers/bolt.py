@@ -180,8 +180,8 @@ _CDN_RE = re.compile(
     r"([a-z_]+)_res_ng_fr_(vlg|bru|wal)_(\d{8})\.pdf"
 )
 _CDN_REGIONS = {REGION_FLANDERS: "vlg", REGION_BRUSSELS: "bru", REGION_WALLONIA: "wal"}
-# The last month files.boltenergie.be holds the cards of, and the newest
-# variable version it holds, which the listing no longer names.
+# The last month files.boltenergie.be holds, the CDN asked first in it (the
+# listing moved on the 18th), and its newest variable version.
 _FILES_LAST_MONTH = date(2026, 12, 1)
 _FILES_LAST_VERSION = 14
 
@@ -193,10 +193,8 @@ _PDF_TIMEOUT = 60
 
 # Versions a walk asks at most, from the newest down (_titled_versions). Bolt
 # numbered its French variable cards 10 (January 2025) to 14 (October 2026),
-# four of them from June to October 2026, and the walk stops at 10, the
-# older template: five versions today. 36 is three years at one a month,
-# more than twice the pace of 2026, while a listing that linked version
-# 200000 would cost 36 requests rather than 200,000.
+# and the walk stops at 10, the older template. 36 is three years at one a
+# month, while a listing linking version 200000 costs 36 requests.
 _MAX_VERSIONS = 36
 
 
@@ -358,12 +356,12 @@ async def fetch_on_day(
     """The card in force on ``day``, or None.
 
     Bolt split March 2026 in two fixed cards: 1 to 13 March under the month's
-    name and 14 to 31 March under it with "_2". A fixed card naming the days
-    it is for is read on when ``day`` is not among them; any other fixed card
-    is the month's (:func:`fetch_for_month`). A variable card is the version
-    uploaded by ``day`` (:func:`_read_on_day`), and None where only versions
-    of the older template, whose titles are not read, are left. A failure
-    that may pass raises (``day_card``).
+    name and 14 to 31 March under it with "_2". A day a fixed card's printed
+    span leaves out, or before the day the CDN dates it by, is read on; any
+    other is the month's (:func:`fetch_for_month`). A variable card is the
+    version uploaded by ``day`` (:func:`_read_on_day`), and None where only
+    versions of the older template, whose titles are not read, are left. A
+    failure that may pass raises (``day_card``).
     """
     contract = _CONTRACTS_BY_ID.get(contract_id)
     if contract is None or region not in REGIONS:
@@ -378,18 +376,18 @@ async def fetch_on_day(
 async def _read_on(
     session: aiohttp.ClientSession, contract: _ContractDef, region: str, day: date
 ) -> SupplierSnapshot | None:
-    """The fixed card in force on ``day``: on files.boltenergie.be the
-    month's card, else its reissue. After :data:`_FILES_LAST_MONTH`, the
-    newest card linked dated by ``day``, where its name dates it in
-    ``day``'s month: the CDN no longer serves an earlier one."""
+    """The fixed card in force on ``day``: from :data:`_FILES_LAST_MONTH`,
+    the newest the CDN links dated in ``day``'s month by ``day``, which
+    no longer serves an earlier one; up to it, on files.boltenergie.be the
+    month's card, else its reissue."""
     month = day.replace(day=1)
     urls: list[str] = []
-    if month > _FILES_LAST_MONTH:
+    if month >= _FILES_LAST_MONTH:
         cdn = _cdn_card(await fetch_text(session, _LISTING_URL), contract, region, day)
         if cdn is not None and cdn[1].replace(day=1) == month:
             urls.append(cdn[0])
-    else:
-        urls = [_card_url(contract, f"{day:%Y%m}"), _card_url(contract, f"{day:%Y%m}_2")]
+    if month <= _FILES_LAST_MONTH:
+        urls += [_card_url(contract, f"{day:%Y%m}"), _card_url(contract, f"{day:%Y%m}_2")]
     for url in urls:
         text = await fetch_pdf_text_layout(session, url, timeout=_PDF_TIMEOUT)
         span = _older_span(_join_value_lines(text))
@@ -446,11 +444,13 @@ async def _url_in_force(
     session: aiohttp.ClientSession, contract: _ContractDef, region: str, year_month: date
 ) -> str | None:
     """The variable card in force at the end of ``year_month``: the newest
-    version whose title names that month or an earlier one, past
-    :data:`_FILES_LAST_MONTH` :func:`_cdn_in_force` on its last day."""
-    if year_month > _FILES_LAST_MONTH:
+    version whose title names that month or an earlier one, from
+    :data:`_FILES_LAST_MONTH` :func:`_cdn_in_force` on its last day first."""
+    if year_month >= _FILES_LAST_MONTH:
         last = end_of_month(year_month.year, year_month.month)
-        return await _cdn_in_force(session, contract, region, year_month, last)
+        url = await _cdn_in_force(session, contract, region, year_month, last)
+        if url is not None or year_month > _FILES_LAST_MONTH:
+            return url
     async for url, titled in _titled_versions(session, contract):
         if titled <= year_month:
             return url
@@ -481,13 +481,14 @@ async def _read_on_day(
     version 12 on the 22nd. Where several versions name ``day``'s month,
     the newest uploaded by ``day`` in Belgium is the one in force, the
     earliest where all came later; otherwise it is the month's card
-    (:func:`_url_in_force`). After :data:`_FILES_LAST_MONTH` it is
-    :func:`_cdn_in_force` on ``day``.
+    (:func:`_url_in_force`). From :data:`_FILES_LAST_MONTH` it is
+    :func:`_cdn_in_force` on ``day`` first.
     """
     month = day.replace(day=1)
-    if month > _FILES_LAST_MONTH:
+    if month >= _FILES_LAST_MONTH:
         url = await _cdn_in_force(session, contract, region, month, day)
-        return None if url is None else await _read(session, contract.contract_id, region, url)
+        if url is not None or month > _FILES_LAST_MONTH:
+            return None if url is None else await _read(session, contract.contract_id, region, url)
     named: list[str] = []
     earlier: str | None = None
     try:
