@@ -507,63 +507,62 @@ is missing or does not parse raises no Repairs card while the entry still
 prices on a card, if its failures began that month: suppliers are often late
 then, or change their cards, and the project's daily checks flag such a
 failure on their next run, so a fix can be out before the 6th. From the 6th
-the `card_missing` or `extractor_failed` card appears at once, as below, and
-it clears once the card is fetched. An entry with no card at all raises it
-from the 1st too, since nothing prices it. A card missing for more than a few days may have
-moved instead: Engie's Empty House card went to a new address on 1 November
-2026, when the product became a three-year contract, Elegant renamed its
-files the next day and Dots moved its card to a rebuilt site by the 4th. For
-Elegant, Engie and Dots the integration follows such a move by itself: when
-the usual address has no card, or only one of a month before, it looks where
-the supplier's own pages list the product's card and reads it there, as long
-as that card is the running month's, and logs where it found it. It never
-reads another product's card. Other suppliers still need an update of the
-integration to follow a move. What happens when a card stays missing is
-under [Failure mode](#failure-mode).
+the `extractor_card_missing` or `extractor_failed` card appears at once, as
+below, and it clears once the card is fetched. An entry with no card at all
+raises it from the 1st too, since nothing prices it. A card missing for more
+than a few days may have moved instead: Engie's Empty House card went to a new
+address on 1 November 2026, when the product became a three-year contract,
+Elegant renamed its files the next day and Dots moved its card to a rebuilt
+site by the 4th. For Elegant, Engie and Dots the integration follows such a
+move by itself: when the usual address has no card, or only one of a month
+before, it looks where the supplier's own pages list the product's card and
+reads it there, as long as that card is the running month's, and logs where it
+found it. It never reads another product's card. Other suppliers still need an
+update of the integration to follow a move. What happens when a card stays
+missing is under [Failure mode](#failure-mode).
 
 ## Failure mode
 
-A card that cannot be fetched never stops the pricing. The last good one
-keeps serving, from storage across a restart; with none at all, or one that
-has gone stale (a week without a successful fetch, or a week past the month it
-prices), the project's card archive stands in. Fixing the `snapshot_stale`
-Repairs card fetches the card again, and says so when the fetch worked but the
-supplier still serves the card of a month that ended over a week ago: the
-repair stays until a newer card is out. `extractor_unreachable` appears after
-two fetches in a row that the supplier's site did not answer (a timeout, a
-lost connection, a 5xx, or a 403, 408 or 429 that a retry usually gets past),
-and clears once it answers, with a card or without. `extractor_failed` appears at the first failure a
-retry will not fix, and `card_missing` in its place when it found no card at
-the address (a 404 or 410, a web page served instead, or a supplier listing
-that names no card for the product), which is a card not published yet or
-moved rather than a layout change. While the site does not answer, the
-other two are left as they were, so one you ignored stays ignored. From the 1st to the 5th of a
-month `extractor_failed` and `card_missing` are held back while a card still
-prices the entry, as told under
-[Suppliers are often late](#suppliers-are-often-late). A card published as
-page images raises `card_unreadable` while an earlier card prices the entry,
-and `card_unreadable_no_prices` when none does. A card that states its
-formula, its price or its fee in a unit its supplier's cards never used, or
-whose formula no longer gives back the price it prints at the index it names,
-fails to parse like a layout change: read on the old scale it would bill ten
-times off, as OCTA+'s November 2026 cards briefly did. A supplier's index
-publication that states its values in another unit is refused the same way,
-and the values already held keep pricing. A contract its
+A card that cannot be fetched never stops the pricing. The last good one keeps
+serving, from storage across a restart; with none at all, or one that has gone
+stale (a week without a successful fetch, or a week past the month it prices),
+the project's card archive stands in. Fixing the `snapshot_stale` Repairs card
+fetches the card again, and says so when the fetch worked but the supplier
+still serves the card of a month that ended over a week ago: the repair stays
+until a newer card is out. `extractor_unreachable` appears after two fetches
+in a row that the supplier's site did not answer (a timeout, a lost
+connection, a 5xx, or a 403, 408 or 429 that a retry usually gets past), and
+clears once it answers, with a card or without. `extractor_failed` appears at
+the first failure a retry will not fix, and `extractor_card_missing` in its
+place when it found no card at the address (a 404 or 410, a web page served
+instead, or a supplier listing that names no card for the product), which is a
+card not published yet or moved rather than a layout change. While the site
+does not answer, the other two are left as they were, so one you ignored stays
+ignored. From the 1st to the 5th of a month `extractor_failed` and
+`extractor_card_missing` are held back while a card still prices the entry, as
+told under [Suppliers are often late](#suppliers-are-often-late). A card
+published as page images raises `extractor_unreadable` while an earlier card
+prices the entry, and `extractor_unreadable_no_prices` when none does. A card
+that states its formula, its price or its fee in a unit its supplier's cards
+never used, or whose formula no longer gives back the price it prints at the
+index it names, fails to parse like a layout change: read on the old scale it
+would bill ten times off, as OCTA+'s November 2026 cards briefly did. A
+supplier's index publication that states its values in another unit is refused
+the same way, and the values already held keep pricing. A contract its
 supplier withdrew keeps pricing on the last card held for it, from storage,
 the card archive or the supplier's own archive, which is the card of every
 month after it: in the year's cost, the price history, the bill check,
 `bill_cost` and `energy_rate`. Its energy price stays the card's; from 1
 January after the card's year, whose network it prints, the T1 and T2 terms
-and the metering come off your operator's sheet of each delivery year, as
-for a custom entry ticked for it (setup step 3), the card's own figures
-standing until one is read, and the transport and the Brussels
-levy stay the card's. The `contract_withdrawn` Repairs card suggests
-recording the change of contract once the supplier moves you. The setup
-still lists it, marked †, for a household whose contract runs on it, and
-with a contract start date it is priced on the card of the month signed.
-Where a Repairs card quotes the error of the last fetch, it is shown as
-plain text: whatever a supplier's server answered cannot turn into a link or
-an image there.
+and the metering come off your operator's sheet of each delivery year, as for
+a custom entry ticked for it (setup step 3), the card's own figures standing
+until one is read, and the transport and the Brussels levy stay the card's.
+The `contract_withdrawn` Repairs card suggests recording the change of
+contract once the supplier moves you. The setup still lists it, marked †, for
+a household whose contract runs on it, and with a contract start date it is
+priced on the card of the month signed. Where a Repairs card quotes the error
+of the last fetch, it is shown as plain text: whatever a supplier's server
+answered cannot turn into a link or an image there.
 
 ## How often the integration polls
 

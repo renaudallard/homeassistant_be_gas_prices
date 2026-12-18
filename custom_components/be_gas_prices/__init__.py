@@ -78,7 +78,7 @@ from .coordinator import GasCoordinator
 from .daily_ranking import ranking_minute
 from .energy_rate import energy_rates
 from .gas_meter import recorder_instance
-from .issues import clear_issues
+from .issues import OLD_NAMES, clear_issues
 from .providers._validity import earliest_priced_month
 from .providers.base import ExtractorError
 
@@ -235,6 +235,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: GasConfigEntry) -> bool:
+    clear_issues(hass, entry.entry_id, OLD_NAMES)
     try:
         coordinator = GasCoordinator(hass, entry, defer_meter_reads=True)
     except ExtractorError as err:

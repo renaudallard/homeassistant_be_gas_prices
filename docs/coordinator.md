@@ -33,15 +33,15 @@ cards (`issues.sync_issues`).
    network failure.
    A failure keeps the card in hand and records `last_error`; a failure a
    retry will not fix raises the `extractor_failed` card, or the
-   `card_missing` card when it found no card at the address, and a network
-   failure or timeout counts towards `extractor_unreachable` (`unreachable`,
-   two in a row), which leaves the other two as they were while it shows,
-   so an ignored one stays ignored. An answer ends the run: a fetch the
-   site answered, the probe answering with the card in hand, so nothing
-   is fetched, or the wait on the card archive's OCR reading, which counts
-   towards neither. A probe answering with a card still to fetch leaves
-   the count to that fetch. The first of
-   a run records its day (`failing_since`): from the 1st to the 5th of a
+   `extractor_card_missing` card when it found no card at the address, and
+   a network failure or timeout counts towards `extractor_unreachable`
+   (`unreachable`, two in a row), which leaves the other two as they were
+   while it shows, so an ignored one stays ignored. An answer ends the
+   run: a fetch the site answered, the probe answering with the card in
+   hand, so nothing is fetched, or the wait on the card archive's OCR
+   reading, which counts towards neither. A probe answering with a card
+   still to fetch leaves the count to that fetch. The first of a run
+   records its day (`failing_since`): from the 1st to the 5th of a
    month a run that began that month raises neither card while a card
    prices the entry (`issues.MONTH_START_HOLD_DAYS`). An error
    no extractor raises on purpose (a parser meeting a page it does not
@@ -176,8 +176,9 @@ daily ranking and the figures the last meter read gave, with the meter,
 settings, year and month they were read and priced for. The failure count,
 the day the run began, the network failures in a row and the unreadable and
 missing marks, kept for the supplier, contract and region the card is fetched
-for, carry the `extractor_unreachable`, `extractor_failed`, `card_missing`,
-`card_unreadable` and `card_unreadable_no_prices` Repairs cards
+for, carry the `extractor_unreachable`, `extractor_failed`,
+`extractor_card_missing`, `extractor_unreadable` and
+`extractor_unreadable_no_prices` Repairs cards
 across a restart, so one the user ignored stays ignored, and across setup
 retries with no card, so `extractor_failed` is raised there
 too. A blob of an older snapshot schema, down to `SNAPSHOT_SCHEMA_FLOOR`,

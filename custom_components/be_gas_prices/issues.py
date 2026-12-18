@@ -65,9 +65,9 @@ ISSUES = (
     "snapshot_stale",
     "extractor_unreachable",
     "extractor_failed",
-    "card_missing",
-    "card_unreadable",
-    "card_unreadable_no_prices",
+    "extractor_card_missing",
+    "extractor_unreadable",
+    "extractor_unreadable_no_prices",
     "card_read_by_ocr",
     "meter_unit",
     "several_meters",
@@ -75,6 +75,11 @@ ISSUES = (
     "recorder_missing",
     "bill_lines_off",
 )
+
+# Their names up to 2026.12.15, before they took electricity's: a card
+# raised under one is deleted at setup, and the first tick raises it again
+# under its new name where it still holds.
+OLD_NAMES = ("card_missing", "card_unreadable", "card_unreadable_no_prices")
 
 
 def issue_id(entry_id: str, name: str) -> str:
@@ -162,18 +167,18 @@ def sync_issues(hass: HomeAssistant, coordinator: GasCoordinator) -> None:
         _sync(
             hass,
             entry.entry_id,
-            "card_missing",
+            "extractor_card_missing",
             failed and coordinator.card_missing,
             {**base, "error": fetch_error},
         )
     # With no card held nothing prices the entry, which is the one thing
     # the user then needs to know.
     held = coordinator.card_held
-    _sync(hass, entry.entry_id, "card_unreadable", coordinator.card_unreadable and held, base)
+    _sync(hass, entry.entry_id, "extractor_unreadable", coordinator.card_unreadable and held, base)
     _sync(
         hass,
         entry.entry_id,
-        "card_unreadable_no_prices",
+        "extractor_unreadable_no_prices",
         coordinator.card_unreadable and not held,
         base,
     )
@@ -243,6 +248,8 @@ def sync_issues(hass: HomeAssistant, coordinator: GasCoordinator) -> None:
         )
 
 
-def clear_issues(hass: HomeAssistant, entry_id: str) -> None:
-    for name in ISSUES:
+def clear_issues(
+    hass: HomeAssistant, entry_id: str, names: tuple[str, ...] = (*ISSUES, *OLD_NAMES)
+) -> None:
+    for name in names:
         ir.async_delete_issue(hass, DOMAIN, issue_id(entry_id, name))
