@@ -446,7 +446,7 @@ async def test_a_count_of_unanswered_fetches_stays_through_a_restart(
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
 @pytest.mark.parametrize("restarted", [True, False], ids=["restarted", "reloaded"])
 async def test_a_card_raised_under_its_old_name_goes_at_setup(
-    hass: HomeAssistant, fetch: AsyncMock, restarted: bool
+    hass: HomeAssistant, fetch: AsyncMock, hass_storage: dict[str, Any], restarted: bool
 ) -> None:
     """Up to 2026.12.15 three cards had names of their own; electricity's
     are raised in their place, the first tick raising one that still holds.
@@ -457,27 +457,35 @@ async def test_a_card_raised_under_its_old_name_goes_at_setup(
     entry.add_to_hass(hass)
     issues = ir.async_get(hass)
     old = ("card_missing", "card_unreadable", "card_unreadable_no_prices")
+    if restarted:
+        # The registry's store as an earlier run left it, loaded as at a
+        # restart. The test store skips the registry's migration, so a row
+        # carries what each version reads, config_entry_id since layout 1.3.
+        hass_storage[ir.STORAGE_KEY] = {
+            "version": 1,
+            "minor_version": ir.STORAGE_VERSION_MINOR,
+            "key": ir.STORAGE_KEY,
+            "data": {
+                "issues": [
+                    {
+                        "config_entry_id": None,
+                        "created": dt_util.utcnow().isoformat(),
+                        "dismissed_version": "2026.12.0",
+                        "domain": DOMAIN,
+                        "is_persistent": False,
+                        "issue_id": f"{name}_{entry.entry_id}",
+                    }
+                    for name in old
+                ]
+            },
+        }
+        await issues.async_load()
+        for name in old:
+            issue = issues.issues.get((DOMAIN, f"{name}_{entry.entry_id}"))
+            assert issue is not None and not issue.active and issue.dismissed_version
     for name in old:
         key = f"{name}_{entry.entry_id}"
-        if restarted:
-            # As IssueRegistry.async_load restores a card that is not persistent.
-            issues.issues[(DOMAIN, key)] = ir.IssueEntry(
-                active=False,
-                breaks_in_ha_version=None,
-                created=dt_util.utcnow(),
-                data=None,
-                dismissed_version="2026.12.0",
-                domain=DOMAIN,
-                is_fixable=None,
-                is_persistent=False,
-                issue_id=key,
-                issue_domain=None,
-                learn_more_url=None,
-                severity=None,
-                translation_key=None,
-                translation_placeholders=None,
-            )
-        else:
+        if not restarted:
             ir.async_create_issue(
                 hass,
                 DOMAIN,
