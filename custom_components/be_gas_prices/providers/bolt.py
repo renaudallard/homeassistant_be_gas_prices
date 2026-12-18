@@ -29,8 +29,17 @@ Bolt prints one gas card per product for all three regions, all on the
 listing page https://www.boltenergie.be/fr/listes-des-prix, which is how
 :func:`fetch` finds the current one.
 
-The fixed products, Bolt Fixe and Plenty Fixe, roll monthly under a YYYYMM
-suffix, and the same URL for an earlier month is the archive:
+Since 18 December 2026 the listing links each card on Bolt's CDN, once per
+region and dated by its name, which holds the current cards alone:
+
+    https://cdn.prod.backend.boltenergie.be/pdf/bolt/pricelists/<YYYY>/<slug>_res_ng_fr_<vlg|bru|wal>_<YYYYMMDD>.pdf
+
+files.boltenergie.be, linked before, still serves the cards of December
+2026 and before under the names below, and answers for those months; a
+later month is the card archive's, or the current card's while in force.
+
+The fixed products, Bolt Fixe and Plenty Fixe, rolled monthly there under a
+YYYYMM suffix:
 
     https://files.boltenergie.be/pricelists/fix/<fix|plenty_fix>_res_ng_fr_<YYYYMM>.pdf
 
@@ -52,9 +61,10 @@ Bolt publishes a new version on no fixed schedule (in 2026 June, twice for
 Bolt Variable and Bolt Variable Online, then September and October, none in
 July or August) and keeps serving the old ones. A version is in force until
 the next, so a variable card has no end date, and the card of a past month is
-the newest version whose title names that month or an earlier one. A contract keeps the formula of the card it was
-signed on: the general terms put the price in the contract's particular
-conditions and let Bolt change it only with two months' notice.
+the newest version whose title names that month or an earlier one. A
+contract keeps the formula of the card it was signed on: the general terms
+put the price in its particular conditions and let Bolt change it only with
+two months' notice.
 
 The four print the same formula, "TTF *1,049 + 10,10" in EUR/MWh excluding
 VAT in October 2026, and differ by their platform fee. The card bills each
@@ -75,18 +85,9 @@ rate the law sets reproduces the variable card's printed price.
 
 pdfplumber sets each table value on its own line after its label, so
 :func:`_join_value_lines` puts every row back on one line before the shared
-readers run. What the cards print, read as printed:
-
-  - rows for Fluvius (Gaselwest), (Iveka), (Iverlek) and (Sibelgas), which
-    no longer exist and carry transport only; they are ignored.
-  - ORES proportional terms of 4,198 and 2,115 c EUR/kWh where the 2026 grid
-    says 4,289 and 2,206. That grid with the regulatory balance term of CWaPE
-    decision 1008, before decision 1146 of 16 October 2025 raised it, gives
-    4,198 and 2,114.
-  - RESA's mid-tier term 2,259, where the grid and every other card say
-    2,529: most likely two digits swapped.
-  - a single excise rate with no second band.
-  - a Brussels levy table without the row above 160 m3/h.
+readers run. What the cards print against the grid and the law (old
+Fluvius rows, ORES and RESA terms, one excise rate, the Brussels levy
+table) is read as printed, and listed in docs/providers/bolt.md.
 
 The current three-page card starts with April 2026. The fixed cards of
 January 2025 to March 2026 are an older two-page template, read apart
@@ -166,11 +167,23 @@ from .base import (
     stand_in_name,
 )
 
-_BASE_URL = "https://files.boltenergie.be/pricelists"
+_FILES_URL = "https://files.boltenergie.be/pricelists"
+_CDN_URL = "https://cdn.prod.backend.boltenergie.be/pdf/bolt/pricelists"
 _LISTING_URL = "https://www.boltenergie.be/fr/listes-des-prix"
-# A fixed card reissued within its month is filed under the month with a
-# number after it: "fix_res_ng_fr_202603_2.pdf" from 14 March 2026.
-_CARD_RE = re.compile(r"pricelists/(fix|var)/([a-z_]+)_res_ng_fr_(\d+)(?:_(\d+))?\.pdf")
+# The listing's links to files.boltenergie.be up to 17 December 2026, read
+# in replays of archive rows of then. A fixed card reissued within its month
+# has a number after it: "fix_res_ng_fr_202603_2.pdf" from 14 March 2026.
+_FILES_RE = re.compile(r"pricelists/(fix|var)/([a-z_]+)_res_ng_fr_(\d+)(?:_(\d+))?\.pdf")
+# The listing's links to the CDN, from 18 December 2026.
+_CDN_RE = re.compile(
+    r"cdn\.prod\.backend\.boltenergie\.be/pdf/bolt/pricelists/(\d{4})/"
+    r"([a-z_]+)_res_ng_fr_(vlg|bru|wal)_(\d{8})\.pdf"
+)
+_CDN_REGIONS = {REGION_FLANDERS: "vlg", REGION_BRUSSELS: "bru", REGION_WALLONIA: "wal"}
+# The last month files.boltenergie.be holds the cards of, and the newest
+# variable version it holds, which the listing no longer names.
+_FILES_LAST_MONTH = date(2026, 12, 1)
+_FILES_LAST_VERSION = 14
 
 # The index the variable cards name, and the name fetch_index files it under.
 _INDEX = "TTF"
@@ -178,7 +191,7 @@ _INDEX = "TTF"
 # A card is about 1.7 MB and Bolt's CDN is slow now and then.
 _PDF_TIMEOUT = 60
 
-# Versions a walk asks at most, from the one the listing links down. Bolt
+# Versions a walk asks at most, from the newest down (_titled_versions). Bolt
 # numbered its French variable cards 10 (January 2025) to 14 (October 2026),
 # four of them from June to October 2026, and the walk stops at 10, the
 # older template: five versions today. 36 is three years at one a month,
@@ -222,27 +235,58 @@ _CONTRACTS_BY_ID = {c.contract_id: c for c in _CONTRACTS}
 
 
 def _card_url(contract: _ContractDef, suffix: str) -> str:
-    return f"{_BASE_URL}/{contract.folder}/{contract.slug}_res_ng_fr_{suffix}.pdf"
+    """A card's address on files.boltenergie.be."""
+    return f"{_FILES_URL}/{contract.folder}/{contract.slug}_res_ng_fr_{suffix}.pdf"
 
 
-async def _current_suffix(session: aiohttp.ClientSession, contract: _ContractDef) -> str:
-    """The month or version of the card the listing links for ``contract``,
-    the latest if it links several: for a fixed card the newest month, and
-    of that month the highest reissue ("202603_2"), which is the card in
-    force. A version carries no reissue."""
-    listing = await fetch_text(session, _LISTING_URL)
-    linked = [
+def _files_links(listing: str, contract: _ContractDef) -> list[tuple[int, int, str]]:
+    """The months or versions ``listing`` links for ``contract`` on
+    files.boltenergie.be: number, reissue (0 for none, as a version) and suffix."""
+    return [
         (int(number), int(reissue or 0), f"{number}_{reissue}" if reissue else number)
-        for folder, slug, number, reissue in _CARD_RE.findall(listing)
+        for folder, slug, number, reissue in _FILES_RE.findall(listing)
         if (folder, slug) == (contract.folder, contract.slug) and (folder == "fix" or not reissue)
     ]
+
+
+def _cdn_card(
+    listing: str, contract: _ContractDef, region: str, by: date | None = None
+) -> tuple[str, date] | None:
+    """The card ``listing`` links on the CDN for ``contract`` and the day its
+    name dates it by, ``by`` or before: the newest of ``region``'s own links,
+    else of another's, Bolt's own being under Flanders alone. Eight digits
+    sort as their days, so only the one taken is read as a day."""
+    own = _CDN_REGIONS.get(region)
+    latest = "99999999" if by is None else f"{by:%Y%m%d}"
+    links = sorted(
+        {
+            (code == own, stamp, folder, code)
+            for folder, slug, code, stamp in _CDN_RE.findall(listing)
+            if slug == contract.slug and stamp <= latest
+        },
+        reverse=True,
+    )
+    for _, stamp, folder, code in links:
+        try:
+            day = date(int(stamp[:4]), int(stamp[4:6]), int(stamp[6:]))
+        except ValueError:
+            continue
+        return f"{_CDN_URL}/{folder}/{contract.slug}_res_ng_fr_{code}_{stamp}.pdf", day
+    return None
+
+
+async def _current_url(session: aiohttp.ClientSession, contract: _ContractDef, region: str) -> str:
+    """The card the listing links for ``contract``: on the CDN, else the
+    latest on files.boltenergie.be, for a fixed card the newest month and of
+    that month the highest reissue ("202603_2"), the card in force."""
+    listing = await fetch_text(session, _LISTING_URL)
+    cdn = _cdn_card(listing, contract, region)
+    if cdn is not None:
+        return cdn[0]
+    linked = _files_links(listing, contract)
     if not linked:
         raise ExtractorError(f"Bolt: the listing links no {contract.slug} gas card")
-    return max(linked)[2]
-
-
-async def _current_url(session: aiohttp.ClientSession, contract: _ContractDef) -> str:
-    return _card_url(contract, await _current_suffix(session, contract))
+    return _card_url(contract, max(linked)[2])
 
 
 def _check_region(region: str) -> None:
@@ -257,7 +301,7 @@ async def probe(session: aiohttp.ClientSession, contract_id: str, region: str) -
     if contract is None:
         return None
     try:
-        url = await _current_url(session, contract)
+        url = await _current_url(session, contract, region)
     except ExtractorError:
         return None
     return await head_freshness_key(session, url)
@@ -267,7 +311,7 @@ async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -
     """The current card for ``contract_id``, read for ``region``."""
     contract = require_contract(_CONTRACTS_BY_ID, contract_id, "Bolt")
     _check_region(region)
-    return await _read(session, contract_id, region, await _current_url(session, contract))
+    return await _read(session, contract_id, region, await _current_url(session, contract, region))
 
 
 async def _read(
@@ -290,8 +334,10 @@ async def fetch_for_month(
     reissued it within the month it is the card of the month's last day
     (:func:`_read_on`), which is the one :func:`fetch` read as the month
     ended. A variable card is the newest version whose title names the
-    month or an earlier one. A transient failure raises so the month cache
-    retries it; any other failure, a variable card from the older template
+    month or an earlier one. After :data:`_FILES_LAST_MONTH` a linked card
+    is the month's only while in force (:func:`_read_on`, :func:`_url_in_force`),
+    others are the card archive's. A transient failure raises so the month
+    cache retries it; any other, a variable card of the older template
     included, is a month with no card.
     """
     contract = _CONTRACTS_BY_ID.get(contract_id)
@@ -332,8 +378,19 @@ async def fetch_on_day(
 async def _read_on(
     session: aiohttp.ClientSession, contract: _ContractDef, region: str, day: date
 ) -> SupplierSnapshot | None:
-    for suffix in (f"{day:%Y%m}", f"{day:%Y%m}_2"):
-        url = _card_url(contract, suffix)
+    """The fixed card in force on ``day``: on files.boltenergie.be the
+    month's card, else its reissue. After :data:`_FILES_LAST_MONTH`, the
+    newest card linked dated by ``day``, where its name dates it in
+    ``day``'s month: the CDN no longer serves an earlier one."""
+    month = day.replace(day=1)
+    urls: list[str] = []
+    if month > _FILES_LAST_MONTH:
+        cdn = _cdn_card(await fetch_text(session, _LISTING_URL), contract, region, day)
+        if cdn is not None and cdn[1].replace(day=1) == month:
+            urls.append(cdn[0])
+    else:
+        urls = [_card_url(contract, f"{day:%Y%m}"), _card_url(contract, f"{day:%Y%m}_2")]
+    for url in urls:
         text = await fetch_pdf_text_layout(session, url, timeout=_PDF_TIMEOUT)
         span = _older_span(_join_value_lines(text))
         if span is None or span[0] <= day <= span[1]:
@@ -344,7 +401,7 @@ async def _read_on(
 async def _read_in_force(
     session: aiohttp.ClientSession, contract: _ContractDef, region: str, year_month: date
 ) -> SupplierSnapshot | None:
-    url = await _url_in_force(session, contract, year_month)
+    url = await _url_in_force(session, contract, region, year_month)
     return None if url is None else await _read(session, contract.contract_id, region, url)
 
 
@@ -358,7 +415,8 @@ async def _titled_versions(
     """Each variable version's address and the month its title names, the
     newest first.
 
-    Walks down from the version the listing links, :data:`_MAX_VERSIONS` of
+    Walks down files.boltenergie.be from the version the listing links
+    there, else from :data:`_FILES_LAST_VERSION`, :data:`_MAX_VERSIONS` of
     them at most, reading each title with pypdf, several times faster than
     the layout reader. A number Bolt skipped (Plenty has no 12) answers 404
     and is passed over. Any other failure to fetch raises, a web page served
@@ -367,7 +425,8 @@ async def _titled_versions(
     :class:`_UnreadTitle`, which stops the walk, since the older versions are
     of the older template too.
     """
-    newest = int(await _current_suffix(session, contract))
+    linked = _files_links(await fetch_text(session, _LISTING_URL), contract)
+    newest = max(linked)[0] if linked else _FILES_LAST_VERSION
     for version in range(newest, max(newest - _MAX_VERSIONS, 0), -1):
         url = _card_url(contract, str(version))
         try:
@@ -384,14 +443,33 @@ async def _titled_versions(
 
 
 async def _url_in_force(
-    session: aiohttp.ClientSession, contract: _ContractDef, year_month: date
+    session: aiohttp.ClientSession, contract: _ContractDef, region: str, year_month: date
 ) -> str | None:
     """The variable card in force at the end of ``year_month``: the newest
-    version whose title names that month or an earlier one."""
+    version whose title names that month or an earlier one, past
+    :data:`_FILES_LAST_MONTH` :func:`_cdn_in_force` on its last day."""
+    if year_month > _FILES_LAST_MONTH:
+        last = end_of_month(year_month.year, year_month.month)
+        return await _cdn_in_force(session, contract, region, year_month, last)
     async for url, titled in _titled_versions(session, contract):
         if titled <= year_month:
             return url
     return None
+
+
+async def _cdn_in_force(
+    session: aiohttp.ClientSession, contract: _ContractDef, region: str, month: date, by: date
+) -> str | None:
+    """The variable card in force on ``by``, a day of ``month``, past
+    :data:`_FILES_LAST_MONTH`: the newest linked dated by then, where its
+    title names ``month`` or an earlier one, else none. Bolt retitles it
+    monthly (version 14 "Octobre 2026", then "Novembre" and "Decembre"), so
+    a month that is over is the card archive's."""
+    link = _cdn_card(await fetch_text(session, _LISTING_URL), contract, region, by)
+    if link is None:
+        return None
+    text = await fetch_pdf_text(session, link[0], timeout=_PDF_TIMEOUT)
+    return link[0] if _card_month(text, contract) <= month else None
 
 
 async def _read_on_day(
@@ -403,9 +481,13 @@ async def _read_on_day(
     version 12 on the 22nd. Where several versions name ``day``'s month,
     the newest uploaded by ``day`` in Belgium is the one in force, the
     earliest where all came later; otherwise it is the month's card
-    (:func:`_url_in_force`).
+    (:func:`_url_in_force`). After :data:`_FILES_LAST_MONTH` it is
+    :func:`_cdn_in_force` on ``day``.
     """
     month = day.replace(day=1)
+    if month > _FILES_LAST_MONTH:
+        url = await _cdn_in_force(session, contract, region, month, day)
+        return None if url is None else await _read(session, contract.contract_id, region, url)
     named: list[str] = []
     earlier: str | None = None
     try:

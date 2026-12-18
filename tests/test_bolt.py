@@ -566,6 +566,187 @@ async def test_a_variable_version_takes_no_reissue() -> None:
     assert head.call_args.args[1] == f"{_VAR_FILES}bolt_res_ng_fr_13.pdf"
 
 
+_CDN = "https://cdn.prod.backend.boltenergie.be/pdf/bolt/pricelists/2026/"
+_LISTING_202612 = "listing_fr_20261218.html"
+
+
+@pytest.mark.parametrize(
+    ("contract", "region", "name"),
+    [
+        # Plenty is linked under each region.
+        ("bolt_plenty_fix", REGION_BRUSSELS, "plenty_fix_res_ng_fr_bru_20261201.pdf"),
+        ("bolt_plenty_variable", REGION_WALLONIA, "plenty_res_ng_fr_wal_20261201.pdf"),
+        # Bolt's own products under Flanders alone.
+        ("bolt_fix", REGION_WALLONIA, "fix_res_ng_fr_vlg_20261201.pdf"),
+        ("bolt_variable_online", REGION_BRUSSELS, "online_res_ng_fr_vlg_20261201.pdf"),
+        ("bolt_variable", REGION_FLANDERS, "bolt_res_ng_fr_vlg_20261201.pdf"),
+    ],
+)
+async def test_probe_heads_the_card_the_listing_links_on_the_cdn(
+    contract: str, region: str, name: str
+) -> None:
+    """From 18 December 2026 the listing links no card on
+    files.boltenergie.be, only on the CDN: Plenty under each region and
+    Bolt's own products under Flanders."""
+    with (
+        patch.object(
+            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202612))
+        ),
+        patch.object(bolt, "head_freshness_key", AsyncMock(return_value="stamp")) as head,
+    ):
+        assert await bolt.probe(AsyncMock(), contract, region) == "stamp"
+    assert head.call_args.args[1] == _CDN + name
+
+
+async def test_fetch_reads_the_cdn_card() -> None:
+    with (
+        patch.object(
+            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202612))
+        ),
+        patch.object(
+            bolt, "fetch_pdf_text_layout", AsyncMock(return_value=_card(_PLENTY_202609))
+        ) as fetched,
+    ):
+        snap = await bolt.fetch(AsyncMock(), "bolt_plenty_fix", REGION_WALLONIA)
+    url = _CDN + "plenty_fix_res_ng_fr_wal_20261201.pdf"
+    assert fetched.call_args.args[1] == url
+    assert snap.source_url == url
+
+
+def test_a_cdn_link_is_the_newest_of_its_region_and_dated_by_a_real_day() -> None:
+    listing = "".join(
+        f'<a href="{_CDN}fix_res_ng_fr_{name}.pdf">'
+        for name in ("vlg_20270101", "bru_20261201", "bru_20261399", "wal_2026120")
+    )
+    contract = bolt._CONTRACTS_BY_ID["bolt_fix"]
+    assert bolt._cdn_card(listing, contract, REGION_BRUSSELS) == (
+        _CDN + "fix_res_ng_fr_bru_20261201.pdf",
+        date(2026, 12, 1),
+    )
+    # No link of Wallonia's own: the newest of another region.
+    assert bolt._cdn_card(listing, contract, REGION_WALLONIA) == (
+        _CDN + "fix_res_ng_fr_vlg_20270101.pdf",
+        date(2027, 1, 1),
+    )
+    # Dated by a day: the January card is not yet in force on 31 December.
+    assert bolt._cdn_card(listing, contract, REGION_WALLONIA, date(2026, 12, 31)) == (
+        _CDN + "fix_res_ng_fr_bru_20261201.pdf",
+        date(2026, 12, 1),
+    )
+    assert bolt._cdn_card(listing, contract, REGION_WALLONIA, date(2026, 11, 30)) is None
+    assert (
+        bolt._cdn_card(listing, bolt._CONTRACTS_BY_ID["bolt_plenty_fix"], REGION_WALLONIA) is None
+    )
+
+
+async def test_a_month_of_files_boltenergie_reads_there_whatever_the_listing() -> None:
+    """The listing names no version any more: the walk starts at the last
+    one filed there, and the fixed month is read by its name."""
+    snap, titles, layout = await _variable_month(
+        {14: _VAR_14, 13: _VAR_13}, date(2026, 9, 1), _LISTING_202612
+    )
+    assert snap is not None and snap.publication_label == "2026-09"
+    assert [c.args[1] for c in titles.call_args_list] == [_VAR_URL.format(14), _VAR_URL.format(13)]
+    assert layout.call_args.args[1] == _VAR_URL.format(13)
+    with (
+        patch.object(
+            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202612))
+        ),
+        patch.object(
+            bolt, "fetch_pdf_text_layout", AsyncMock(return_value=_card(_FIX_202609))
+        ) as fetched,
+    ):
+        fixed = await bolt.fetch_for_month(
+            AsyncMock(), "bolt_fix", REGION_FLANDERS, date(2026, 9, 1)
+        )
+    assert fixed is not None
+    assert fetched.call_args.args[1] == f"{_FIX_FILES}fix_res_ng_fr_202609.pdf"
+
+
+async def _on_the_cdn(
+    contract: str, stamp: str, ask: date, *, titled: str = _VAR_13
+) -> tuple[SupplierSnapshot | None, AsyncMock]:
+    """The card of ``ask``, a month where it is a 1st and a day otherwise,
+    where the CDN alone serves it: from September 2026, as if
+    files.boltenergie.be stopped at August, with the listing linking the
+    cards dated ``stamp``, one or several joined by commas."""
+    slug = bolt._CONTRACTS_BY_ID[contract].slug
+    listing = "".join(
+        f'<a href="{_CDN}{slug}_res_ng_fr_vlg_{one}.pdf">' for one in stamp.split(",")
+    )
+    card = _FIX_202609 if contract == "bolt_fix" else titled
+    layout = AsyncMock(return_value=_card(card))
+    with (
+        patch.object(bolt, "_FILES_LAST_MONTH", date(2026, 8, 1)),
+        patch.object(bolt, "fetch_text", AsyncMock(return_value=listing)),
+        patch.object(
+            bolt, "fetch_pdf_text", AsyncMock(return_value=fixture_text("bolt", card, "plain"))
+        ),
+        patch.object(bolt, "fetch_pdf_text_layout", layout),
+    ):
+        if ask.day == 1:
+            snap = await bolt.fetch_for_month(AsyncMock(), contract, REGION_WALLONIA, ask)
+        else:
+            snap = await bolt.fetch_on_day(AsyncMock(), contract, REGION_WALLONIA, ask)
+    return snap, layout
+
+
+@pytest.mark.parametrize(
+    ("stamp", "ask", "read"),
+    [
+        # The month's card, at the end of the month and on a day of it.
+        ("20260901", date(2026, 9, 1), True),
+        ("20260901", date(2026, 9, 9), True),
+        # Reissued on the 14th: an earlier day was on a card no one serves.
+        ("20260914", date(2026, 9, 10), False),
+        ("20260914", date(2026, 9, 20), True),
+        # The next month's card is no card of this one, unless this one's
+        # is linked beside it.
+        ("20261001", date(2026, 9, 1), False),
+        ("20260901,20261001", date(2026, 9, 1), True),
+        ("20260901,20261001", date(2026, 9, 30), True),
+    ],
+)
+async def test_a_fixed_card_past_files_boltenergie_is_the_current_one_of_its_month(
+    stamp: str, ask: date, read: bool
+) -> None:
+    snap, layout = await _on_the_cdn("bolt_fix", stamp, ask)
+    if read:
+        assert snap is not None and snap.publication_label == "2026-09"
+        assert snap.source_url == f"{_CDN}fix_res_ng_fr_vlg_{stamp.split(',')[0]}.pdf"
+    else:
+        assert snap is None
+        layout.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("titled", "stamp", "ask", "read"),
+    [
+        # Titled September: in force in September and on a day of it.
+        (_VAR_13, "20260901", date(2026, 9, 1), True),
+        (_VAR_13, "20260901", date(2026, 9, 9), True),
+        # Titled October: September's card was another, the archive's.
+        (_VAR_14, "20260901", date(2026, 9, 1), False),
+        (_VAR_14, "20260901", date(2026, 9, 9), False),
+        # Dated the 15th: a day before it was on a card no one serves.
+        (_VAR_13, "20260915", date(2026, 9, 9), False),
+        (_VAR_13, "20260915", date(2026, 9, 20), True),
+        # Dated in an earlier month and not replaced since.
+        (_VAR_13, "20260801", date(2026, 9, 9), True),
+    ],
+)
+async def test_a_variable_card_past_files_boltenergie_is_the_current_one_while_in_force(
+    titled: str, stamp: str, ask: date, read: bool
+) -> None:
+    snap, layout = await _on_the_cdn("bolt_variable", stamp, ask, titled=titled)
+    if read:
+        assert snap is not None
+        assert snap.source_url == f"{_CDN}bolt_res_ng_fr_vlg_{stamp}.pdf"
+    else:
+        assert snap is None
+        layout.assert_not_called()
+
+
 async def test_fetch_for_month_builds_the_month_url() -> None:
     with patch.object(
         bolt, "fetch_pdf_text_layout", AsyncMock(return_value=_card(_FIX_202608))
@@ -800,14 +981,12 @@ def _versions(served: dict[int, str | Exception]) -> AsyncMock:
 
 
 async def _variable_month(
-    served: dict[int, str | Exception], year_month: date
+    served: dict[int, str | Exception], year_month: date, listing: str = _LISTING_202610
 ) -> tuple[SupplierSnapshot | None, AsyncMock, AsyncMock]:
     titles = _versions(served)
     layout = AsyncMock(side_effect=lambda _s, url, **_kw: _card(url.rsplit("/", 1)[1]))
     with (
-        patch.object(
-            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202610))
-        ),
+        patch.object(bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", listing))),
         patch.object(bolt, "fetch_pdf_text", titles),
         patch.object(bolt, "fetch_pdf_text_layout", layout),
     ):

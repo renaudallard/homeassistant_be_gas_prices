@@ -5,14 +5,35 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
 
 ## Where the cards are
 
+- Since 18 December 2026 the listing https://www.boltenergie.be/fr/listes-des-prix
+  links each current card on Bolt's CDN, once per region:
+  `https://cdn.prod.backend.boltenergie.be/pdf/bolt/pricelists/<YYYY>/<slug>_res_ng_fr_<vlg|bru|wal>_<YYYYMMDD>.pdf`,
+  with the slugs below. It links Bolt's own products under Flanders only and
+  Plenty's under all three; the CDN serves the same bytes under each
+  region's name, and on 18 December each was byte for byte the card
+  files.boltenergie.be served (December 2026 for the fixed cards, version 14
+  for the variable ones). `fetch` and the probe take the newest date linked
+  for the region, else for another region. The CDN holds the current cards
+  only: 20261101 and 20261115 answered 403, which reads as a passing
+  failure, so no earlier date is ever asked for there.
+- files.boltenergie.be, which the listing linked before, still serves every
+  card up to December 2026 (`_FILES_LAST_MONTH`) and is read for those
+  months and days. A later month is the card archive's, or that of the
+  newest card linked dated by its last day (by the day asked, for a signing
+  day) while it is in force: a fixed card dated in the month, a variable
+  card whose title names the month or an earlier one. A card dated after
+  the day asked replaced one the CDN no longer serves, and the day has no
+  card of its own. Bolt retitles the variable card every month, so a month
+  that is over comes from the card archive.
 - Fixed cards: `https://files.boltenergie.be/pricelists/fix/<fix|plenty_fix>_res_ng_fr_<YYYYMM>.pdf`,
   the electricity pattern with `_ng_` for `_el_`.
 - Variable cards: `https://files.boltenergie.be/pricelists/var/<bolt|online|plenty|plenty_online>_res_ng_fr_<n>.pdf`,
   `n` a version number. One card covers Flanders, Wallonia and Brussels.
-- `fetch` reads the listing https://www.boltenergie.be/fr/listes-des-prix,
-  which links each current card (`pricelists/fix/fix_res_ng_fr_202609.pdf`,
-  `pricelists/var/online_res_ng_fr_14.pdf`), and takes the latest month or
-  version linked for the product. A fixed card reissued within its month is
+- Up to 17 December 2026 the listing linked each current card there
+  (`pricelists/fix/fix_res_ng_fr_202609.pdf`,
+  `pricelists/var/online_res_ng_fr_14.pdf`), and the latest month or
+  version linked for the product is taken from such a listing, as a replay
+  of a card archive row of then reads it. A fixed card reissued within its month is
   filed under the month with a number after it (`fix_res_ng_fr_202603_2.pdf`
   from 14 March 2026): of the newest month linked, the highest such number
   is the current card, for `fetch` and for the probe. A version takes no
@@ -279,7 +300,9 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   or August 2026.
 - `fetch_for_month` for a variable contract takes the newest version whose
   title names the month or an earlier one, which is the card in force at the
-  end of that month. It walks down from the version the listing links, 36
+  end of that month. It walks down from the version the listing links on
+  files.boltenergie.be, or from version 14 (`_FILES_LAST_VERSION`), the
+  last one filed there, for a listing that links none there, 36
   versions at most (`_MAX_VERSIONS`, three years at one a month), reading
   titles with pypdf (about 9 s a card on a Raspberry Pi, against 40
   to 45 s for the layout reader), passes over a number that answers 404 or
@@ -344,6 +367,16 @@ pays pdfplumber's 45 s on a Raspberry Pi):
 - `fetch` and `probe` take the card the listing links, fixed and variable;
   `fetch_for_month` URL, another month refused, 404 as None, transient
   failure raised.
+- The 18 December 2026 listing: the probe on each region's CDN card, Bolt's
+  own products on the Flemish one; `fetch` on the CDN card; the newest link
+  of the region taken, one dated after a given day left out and a name with
+  no real day passed over; a month of files.boltenergie.be read there, the
+  walk starting at version 14. Past `_FILES_LAST_MONTH`: a fixed card dated
+  in the month is its card and that of a day from its date, not of a day
+  before it nor of the month before, and the month's card is found linked
+  beside the next one's; a variable card titled for the month is its card
+  and that of its days from its date, not of the month before, and one
+  dated in an earlier month stays in force.
 - A fixed card reissued within its month: `fetch` and `probe` on the highest
   reissue of the newest month, linked beside the first card or alone, a
   version with a number after it passed over, and March 2026 as a past
