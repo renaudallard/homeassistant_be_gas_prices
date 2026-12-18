@@ -337,6 +337,22 @@ def test_a_copy_adds_nothing_to_the_vat_table(tmp_path: Path) -> None:
     assert "bolt" in json.dumps(table["2026-10"])
 
 
+def test_a_copy_says_so_on_the_coverage_sheet(tmp_path: Path) -> None:
+    out = tmp_path / "gas"
+    for month, row in {
+        "2026-10": _copy_shaped("2026-10", 0.06),
+        "2026-11": _copy_shaped("2026-10", 0.06),
+        "2026-12": _copy_shaped("2026-12", 0.06),
+    }.items():
+        path = out / ac.ROWS / "bolt" / "bolt_variable" / "flanders" / f"{month}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(row), encoding="utf-8")
+    ac._write_coverage(out)
+    sheet = (out / "coverage" / "bolt.md").read_text(encoding="utf-8")
+    assert "| bolt_variable | flanders | json | json (copy of 2026-10) | json |" in sheet
+    assert "`(copy of YYYY-MM)`" in sheet
+
+
 async def test_a_row_is_what_the_integration_reads_for_a_past_month(
     tmp_path: Path, web: _Session, law_reads: list[tuple[str, Any]]
 ) -> None:

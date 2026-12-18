@@ -237,7 +237,8 @@ _LEGEND = (
     "read, and `json` the card as the integration parsed it. A month marked `(mirror)` was",
     "copied from the supplier's own archive rather than captured while it was current; a",
     "month marked `(not parsed)` is a card the archive holds but no reader could read, so",
-    "there is no JSON to link; a blank cell is a month the archive does not hold.",
+    "there is no JSON to link; a month marked `(copy of YYYY-MM)` holds that earlier",
+    "month's card, still in force in it; a blank cell is a month the archive does not hold.",
 )
 
 
@@ -930,6 +931,8 @@ class _Held:
     page: str | None
     # None for a card the archive holds but could not parse: there is no row.
     path: str | None
+    # The month a copy's card names (copied_row), for a copy.
+    copy_of: str | None = None
 
 
 def _held_rows(out: Path) -> dict[str, dict[tuple[str, str], dict[str, _Held]]]:
@@ -947,6 +950,7 @@ def _held_rows(out: Path) -> dict[str, dict[tuple[str, str], dict[str, _Held]]]:
             pdfs=_pdfs_of(sources),
             page=pages[0] if pages else None,
             path=path.relative_to(out).as_posix(),
+            copy_of=_named_month(row) if copied_row(row, path.stem) else None,
         )
     return held
 
@@ -964,7 +968,7 @@ def _cell(
 ) -> str:
     """What a month links to: the card when one was read (once it is
     uploaded), the page it was parsed from otherwise, and the JSON the parse
-    produced; a mirrored month says so."""
+    produced; a mirrored month and a copy of an earlier month's card say so."""
     if held is None:
         return ""
     uploaded = [kept[d] for d in held.pdfs if d in kept]
@@ -981,6 +985,8 @@ def _cell(
     parts.append(_link("json", archive_base_url, held.path))
     if held.via == "archive":
         parts.append("(mirror)")
+    if held.copy_of is not None:
+        parts.append(f"(copy of {held.copy_of})")
     return " ".join(parts)
 
 
