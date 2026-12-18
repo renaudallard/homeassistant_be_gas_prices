@@ -543,6 +543,34 @@ async def test_an_unreadable_card_current_in_the_month_drops_the_earlier_card_s_
     }
 
 
+async def test_a_month_an_unreadable_card_was_current_in_takes_no_earlier_card(
+    tmp_path: Path, web: _Session
+) -> None:
+    """The other way round: a card that does not read is current first, and
+    August's card comes back the day after. September keeps no row of it,
+    and the unreadable card stays named under September."""
+    web.pages[CARD_URL] = b"%PDF-1.4 a layout no reader knows"
+    unread = _digest(web.pages[CARD_URL])
+    out = tmp_path / "gas"
+    await ac.archive(out, extractors=[_OpenEnded().extractor()], now=NOW, sleep=_no_sleep)
+    web.pages[CARD_URL] = _card("2026-08", "0.08")
+    await ac.archive(
+        out, extractors=[_OpenEnded().extractor()], now=NOW + timedelta(days=1), sleep=_no_sleep
+    )
+    assert list(_rows(out)) == ["2026-08"]
+    assert json.loads((out / "unparsed.json").read_text()) == {
+        "acme/acme_fix/wallonia/2026-09": [{"url": CARD_URL, "pdf": unread}]
+    }
+
+    # Retitled for September, the card is September's row all the same.
+    web.pages[CARD_URL] = _card("2026-09", "0.09")
+    await ac.archive(
+        out, extractors=[_OpenEnded().extractor()], now=NOW + timedelta(days=2), sleep=_no_sleep
+    )
+    assert list(_rows(out)) == ["2026-08", "2026-09"]
+    assert not (out / "unparsed.json").exists()
+
+
 async def test_a_card_seen_in_force_that_stops_parsing_keeps_its_month(
     tmp_path: Path, web: _Session
 ) -> None:

@@ -31,11 +31,11 @@ integration would price on right now and writes what it parsed to
 ``<out>/cards/<supplier>/<contract>/<region>/<YYYY-MM>.json``, filed under the
 month the card's own publication label names. A card with no end date whose
 label names an earlier month is in force in the month of the run as well, and
-is filed under that month too, unless a card naming it is held there; the row
-goes once a card no reader could read is current in that month. A row is the
-snapshot exactly as ``snapshot_codec.snapshot_to_json`` writes it, which is
-what ``month_cards.fetch_archived_card`` reads for a month a supplier's own
-archive cannot serve, plus three keys of the archive's that the reader ignores:
+is filed under that month too, unless a card naming it is held there or a
+card no reader could read was current in that month. A row is the snapshot
+exactly as ``snapshot_codec.snapshot_to_json`` writes it, which is what
+``month_cards.fetch_archived_card`` reads for a month a supplier's own archive
+cannot serve, plus three keys of the archive's that the reader ignores:
 
   - ``_seen_on``: the day the card was captured;
   - ``_sources``: every page and PDF the parse read, each with its text under
@@ -501,22 +501,29 @@ def _named_month(row: dict[str, Any] | None) -> str | None:
     return _month_id(*named) if named is not None else None
 
 
+def _another_card(read: Iterable[dict[str, str]], sources: Iterable[dict[str, str]]) -> bool:
+    """Whether the unreadable cards ``read`` name one ``sources`` do not.
+
+    Such a card was current in the month, which is then not the earlier
+    card's alone. A row of it filed for being seen in force
+    (:func:`_seen_in_force`) would bill the month on that card, as July and
+    August 2026 would have been billed on Bolt's version 11 in Flanders while
+    version 12, which does not read there, was in force. It would also take
+    the unreadable card out of unparsed.json, which drops an entry whose
+    month has a row. So no such row is written, and one held goes.
+    """
+    held = set(_pdfs_of(sources))
+    return any(source["pdf"] not in held for source in read)
+
+
 def _drop_seen_in_force(path: Path, read: list[dict[str, str]]) -> None:
     """Remove the row at ``path`` if :func:`_seen_in_force` filed it, now that
-    a card it does not hold was current in its month and could not be read.
-
-    The month is then not the earlier card's alone. Kept, the row would bill
-    it on that card, as July and August 2026 would have been billed on Bolt's
-    version 11 in Flanders while version 12, which does not read there, was
-    in force. It would also take the unreadable card out of unparsed.json,
-    which drops an entry whose month has a row.
-    """
+    :func:`_another_card`, unreadable, was current in its month."""
     row = _read_row(path)
     named = _named_month(row)
     if row is None or row.get("valid_until") is not None or named is None or named >= path.stem:
         return
-    held = set(_pdfs_of(row.get("_sources", [])))
-    if any(source["pdf"] not in held for source in read):
+    if _another_card(read, row.get("_sources", [])):
         path.unlink()
 
 
@@ -1675,6 +1682,7 @@ async def archive(
     # month asked (_name_refused).
     unreadable: dict[str, list[dict[str, str]]] = {}
     refused: dict[str, list[dict[str, str]]] = {}
+    held_unreadable = _read_unparsed(out)
 
     async def walk(
         ex: SupplierExtractor,
@@ -1735,7 +1743,10 @@ async def archive(
                     if filed is None:
                         continue
                     path = out / ROWS / ex.id / contract / region / f"{filed}.json"
-                    if filed != month and _named_month(_read_row(path)) == filed:
+                    if filed != month and (
+                        _named_month(_read_row(path)) == filed
+                        or _another_card(_as_sources(held_unreadable.get(key)), sources)
+                    ):
                         continue
                     changed = store(path, row, label)
                     if changed is None:

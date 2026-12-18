@@ -29,8 +29,8 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   the month it was seen in when that is later, unless a card titled for that
   month is held there: June 2026's card, in force untitled through July and
   August, would give those months their rows. A month in which a card that
-  does not read was current too loses that row, so it is not billed on the
-  card before it.
+  does not read was current too has no such row, whichever came first, so
+  it is not billed on the card before it.
 - Fixed cards: `https://files.boltenergie.be/pricelists/fix/<fix|plenty_fix>_res_ng_fr_<YYYYMM>.pdf`,
   the electricity pattern with `_ng_` for `_el_`.
 - Variable cards: `https://files.boltenergie.be/pricelists/var/<bolt|online|plenty|plenty_online>_res_ng_fr_<n>.pdf`,
