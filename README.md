@@ -268,7 +268,7 @@ All sensors share one device per entry, named after the contract.
 | `projected_year_end_cost` | This year so far plus last year's remaining days at today's price, unknown while an earlier contract of the year cannot be priced, which it names. |
 | `projected_year_consumption`, `rolling_year_consumption` | The corresponding volumes. |
 | `contract_end_date` | With an end date set, for a renewal reminder. |
-| `potential_saving` | With the daily comparison on: what the cheapest contract would save a year. |
+| `potential_saving` | With the daily comparison on: what the cheapest contract would save a year. No long-term statistics are kept of it; those an earlier version kept can be cleared under Developer tools > Statistics. |
 | `bill_check` | With an Eneco bill named in the options: how many of its lines are billed off the rates priced here, each line as an attribute (see [Checking an Eneco bill](#checking-an-eneco-bill)). |
 
 The device also has a **Refresh tariff card** button, which fetches the card,

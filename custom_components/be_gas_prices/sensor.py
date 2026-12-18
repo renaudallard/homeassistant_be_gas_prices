@@ -318,7 +318,9 @@ SENSORS: tuple[GasSensorDescription, ...] = (
 _POTENTIAL_SAVING = GasSensorDescription(
     key="potential_saving",
     translation_key="potential_saving",
-    state_class=SensorStateClass.MEASUREMENT,
+    # A standing comparison the daily ranking replaces, not something
+    # metered: no state class, so the recorder keeps no statistics of it.
+    device_class=SensorDeviceClass.MONETARY,
     native_unit_of_measurement="EUR",
     suggested_display_precision=2,
     value_fn=lambda d: None,

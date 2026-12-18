@@ -4344,6 +4344,11 @@ async def test_an_optional_sensor_goes_with_its_option(
         registry = er.async_get(hass)
         ids = ("sensor.engie_flow_contract_end_date", "sensor.engie_flow_potential_saving")
         assert all(registry.async_get(entity_id) is not None for entity_id in ids)
+        # A standing comparison: money, with no statistics kept of it.
+        saving = hass.states.get("sensor.engie_flow_potential_saving")
+        assert saving is not None
+        assert saving.attributes["device_class"] == "monetary"
+        assert "state_class" not in saving.attributes
         data = {k: v for k, v in entry.data.items() if k != CONF_CONTRACT_END_DATE}
         hass.config_entries.async_update_entry(entry, data={**data, CONF_DAILY_COMPARE: False})
         await hass.async_block_till_done()
