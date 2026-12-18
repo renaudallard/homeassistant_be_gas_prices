@@ -180,8 +180,7 @@ _CDN_RE = re.compile(
     r"([a-z_]+)_res_ng_fr_(vlg|bru|wal)_(\d{8})\.pdf"
 )
 _CDN_REGIONS = {REGION_FLANDERS: "vlg", REGION_BRUSSELS: "bru", REGION_WALLONIA: "wal"}
-# The last month files.boltenergie.be holds, the CDN asked first in it (the
-# listing moved on the 18th), and its newest variable version.
+# The last month files.boltenergie.be holds and its newest variable version.
 _FILES_LAST_MONTH = date(2026, 12, 1)
 _FILES_LAST_VERSION = 14
 
@@ -376,10 +375,9 @@ async def fetch_on_day(
 async def _read_on(
     session: aiohttp.ClientSession, contract: _ContractDef, region: str, day: date
 ) -> SupplierSnapshot | None:
-    """The fixed card in force on ``day``: from :data:`_FILES_LAST_MONTH`,
-    the newest the CDN links dated in ``day``'s month by ``day``, which
-    no longer serves an earlier one; up to it, on files.boltenergie.be the
-    month's card, else its reissue."""
+    """The fixed card of ``day``'s month in force on ``day``: from
+    :data:`_FILES_LAST_MONTH` the newest the CDN dates in the month by ``day``
+    that names it, up to it files.boltenergie.be's, else its reissue."""
     month = day.replace(day=1)
     urls: list[str] = []
     if month >= _FILES_LAST_MONTH:
@@ -392,7 +390,9 @@ async def _read_on(
         text = await fetch_pdf_text_layout(session, url, timeout=_PDF_TIMEOUT)
         span = _older_span(_join_value_lines(text))
         if span is None or span[0] <= day <= span[1]:
-            return parse_snapshot(contract.contract_id, region, text, source_url=url)
+            card = parse_snapshot(contract.contract_id, region, text, source_url=url)
+            if card.publication_label == f"{month:%Y-%m}":
+                return card
     return None
 
 

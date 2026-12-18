@@ -776,6 +776,26 @@ async def test_the_month_the_listing_moved_asks_the_cdn_then_files_boltenergie(
     assert snap is not None and snap.source_url == source
 
 
+async def test_a_cdn_card_of_another_month_leaves_the_month_to_files_boltenergie() -> None:
+    """A card the CDN dates in the month that names another month, as one
+    put up at its end for the next might, is no card of the month: the old
+    host's is read after it."""
+    cdn = f"{_CDN}fix_res_ng_fr_vlg_20260930.pdf"
+    files = f"{_FIX_FILES}fix_res_ng_fr_202609.pdf"
+
+    async def layout(session: object, url: str, **_kw: object) -> str:
+        return _card({cdn: _FIX_202608, files: _FIX_202609}[url])
+
+    with (
+        patch.object(bolt, "_FILES_LAST_MONTH", date(2026, 9, 1)),
+        patch.object(bolt, "fetch_text", AsyncMock(return_value=f'<a href="{cdn}">')),
+        patch.object(bolt, "fetch_pdf_text_layout", AsyncMock(side_effect=layout)),
+    ):
+        snap = await bolt.fetch_on_day(AsyncMock(), "bolt_fix", REGION_WALLONIA, date(2026, 9, 30))
+    assert snap is not None
+    assert (snap.source_url, snap.publication_label) == (files, "2026-09")
+
+
 @pytest.mark.parametrize(
     ("titled", "source"),
     [

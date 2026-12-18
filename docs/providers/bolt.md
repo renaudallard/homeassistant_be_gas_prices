@@ -21,7 +21,7 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
   months and days; in December 2026, which the listing left on the 18th,
   after the CDN's card while it is in force. A later month is the card archive's, or that of the
   newest card linked dated by its last day (by the day asked, for a signing
-  day) while it is in force: a fixed card dated in the month, a variable
+  day) while it is in force: a fixed card dated in the month that names it, a variable
   card whose title names the month or an earlier one. A card dated after
   the day asked replaced one the CDN no longer serves, and the day has no
   card of its own. A month that is over comes from the card archive, which
