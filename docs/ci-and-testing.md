@@ -111,6 +111,9 @@ most of it Home Assistant and the recorder.
   that answers from files and logs its calls.
 - `test_doc_ref_check.py`: `scripts/doc_ref_check.py` on docs trees of its
   own, and on this one.
+- `test_month_jump.py`: `scripts/month_jump.py` and the live check's
+  `month_jumps`, on archive trees of its own and on OCTA+'s real November
+  and December 2026 rows.
 - `test_autorelease.py`: the release job of `autorelease.yml`, its own
   steps run under `bash -e` against a scratch origin and a fake `gh`: the
   retries, a re-run over a pushed tag, and a draft left by a failed publish.
@@ -330,6 +333,25 @@ integration uses and checks:
   2026 and Luminus's BasicFlex in November 2026. The archive replays its
   rows with each new parser, so this shows a card that changed under the
   parser, not a parser change that misreads every month alike.
+- every figure of each contract and region's newest row against its row of
+  the month before, in the `--texts` checkout (`month_jumps`, through
+  `month_jump.py`, `<supplier>/<contract>/<region>: <field> against the
+  month before`): a value taken from the next row or the wrong line is off
+  by a factor and can still parse. A figure that moved by at least 0,01 in
+  its own unit (0,0005 for one below 1, which on a gas card is a price
+  per kWh in EUR: the formula's factor and base, a tier's or transport's
+  price) and by more than three times, to or from zero, or across zero
+  fails, for a person to read both cards; a tier's two figures are read
+  out of their list. `_KNOWN_JUMPS` turns one read right into a notice,
+  keyed on both figures so another move fails again, until it lapses. The
+  newest row is judged when it is of the running month, the one before or
+  the next; the row's schema, the energy contribution, the excise and the
+  VAT rates, which the law sets and the fleet checks hold to every card,
+  are not compared. On 18 December 2026 it found only OCTA+ Basic
+  Online's fee cut from 40,00 to 10,00 EUR a year, which the cards print;
+  over the 3 142 month pairs the archive held then it would have stopped
+  on 90, 64 of them Luminus's metering terms. It is electricity's month_jump, which files its own issue
+  there; here it is a row of the one report.
 
 Before the check, the runner resolves names through nsec.arnor.org over
 DNS-over-TLS: Fluvius serves its zone from its own two nameservers, which

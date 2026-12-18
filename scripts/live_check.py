@@ -119,6 +119,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 # imported by dotted path; mypy cannot follow that.
 import card_finder  # type: ignore[import-not-found]  # noqa: E402
 import energyvision_listing  # type: ignore[import-not-found]  # noqa: E402
+import month_jump  # type: ignore[import-not-found]  # noqa: E402
 from card_texts import (  # type: ignore[import-not-found]  # noqa: E402
     ROWS,
     StoredTexts,
@@ -140,6 +141,7 @@ from custom_components.be_gas_prices.const import (  # noqa: E402
     EXCISE_LAW_URL,
     FLUVIUS_KEYS,
     REGION_BRUSSELS,
+    REGION_FLANDERS,
     REGION_WALLONIA,
     SUPPLIER_CUSTOM,
     SUPPLIER_SOCIAL,
@@ -838,6 +840,19 @@ _KNOWN_MISSING_T2: dict[tuple[str, str], tuple[date, str]] = {
     ("dots", "fluvius_limburg"): (_TARIFF_YEAR_END, "its T1 term printed as T2"),
 }
 
+# A figure that moved far from the same contract's card of the month before
+# (month_jump), read right on both cards: the supplier changed it. Keyed on
+# (contract, region, field, before, after), seven decimals, so another move
+# of the same figure is news again; each lapses with the month after the
+# card's, when the card is no longer the newest compared.
+_KNOWN_JUMPS: dict[tuple[str, str, str, float, float], tuple[date, str]] = {
+    ("octaplus_basiconline", region, "energy.fee", 40.0, 10.0): (
+        date(2027, 1, 1),
+        "the December 2026 card prints a fixed fee of 10,00 EUR a year",
+    )
+    for region in (REGION_FLANDERS, REGION_WALLONIA)
+}
+
 
 def _allowed(until: date, month: str) -> bool:
     """Whether an allowance lapsing on ``until`` covers a card compared in
@@ -1281,6 +1296,7 @@ async def check_fleet(
     checks.extend(consensus(fleet, today, sheet_unread=sheet_unread))
     checks.extend(against_sheets(fleet, sheets or {}, today))
     checks.extend(against_month_before(fleet, archive))
+    checks.extend(month_jumps(archive, today))
     # EnergyVision's listing finds later versions of a card through a
     # document index, which the integration's walk by name does not read.
     checks.extend(
@@ -1744,6 +1760,55 @@ def against_month_before(cards: Iterable[Card], archive: Path | None) -> list[Ch
             )
             continue
         checks.append(_energy_leg(label, card.snapshot.energy, then.energy, before))
+    return checks
+
+
+def month_jumps(archive: Path | None, today: date) -> list[Check]:
+    """Each contract and region's newest row against its row of the month
+    before, every figure of the two (:mod:`month_jump`), in the card
+    archive's checkout.
+
+    The newest row is judged when it is of the running month, the one before
+    (a card published in arrears or late) or the next (one published ahead);
+    an older newest row is a withdrawn product, which would repeat its last
+    move for good. A row that does not read is left out, as the archive's to
+    mend. A jump is a failure for a person to read both cards, unless
+    ``_KNOWN_JUMPS`` allows it.
+    """
+    if archive is None:
+        return []
+    running = (today.year, today.month)
+    after = (today.year + (today.month == 12), today.month % 12 + 1)
+    recent = {_month_before(running), f"{running[0]:04d}-{running[1]:02d}"}
+    recent.add(f"{after[0]:04d}-{after[1]:02d}")
+    checks: list[Check] = []
+    for folder in sorted(p for p in (archive / ROWS).glob("*/*/*") if p.is_dir()):
+        rows = sorted(folder.glob("????-??.json"))
+        if len(rows) < 2 or rows[-1].stem not in recent:
+            continue
+        before, newest = rows[-2], rows[-1]
+        month = label_month(newest.stem)
+        if month is None or before.stem != _month_before(month):
+            continue
+        try:
+            moved = month_jump.jumps(
+                json.loads(before.read_text(encoding="utf-8")),
+                json.loads(newest.read_text(encoding="utf-8")),
+            )
+        except (OSError, ValueError, AttributeError):
+            continue
+        supplier, contract, region = folder.parts[-3:]
+        for jump in moved:
+            # Seven decimals, as _KNOWN_JUMPS keys them, so an allowance can
+            # be written from the report.
+            was, now = round(jump.before, 7), round(jump.after, 7)
+            label = f"{supplier}/{contract}/{region}: {jump.field} against the month before"
+            detail = f"{was!r} on the {before.stem} card, {now!r} on the {newest.stem} card"
+            known = _KNOWN_JUMPS.get((contract, region, jump.field, was, now))
+            if known is not None and _allowed(known[0], newest.stem):
+                checks.append(Check(label, "notice", f"{detail}: {known[1]}"))
+            else:
+                checks.append(Check(label, "fail", f"{detail}: a misread or the supplier's change"))
     return checks
 
 
