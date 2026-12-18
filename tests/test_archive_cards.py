@@ -903,6 +903,43 @@ async def test_backfill_mirrors_the_supplier_archive_for_months_not_held(
     assert held.read_text() == "{}"
 
 
+@pytest.mark.parametrize(("answer", "replaced"), [("2026-08", True), ("2026-07", False)])
+async def test_backfill_asks_over_a_copy_of_an_earlier_month_s_card(
+    tmp_path: Path, web: _Session, answer: str, replaced: bool
+) -> None:
+    """A month held only as a copy of July's card still in force in it has
+    no card of its own yet: the supplier's archive is asked for it, and its
+    own card replaces the copy. An answer naming July leaves both rows as
+    they were. A month held with its own card is not asked."""
+    asked: list[date] = []
+
+    async def fetch_for_month(
+        _session: Any, contract: str, _region: str, month: date
+    ) -> SupplierSnapshot | None:
+        asked.append(month)
+        return replace(_snapshot(contract, answer, 0.07), valid_until=None)
+
+    out = tmp_path / "gas"
+    (out / ROW).mkdir(parents=True)
+    july = json.dumps({"publication_label": "2026-07", "valid_until": None, "_via": "live"})
+    for month in ("2026-07", "2026-08"):
+        (out / ROW / f"{month}.json").write_text(july)
+    summary = await ac.archive(
+        out,
+        extractors=[_Acme().extractor(fetch_for_month=fetch_for_month)],
+        now=NOW,
+        sleep=_no_sleep,
+        backfill_months=2,
+    )
+    assert asked == [date(2026, 8, 1)]
+    august = json.loads((out / ROW / "2026-08.json").read_text())
+    assert (august["publication_label"], august["_via"]) == (
+        ("2026-08", "archive") if replaced else ("2026-07", "live")
+    )
+    assert summary.backfilled == (1 if replaced else 0)
+    assert (out / ROW / "2026-07.json").read_text() == july
+
+
 async def test_backfill_offers_again_a_card_whose_upload_failed(
     tmp_path: Path, web: _Session
 ) -> None:

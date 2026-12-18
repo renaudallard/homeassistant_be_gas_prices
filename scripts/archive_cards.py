@@ -1778,8 +1778,13 @@ async def archive(
                     # its bytes alone: the row went out with the run, so
                     # nothing else would ever download that card again, and
                     # the upload is only ever offered what a run downloaded.
-                    reoffer = cards.missing(_read_row(path)) if path.exists() else []
-                    if ex.id in patience.given_up or (path.exists() and not reoffer):
+                    held = _read_row(path) if path.exists() else None
+                    reoffer = cards.missing(held)
+                    # A copy of an earlier month's card (copied_row) stands
+                    # until the month's own: the supplier's archive is asked
+                    # over it.
+                    copy = copied_row(held, month)
+                    if ex.id in patience.given_up or (path.exists() and not reoffer and not copy):
                         continue
                     first = date(int(month[:4]), int(month[5:]), 1)
                     key = _unparsed_key(ex.id, contract, region, month)
@@ -1813,7 +1818,7 @@ async def archive(
                     # but for a live card seen in force in that month.
                     named = _card_month(past, today)
                     path = out / ROWS / ex.id / contract / region / f"{named}.json"
-                    if named < cutoff or path.exists():
+                    if named < cutoff or (path.exists() and not copied_row(_read_row(path), named)):
                         continue
                     sources = _sources_of(memo, cards, seen_month)
                     if store(path, _row(past, sources, today, "archive"), label) is None:

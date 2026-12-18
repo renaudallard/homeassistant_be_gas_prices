@@ -770,7 +770,10 @@ force over several months (Bolt's variable ones) names the first and a
 replay refuses a row whose card names another month. A held month whose PDF
 the manifest does not record, an upload that failed after its row was
 pushed, is fetched again for its bytes alone and its row left as it was.
-`--only` restricts to a supplier. `--index-only` fetches nothing and only
+A month held only as a copy of an earlier month's card (`copied_row`) is
+asked for too, and the month's own card replaces the copy; an answer naming
+the earlier month leaves both rows as they were. `--only` restricts to a
+supplier. `--index-only` fetches nothing and only
 rewrites the coverage sheets from what is on disk, which the workflow does
 after the upload so the sheets link the PDFs just kept. A supplier is given
 up for the day after three network failures in a row.
