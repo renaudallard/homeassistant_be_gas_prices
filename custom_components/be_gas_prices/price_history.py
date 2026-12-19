@@ -131,9 +131,10 @@ def terms_start(data: Mapping[str, Any]) -> date | None:
 def month_figures(coordinator: GasCoordinator, month: str) -> tuple[bool, str] | None:
     """Whether ``month`` is settled, with the figures it settles on: its
     energy leg's kind, the price of one on an index or an estimate with the
-    index value's month, and the calorific value per cubic metre where a
-    station's prices it. None where nothing in it settles after the month,
-    or it has no card of its own the household is priced on."""
+    index value's month, and the month of the calorific value per cubic
+    metre where a station's prices it; a value held is never revised. None
+    where nothing in it settles after the month, or it has no card of its
+    own the household is priced on."""
     card = coordinator._month_card(month)
     if card is None or coordinator.month_price(month, own_card=True) is None:
         return None
@@ -149,13 +150,12 @@ def month_figures(coordinator: GasCoordinator, month: str) -> tuple[bool, str] |
     )
     if not indexed and not station:
         return None
-    factor, published = coordinator._m3_factor(month) if station else (None, None)
+    published = coordinator._m3_factor(month)[1] if station else None
     settled = not is_provisional(card, energy, index, month) and (not station or published == month)
     figures = [
         type(energy).__name__,
         price if indexed else None,
         None if index is None else [index.month, index.stand_in],
-        factor,
         published,
     ]
     return settled, json.dumps(figures)

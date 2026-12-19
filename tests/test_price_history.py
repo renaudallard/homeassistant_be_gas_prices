@@ -472,16 +472,6 @@ async def test_station_mode_with_no_station_has_no_calorific_value_to_wait_on(
     assert ph.month_figures(coordinator, "2026-08") is None
 
 
-async def test_a_calorific_value_revised_moves_the_figures(hass: HomeAssistant) -> None:
-    coordinator = _flow(hass, **_STATION)
-    coordinator._gcv = {"2026-08": 11.4}
-    first = ph.month_figures(coordinator, "2026-08")
-    coordinator._gcv["2026-08"] = 11.5
-    revised = ph.month_figures(coordinator, "2026-08")
-    assert first is not None and revised is not None
-    assert first[0] and revised[0] and first[1] != revised[1]
-
-
 async def test_a_month_its_own_card_cannot_price_is_not_watched(hass: HomeAssistant) -> None:
     """One missing the household's DSO or tier, as the running costs skip."""
     coordinator = _flow(hass)

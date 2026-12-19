@@ -308,7 +308,8 @@ A month is settled once `is_provisional` no longer holds on its own card and,
 where a station prices the cubic metre, its calorific value is its own; its
 figures are the energy leg's kind, the price of one on an index or an
 estimate with the month of the index value and whether it stands in, and
-the calorific value with its month.
+the month of the calorific value: one held is never fetched again, so the
+month tells it.
 
 A settled month whose figures are not the ones held for it is written again
 by `backfill_prices` up to its end, where the recorder holds rows at either
