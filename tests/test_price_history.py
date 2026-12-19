@@ -110,10 +110,12 @@ def _world(
     *,
     rows: Any = True,
     result: Any = None,
+    settles: bool = True,
 ) -> Iterator[AsyncMock]:
     """Each month settled or not on ``figures``, a recorder answering
     ``rows`` (or per month, as a dict), and the backfill writing each month
-    whole unless ``result`` says what it wrote; yields the backfill's mock."""
+    whole unless ``result`` says what it wrote, on a card that ``settles``;
+    yields the backfill's mock."""
 
     def held(_hass: Any, _sid: str, first: datetime, _end: datetime) -> Any:
         month = dt_util.as_local(first).date()
@@ -125,6 +127,7 @@ def _world(
 
     backfill = AsyncMock(side_effect=write)
     with (
+        patch.object(ph, "may_settle", new=lambda _c, _t: settles),
         patch.object(ph, "month_figures", new=lambda _c, month: figures.get(month)),
         patch.object(ph, "_held_in", new=AsyncMock(side_effect=held)),
         patch.object(ph, "backfill_prices", new=backfill),
@@ -349,6 +352,17 @@ async def test_a_month_with_nothing_to_settle_is_left_alone() -> None:
     assert coordinator.price_history == {}
 
 
+async def test_a_card_with_nothing_to_settle_reads_no_card_of_the_months() -> None:
+    coordinator = _coordinator(price_history={"2025-11": "settled x"})
+    with _world({"2026-12": (True, "x")}, settles=False) as backfill:
+        assert await _check(coordinator, "2027-01-10T10:00:00+01:00") == 0
+    coordinator.async_fill_month_cards.assert_not_awaited()
+    backfill.assert_not_awaited()
+    # What is no longer watched is still let go.
+    assert coordinator.price_history == {}
+    coordinator.async_save.assert_awaited_once()
+
+
 async def test_the_check_stops_once_the_entry_is_gone() -> None:
     coordinator = _coordinator(_set_up=lambda: False)
     with _world({"2026-12": (True, "x")}) as backfill:
@@ -390,15 +404,21 @@ _DATA = {
 _STATION = {CONF_CONVERSION_MODE: CONVERSION_STATION, CONF_STATION: "541448965000143475"}
 
 
+def _card(energy: Any = None) -> Any:
+    """The Engie Flow September card, on ``energy`` where one is given."""
+    september = engie.parse_snapshot(
+        "engie_flow", REGION_WALLONIA, fixture_text("engie", "G_FLOW_R_GREY_C_I_24_W_F_202609.pdf")
+    )
+    return september if energy is None else replace(september, energy=energy)
+
+
 def _flow(hass: HomeAssistant, card: Any = None, **data: Any) -> GasCoordinator:
     """An Engie Flow coordinator priced on the September card, which is
     every month's own, on ZTPDAM published to August."""
     entry = MockConfigEntry(domain=DOMAIN, title="Engie Flow", data={**_DATA, **data})
     entry.add_to_hass(hass)
     coordinator = GasCoordinator(hass, entry)
-    card = card or engie.parse_snapshot(
-        "engie_flow", REGION_WALLONIA, fixture_text("engie", "G_FLOW_R_GREY_C_I_24_W_F_202609.pdf")
-    )
+    card = card or _card()
     coordinator._snapshot = card
     coordinator.household = Household(dso=DSO_ORES, caliber="q10", annual_kwh=17_000.0)
     coordinator._index_table = {"ZTPDAM": {"2026-07": 53.116, "2026-08": 61.537}}
@@ -433,10 +453,7 @@ async def test_the_calorific_value_counts_where_a_station_prices_the_m3(
 
 
 async def test_a_fixed_price_settles_with_its_calorific_value_alone(hass: HomeAssistant) -> None:
-    september = engie.parse_snapshot(
-        "engie_flow", REGION_WALLONIA, fixture_text("engie", "G_FLOW_R_GREY_C_I_24_W_F_202609.pdf")
-    )
-    fixed = replace(september, energy=FixedRates(price=0.05))
+    fixed = _card(FixedRates(price=0.05))
     assert ph.month_figures(_flow(hass, fixed), "2026-08") is None
     coordinator = _flow(hass, fixed, **_STATION)
     coordinator._gcv = {"2026-08": 11.4}
@@ -445,31 +462,46 @@ async def test_a_fixed_price_settles_with_its_calorific_value_alone(hass: HomeAs
 
 
 async def test_a_price_the_card_gives_as_an_estimate_never_settles(hass: HomeAssistant) -> None:
-    september = engie.parse_snapshot(
-        "engie_flow", REGION_WALLONIA, fixture_text("engie", "G_FLOW_R_GREY_C_I_24_W_F_202609.pdf")
-    )
-    estimate = replace(september, energy=VariableRates(price=0.05, formula="TTF + 1"))
+    estimate = _card(VariableRates(price=0.05, formula="TTF + 1"))
     state = ph.month_figures(_flow(hass, estimate), "2026-08")
     assert state is not None and not state[0]
 
 
 async def test_a_price_the_card_states_settles_like_a_fixed_one(hass: HomeAssistant) -> None:
-    september = engie.parse_snapshot(
-        "engie_flow", REGION_WALLONIA, fixture_text("engie", "G_FLOW_R_GREY_C_I_24_W_F_202609.pdf")
-    )
-    stated = replace(september, energy=VariableRates(price=0.05))
+    stated = _card(VariableRates(price=0.05))
     assert ph.month_figures(_flow(hass, stated), "2026-08") is None
 
 
 async def test_station_mode_with_no_station_has_no_calorific_value_to_wait_on(
     hass: HomeAssistant,
 ) -> None:
-    september = engie.parse_snapshot(
-        "engie_flow", REGION_WALLONIA, fixture_text("engie", "G_FLOW_R_GREY_C_I_24_W_F_202609.pdf")
-    )
-    fixed = replace(september, energy=FixedRates(price=0.05))
+    fixed = _card(FixedRates(price=0.05))
     coordinator = _flow(hass, fixed, **{CONF_CONVERSION_MODE: CONVERSION_STATION})
     assert ph.month_figures(coordinator, "2026-08") is None
+
+
+@pytest.mark.parametrize(
+    ("energy", "data", "settles"),
+    [
+        (None, {}, True),
+        (VariableRates(price=0.05, formula="TTF + 1"), {}, True),
+        (VariableRates(price=0.05), {}, False),
+        (FixedRates(price=0.05), {}, False),
+        (FixedRates(price=0.05), _STATION, True),
+        (FixedRates(price=0.05), {CONF_CONVERSION_MODE: CONVERSION_STATION}, False),
+    ],
+)
+async def test_whether_anything_may_settle_is_read_off_the_running_card(
+    hass: HomeAssistant, energy: Any, data: dict[str, Any], settles: bool
+) -> None:
+    coordinator = _flow(hass, _card(energy), **data)
+    assert ph.may_settle(coordinator, date(2027, 1, 10)) is settles
+
+
+async def test_nothing_may_settle_before_a_card_is_read(hass: HomeAssistant) -> None:
+    coordinator = _flow(hass)
+    coordinator._snapshot = None
+    assert not ph.may_settle(coordinator, date(2027, 1, 10))
 
 
 async def test_a_month_its_own_card_cannot_price_is_not_watched(hass: HomeAssistant) -> None:

@@ -300,10 +300,13 @@ and checks the last twelve closed months, none before the watch began
 (`price_history_since`: the running month when it first ran, or the month
 after the running one when the store was written under other settings) nor
 before the present terms (`terms_start`: the contract start, the month of the
-tariff card date and the last switch, rounded up to a whole month). Each
-month is read on its own card (`month_figures`), the month's card fetched as
-the backfill fetches it; one with none held, or with nothing that settles
-after the month (a fixed price on a factor typed by hand), is left alone.
+tariff card date and the last switch, rounded up to a whole month). Where
+the running card, through `_energy_for`, is neither on an index nor at an
+estimate and no station prices the cubic metre (`may_settle`), nothing is
+fetched and nothing settles. Otherwise each month is read on its own card
+(`month_figures`), the month's card fetched as the backfill fetches it; one
+with none held, or with nothing that settles after the month (a fixed price
+on a factor typed by hand), is left alone.
 A month is settled once `is_provisional` no longer holds on its own card and,
 where a station prices the cubic metre, its calorific value is its own; its
 figures are the energy leg's kind, the price of one on an index or an

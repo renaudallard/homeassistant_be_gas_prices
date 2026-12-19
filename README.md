@@ -144,7 +144,9 @@ this integration prices like any other.
   alone. A month still to settle two weeks after it closed is written once on
   what is known. Only months since the check first ran are written, on the
   present contract and on a card of their own, and any edit of the settings
-  but the meter starts it again from the next month.
+  but the meter starts it again from the next month. A contract with
+  nothing that settles after the month, a fixed price on a factor typed by
+  hand, reads no card for it.
 - **Cost history backfill**: `current_year_cost`'s statistics are filled back
   to the start of the year's window from the meter's hourly statistics, so a
   monthly statistics graph of it shows the months before the install too.

@@ -47,6 +47,10 @@ again once it settles; a month written settled is never written back to a
 provisional price. The figures are kept once the month's price sensor is
 written for every hour of it.
 
+An entry whose running card, as the household is billed on it, prices
+nothing that settles after the month, and that no station's calorific
+values price per cubic metre, reads no card of the months.
+
 Only the months on the entry's present terms are written: none before the
 watch began (the running month when it first ran, or the month after any
 setting was edited), nor before the first whole month of the contract (its
@@ -83,7 +87,8 @@ from .const import (
 )
 from .contract_periods import parse_date, published_months, switch_day
 from .coordinator import GasCoordinator
-from .providers._rates import IndexedRates, VariableRates
+from .providers._rates import EnergyRates, IndexedRates, VariableRates
+from .vat_rates import residential_vat
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -128,6 +133,31 @@ def terms_start(data: Mapping[str, Any]) -> date | None:
     return first_whole_month(max(days)) if days else None
 
 
+def _indexed(energy: EnergyRates) -> bool:
+    """Whether ``energy`` is priced on an index, or at a price its card
+    gives as an estimate: what moves after the month."""
+    return isinstance(energy, IndexedRates) or (
+        isinstance(energy, VariableRates) and energy.estimate
+    )
+
+
+def _station(coordinator: GasCoordinator) -> bool:
+    """Whether a station's calorific values price the cubic metre."""
+    return coordinator._conversion_mode() != CONVERSION_MANUAL and bool(
+        coordinator._data.get(CONF_STATION)
+    )
+
+
+def may_settle(coordinator: GasCoordinator, today: date) -> bool:
+    """Whether any month can have a price to settle, read off the running
+    card as the household is billed on it, before any card of the months
+    is read."""
+    if _station(coordinator):
+        return True
+    card = coordinator._snapshot
+    return card is not None and _indexed(coordinator._energy_for(card, residential_vat(today)))
+
+
 def month_figures(coordinator: GasCoordinator, month: str) -> tuple[bool, str] | None:
     """Whether ``month`` is settled, with the figures it settles on: its
     energy leg's kind, the price of one on an index or an estimate with the
@@ -142,12 +172,8 @@ def month_figures(coordinator: GasCoordinator, month: str) -> tuple[bool, str] |
         card, coordinator._energy_for, coordinator._index_table, month
     )
     energy = priced.energy
-    indexed = isinstance(energy, IndexedRates) or (
-        isinstance(energy, VariableRates) and energy.estimate
-    )
-    station = coordinator._conversion_mode() != CONVERSION_MANUAL and bool(
-        coordinator._data.get(CONF_STATION)
-    )
+    indexed = _indexed(energy)
+    station = _station(coordinator)
     if not indexed and not station:
         return None
     published = coordinator._m3_factor(month)[1] if station else None
@@ -217,7 +243,7 @@ async def _settle(
     months = watched_months(today, since if terms is None else max(since, terms))
     for key in [key for key in held if key not in {month_key(m) for m in months}]:
         del held[key]
-    if sid is None or not months:
+    if sid is None or not months or not may_settle(coordinator, today):
         await coordinator.async_save()
         return 0
     await coordinator.async_fill_month_cards(
