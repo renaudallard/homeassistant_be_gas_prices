@@ -127,9 +127,10 @@ most of it Home Assistant and the recorder.
   installs, and the repository holds no link there.
 - `tests/recorder/`: tests that need a real recorder database (the gas
   meter's statistics, and December's price history written again once its
-  index lands in January, `test_price_history.py`). `recorder_mock` must build its database before `hass`
-  exists, so the directory's own `conftest.py` turns the parent's two autouse
-  fixtures into no-ops and each test asks for what it needs.
+  index lands in January, `test_price_history.py`). `recorder_mock` must
+  build its database before `hass` exists, so the directory's own
+  `conftest.py` turns the parent's two autouse fixtures into no-ops and each
+  test asks for what it needs.
 
 ### The fixture-driven pattern
 
