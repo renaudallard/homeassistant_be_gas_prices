@@ -250,6 +250,14 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
         self.backfill_stamp: str | None = None
         # The same for the running year's cost (backfill_cost.py).
         self.cost_backfill_stamp: str | None = None
+        # The price history check (price_history.py): each month's figures
+        # as last written, the day it ran, the first month watched, and the
+        # settings it watches under, taken here: an edit saved before the
+        # reload is not this coordinator's.
+        self.price_history: dict[str, str] = {}
+        self.price_history_day: date | None = None
+        self.price_history_since: date | None = None
+        self.price_history_settings = self._settings_digest()
         self._periods = PeriodBilling(self._months)
         self.unpriced_periods: list[str] = []
         # Those of them that supplied part of the running month.

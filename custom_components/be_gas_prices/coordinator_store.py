@@ -42,8 +42,9 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from . import excise_law, fluvius, law_archive, network_archive, tarbel, vat_rates
+from .bill import add_months
 from .const import CONF_BILL_ENTITY, CONF_DSO, CONF_STATION, DOMAIN
-from .contract_periods import PeriodBilling
+from .contract_periods import PeriodBilling, parse_date
 from .daily_ranking import DailyRanking
 from .month_cards import MonthCardCache
 from .network_sheet import held_network, takes_network_sheet
@@ -93,6 +94,10 @@ class _StoreMixin:
     card_unreadable: bool
     cost_backfill_stamp: str | None
     daily_ranking: DailyRanking | None
+    price_history: dict[str, str]
+    price_history_day: date | None
+    price_history_since: date | None
+    price_history_settings: str
     extractor: SupplierExtractor
     hass: HomeAssistant
     household: Household | None
@@ -203,6 +208,7 @@ class _StoreMixin:
         self.backfill_stamp = stamp if isinstance(stamp, str) else None
         stamp = blob.get("cost_backfill")
         self.cost_backfill_stamp = stamp if isinstance(stamp, str) else None
+        self._restore_price_history(blob.get("price_history"))
         held = blob.get("held")
         self._held = held if isinstance(held, dict) else None
         ranking = DailyRanking.from_json(blob.get("ranking"))
@@ -248,6 +254,7 @@ class _StoreMixin:
             "release": self._release,
             "backfill": self.backfill_stamp,
             "cost_backfill": self.cost_backfill_stamp,
+            "price_history": self._price_history_blob(),
             "ranking": None if self.daily_ranking is None else self.daily_ranking.to_json(),
             "ranking_for": self._settings_digest(),
             "held": self._held,
@@ -257,6 +264,36 @@ class _StoreMixin:
             # contract of the year takes its network from one.
             payload["network_archive"] = network_archive.held_table()
         await self._store.async_save(payload)
+
+    def _restore_price_history(self, held: Any) -> None:
+        """Adopt the stored price history check (``price_history.py``)."""
+        if not isinstance(held, dict):
+            return
+        self.price_history_day = parse_date(held.get("day"))
+        if self.price_history_day is None:
+            return
+        if held.get("settings") != self.price_history_settings:
+            # An edit reloads the entry, and the running month was partly
+            # priced on the settings before it: the watch begins after it.
+            running = dt_util.now().date().replace(day=1)
+            self.price_history_since = add_months(running, 1)
+            return
+        self.price_history_since = parse_date(held.get("since"))
+        months = held.get("months")
+        if isinstance(months, dict):
+            self.price_history = {str(k): v for k, v in months.items() if isinstance(v, str)}
+
+    def _price_history_blob(self) -> dict[str, Any] | None:
+        """The price history check as stored, None before it first ran."""
+        if self.price_history_day is None:
+            return None
+        since = self.price_history_since
+        return {
+            "day": self.price_history_day.isoformat(),
+            "settings": self.price_history_settings,
+            "since": None if since is None else since.isoformat(),
+            "months": dict(self.price_history),
+        }
 
     def _card_key(self) -> list[str]:
         """The supplier, contract and region the card is fetched for: what

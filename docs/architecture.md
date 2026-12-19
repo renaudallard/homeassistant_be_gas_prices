@@ -87,6 +87,7 @@ Paths relative to `custom_components/be_gas_prices/`.
 | `manual_rate.py` | Figures the household typed from its own contract, laid over the signing card. |
 | `compare.py`, `compare_table.py`, `daily_ranking.py` | Quoting other contracts for the household, the ranked table, and the daily ranking behind `potential_saving`. |
 | `backfill.py` | The price sensors' hourly statistics back to the start of the year's window. |
+| `price_history.py` | Last year's months' price history written again once their index and calorific value settle. |
 | `backfill_cost.py` | `current_year_cost`'s hourly statistics over the year's window, from the last tick's bills and the meter's hours, joined to the total the recorder compiled. |
 | `snapshot_codec.py` | A snapshot as JSON and back, shared by the Store, the month cache and the card archive. |
 | `issues.py`, `repairs.py`, `markdown_text.py` | The Repairs cards and the retry fix flow, and the escaping of the remote text they and the flows show as markdown. |
@@ -156,6 +157,7 @@ async_setup_entry                       __init__.py
     forward platforms: sensor, button
     background, after the meter read: price history backfill  backfill.py
                                       cost history backfill   backfill_cost.py
+                                      settled months, daily   price_history.py
 ```
 
 ## Freshness and fallbacks, at a glance

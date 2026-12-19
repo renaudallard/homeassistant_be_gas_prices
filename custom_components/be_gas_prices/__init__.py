@@ -79,6 +79,7 @@ from .daily_ranking import ranking_minute
 from .energy_rate import energy_rates
 from .gas_meter import recorder_instance
 from .issues import OLD_NAMES, clear_issues
+from .price_history import settle_price_history
 from .providers._validity import earliest_priced_month
 from .providers.base import ExtractorError
 
@@ -330,6 +331,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GasConfigEntry) -> bool:
             try:
                 await backfill_once_a_year(hass, coordinator)
                 await backfill_cost_once(hass, coordinator)
+                # After both, so the year's history is drawn when it looks.
+                await settle_price_history(hass, coordinator)
             finally:
                 running.discard(entry.entry_id)
 

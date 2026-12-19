@@ -134,6 +134,17 @@ this integration prices like any other.
   year. A disabled price sensor, or one the recorder excludes, is left
   out; once it is enabled or recorded again, `backfill_statistics` fills
   its history.
+- **Last year's months settle too**: within the year the history is drawn
+  again whenever an index or a calorific value lands, but once January has
+  begun December is out of reach, and an indexed contract would keep the
+  provisional price it showed. Once a day the last twelve closed months are
+  checked, and a month before the year's window whose index, and calorific
+  value where a station prices the cubic metre, has settled since its
+  history was written gets its price sensors written again; the cost is left
+  alone. A month still to settle two weeks after it closed is written once on
+  what is known. Only months since the check first ran are written, on the
+  present contract and on a card of their own, and any edit of the settings
+  starts it again from the next month.
 - **Cost history backfill**: `current_year_cost`'s statistics are filled back
   to the start of the year's window from the meter's hourly statistics, so a
   monthly statistics graph of it shows the months before the install too.

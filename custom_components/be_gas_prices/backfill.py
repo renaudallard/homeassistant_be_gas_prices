@@ -36,7 +36,8 @@ and left out where none is found: today's card says nothing of last year.
 
 Run once per calendar year by itself, and again on demand through the
 ``backfill_statistics`` service. The running year's cost is written by
-backfill_cost.py.
+backfill_cost.py, and a month before the window that settles after it by
+price_history.py, one month at a time (``end``).
 """
 
 from __future__ import annotations
@@ -170,11 +171,12 @@ async def backfill_prices(
     coordinator: GasCoordinator,
     start: date,
     *,
+    end: date | None = None,
     clear: bool = False,
 ) -> dict[str, int]:
     """Write the hourly price rows from ``start``, or from the day the
     current contract took over at the last recorded switch, to the newest
-    hour the recorder has compiled.
+    hour the recorder has compiled, or to ``end`` when that is earlier.
 
     Returns the rows written per statistic id, none without a recorder.
     A sensor the recorder does not compile, disabled or excluded from it, is
@@ -205,7 +207,10 @@ async def backfill_prices(
     if not present:
         return {}
     begin = dt_util.as_utc(dt_util.start_of_local_day(start))
-    hours = _hours(begin, await _backfill_end(hass))
+    stop = await _backfill_end(hass)
+    if end is not None:
+        stop = min(stop, dt_util.as_utc(dt_util.start_of_local_day(end)))
+    hours = _hours(begin, stop)
     if not hours:
         # Asked from today in its first hour: nothing to write yet, and a
         # clear would delete the history for nothing.
@@ -268,6 +273,11 @@ async def backfill_prices(
     return counts
 
 
+def year_stamp(coordinator: GasCoordinator, today: date) -> str:
+    """What the yearly backfill stamps the history it drew with."""
+    return f"{today.year}:{coordinator.card_months_signature()}"
+
+
 async def backfill_once_a_year(hass: HomeAssistant, coordinator: GasCoordinator) -> None:
     """Fill the year's price history the first time an entry runs in it.
 
@@ -276,7 +286,7 @@ async def backfill_once_a_year(hass: HomeAssistant, coordinator: GasCoordinator)
     late months were drawn on a stand-in is redrawn once their cards land.
     """
     today = dt_util.now().date()
-    stamp = f"{today.year}:{coordinator.card_months_signature()}"
+    stamp = year_stamp(coordinator, today)
     if coordinator.backfill_stamp == stamp:
         return
     try:

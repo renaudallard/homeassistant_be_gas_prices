@@ -290,6 +290,40 @@ recorder. A price sensor the recorder never compiles, disabled or excluded
 from it, gets no rows (`backfill._compiled`, the check the cost history
 makes), from the service either, and a clear leaves what it holds alone.
 
+## Last year's months settling
+
+The yearly backfill reaches back to the start of the window only, so a month
+before it keeps the price its sensors showed: December, priced on November's
+index or calorific value while it ran, once January has begun.
+`price_history.settle_price_history` runs after the cost history, once a day,
+and checks the last twelve closed months, none before the watch began
+(`price_history_since`: the running month when it first ran, or the month
+after the running one when the store was written under other settings) nor
+before the present terms (`terms_start`: the contract start, the month of the
+tariff card date and the last switch, rounded up to a whole month). Each
+month is read on its own card (`month_figures`), the month's card fetched as
+the backfill fetches it; one with none held, or with nothing that settles
+after the month (a fixed price on a factor typed by hand), is left alone.
+A month is settled once `is_provisional` no longer holds on its own card and,
+where a station prices the cubic metre, its calorific value is its own; its
+figures are the energy leg's kind, the price of one on an index or an
+estimate with the month of the index value and whether it stands in, and
+the calorific value with its month.
+
+A settled month whose figures are not the ones held for it is written again
+by `backfill_prices` up to its end, where the recorder holds rows at either
+end of it (`_held_in`; one it holds none of is only noted), and the figures
+are kept once the price sensor got every hour of the month (743 or 745 at a
+change of clock). A month still to settle 14 days after it closed
+(`UNSETTLED_AFTER`) is written on what is known, marked open, and written
+again when its figures move; a month kept settled is never written back to
+an open state, as after an index list that did not read. A month in the
+year's window is the yearly backfill's: its figures are only noted, once its
+stamp says the window was drawn on what is priced now. The check is stored
+under `price_history` with the day it last ran and the settings digest the
+coordinator was built with, so an edit saved by the coordinator it replaces
+is not taken for the new settings.
+
 ## The automatic cost history
 
 Home Assistant counts a new `TOTAL` sensor's statistics from its first value,
