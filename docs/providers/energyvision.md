@@ -35,15 +35,95 @@ Tests: `tests/test_energyvision.py`, fixtures in
   plain name of the version answers, and shows the newest upload of the
   highest: the one-year fixed cards of November 2026 went up as `-2` on
   the 10th at 9,20 c€/kWh, and the first version at 9,95 once more under
-  the plain name (`_2`) on the 16th. The fetch and the probe take the same
-  card (`_MAX_VERSION`). Its script of 25 November 2026
+  the plain name (`_2`) on the 16th. Its script of 25 November 2026
   (`tariefkaarten-new.min.js`, v2.29) finds the versions through a document
   index instead (`/nl-be/document/<id>`), and a version's name can carry
-  the day it applies from: November's second Flemish card is shown as
+  the day it is sold from: November's second Flemish card is shown as
   `EV-1126-GS1JVG-nl-2_1011_1.pdf` (put up on the 25th, the same 9,20 as
-  `-2_1`), whose base names answer 404. The names are still asked here; the
-  live check reads the index and fails where the card it shows differs from
-  the one read (`scripts/energyvision_listing.py`).
+  `-2_1`). The later versions are read off that index
+  (`providers/_energyvision_index.py`), held for the process and walked
+  again at most once an hour from the last document found (two batches,
+  sixteen HEAD requests, when nothing is new). The script is read again
+  once a day and the documents after its snapshot walked again from it, as
+  a document's file can change: on 19 December 2026 document 8472 sent to
+  `EV-1126-GS1JVG-nl-2_1011_1_0.pdf` where the snapshot, which the listing
+  takes as it is, gives `EV-1126-GS1JVG-WAL-fr_2.pdf`. The walk stops
+  three thousand ids past the snapshot, all walks together. A 404 or a 410
+  is a missing document. A document that fails otherwise is counted as
+  missing, as the script counts it, asked once more at the walk's end, and
+  where it fails again passed over and asked again at each walk after,
+  eight at a time, so a document that keeps failing stops neither the
+  index nor a closed month or a signing day; a batch failing whole fails
+  the walk only where the snapshot's last document fails too, the site not
+  answering. Where the script cannot be read again, or
+  the walk from its new snapshot fails, the held snapshot stands and the
+  documents after it are walked on hourly. A snapshot whose files read as
+  no card at all fails the read, a files path on the site's own address
+  read as its path. The index is served only once a walk has run to
+  its end and while one has within a day, so otherwise the later versions
+  of today's card are asked by name as before (`MAX_VERSION`), and for a
+  closed month or a signing day a failure that may pass raises instead,
+  the day or month asked again rather than kept on a card a dated name
+  hid. A closed month or a signing day is read off a walk that began after
+  the day ended, the documents walked again where the last began before
+  it, so a version put up in the day's last hour is seen. A month before
+  November 2026, which has no later version, does not wait on the index.
+  A document redirecting off the site is no card. The snapshot holds the
+  cards of the products the script lists alone (its `products`: on 19
+  December 2026 none of GGSG's, which the listing does not show), so the
+  index is read for those alone: once a script is held GGSG's versions
+  are asked by name and its reads wait on no failure of the index, which
+  is still read again where due, and the live check passes GGSG as found
+  by name; before the first script read of a process GGSG waits on the
+  index as a listed product does;
+  a script that lists no product fails the read. Today's "sold from" day
+  is Belgium's, as the script takes it.
+  Versions count up from the second to the first missing or not in force.
+  Today's card, for the fetch and the probe, is the version the listing
+  shows, the newest document, one with a day from that day, the highest
+  whose file answers, and only over a first version found by its name or
+  held by the index: where neither is, the listing shows the month before
+  (its `findMonth`), and so does the fetch. A first version the index
+  alone holds is shown as the index gives it, with the later ones over it.
+  The archive's replay of a row read off a later version, which holds that
+  card alone, takes its first version as up. For a closed month
+  (`fetch_for_month`, its last day) and a signing day (`fetch_on_day`),
+  over the first version by its name or, where it is not found by name,
+  the index's, as today's, every upload of a version
+  counts, dated by its Last-Modified in Belgium: of those up by the end of
+  the day the script's first choice, and none where it carries a day still
+  to come, which the listing stops at. The Flemish second version of
+  November 2026 went up without a day on the 10th and with one on the
+  25th, so the 10th to the 24th read `-2_0` and from the 25th
+  `-2_1011_1`, and an upload made after the month is no card of the
+  month's. Each is read over the first version, which is still asked by
+  name, and a later version that does not read as the month's card falls
+  to the first. The live check reads the same index and fails
+  where the card it shows differs from the one read
+  (`scripts/energyvision_listing.py`). The card archive's replay of a
+  stored row gives the index the row's own cards alone.
+- Limits of the index: a closed month or a signing day is read off the
+  index as it stands, so an upload whose document EnergyVision deleted or
+  pointed at another file is no longer seen, and a day read after that
+  could take a lower version (the archive keeps each closed month as it
+  was read). The live check takes its later versions off the same index
+  the integration reads, so it holds the card read and its figures to the
+  listing, not the reading of the index itself; the first version is
+  still held against the one found by name. A document failing twice in
+  one walk is passed over until the walk an hour later, so a closed month
+  or a signing day read in that hour misses a version only it holds. A
+  walk cut short by its caller's own limit (180 s for the coordinator's
+  fetch) keeps nothing and starts again at the next read; the first walk
+  took 2.6 s on 19 December 2026. An index that fails for good, as a
+  script EnergyVision changed so that its snapshot does not read, sends a
+  closed month or a signing day to the names as before the index, and a
+  version filed under a name with a day alone is then missed and the
+  first kept; the live check fails on the index the same day. A card name
+  is read off the file name alone, of a path of at most 512 characters.
+  GGSG, read by name, misses a later version filed under a name with a
+  day alone, as November's GS1JVG `-2_1011_1` was, though the walk after
+  the snapshot would see it: its cards have had no later version so far.
+  The live check passing GGSG as found by name does not flag that case.
 - Brusol leaves: EnergyVision withdraws from Brussels from 31 December 2026
   and drops the Brusol brand, still supplying its customers there (its news
   item, and Bruzz on 1 December 2026). GSG is to be withdrawn in Brussels
@@ -321,6 +401,38 @@ Not modelled: the one-off welcome credit the Flemish cards print
   out; March 2026's one-year fixed cards by the day signed, the Flemish one
   under the name the listing lists; November 2026's second version over
   the first put up again, for a day, the month and the current card.
+- The document index (`test_energyvision_index.py`): the newest document
+  per version with one carrying a day first, the walk after the snapshot
+  eight at a time to twelve misses, held an hour and walked on from its
+  last document, a failed walk serving what was held, a first walk failing
+  after the script read giving no index, a failure never read raised as it
+  was, a new script walked again from its snapshot, two callers at once
+  reading it once, the three thousand limit over all walks, a 404 or 410 a
+  miss and a 403, 408, 429 or 5xx raising, a failing document among
+  answering ones passed over and asked again and a batch failing whole
+  failing the walk, a script link that does not read, a redirect off the
+  site no card, the listing's pages read past a caller's text memo, and
+  the row's own cards given for a replay. Versions in force: today as the
+  listing shows them, the highest whose file answers, for a day gone by
+  the script's first choice of the uploads made by it in Belgium and none
+  where that one's day is still to come, an upload after the month left
+  out, an upload gone, a site down, an index that does not answer raising
+  for a day gone by, a document failing once in a walk read when it
+  answers again at its end and one failing twice passed over without
+  holding a day gone by, a batch failing whole raising the
+  failure that may pass, the script failing again with the walk going on,
+  an index a day without a walk not served, versions counted to the first
+  missing or not in force, a run of failing documents passed over while
+  the site answers, a new script's failing walk leaving the hourly walk
+  going on, a day gone by read off a walk after it ended and a day not
+  ended not waiting, a snapshot read off the site's own address and one
+  holding no card read refused. Today's card only over a first version,
+  by name or in the index, the index's own first version shown, else the
+  month before, a replay of a later version read live, and a month before
+  November 2026 not asking the index. November 2026's real
+  Flemish uploads read for today, a signing day and the closed month with
+  no later version asked by name, a later version of another month
+  falling to the first, and the Walloon `-2_0` dated by its upload.
 - A card uploaded again within its month (the real November GS1JVG pair):
   `fetch_on_day` by the day signed, the upload's day read in Belgium,
   `fetch_for_month` on the newest upload of the month, an upload that does

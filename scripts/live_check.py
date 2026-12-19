@@ -1315,8 +1315,8 @@ async def check_fleet(
     checks.extend(against_sheets(fleet, sheets or {}, today))
     checks.extend(against_month_before(fleet, archive))
     checks.extend(month_jumps(archive, today))
-    # EnergyVision's listing finds later versions of a card through a
-    # document index, which the integration's walk by name does not read.
+    # EnergyVision's listing shows the card its document index gives, which
+    # the integration reads too but dates by upload for a past day.
     checks.extend(
         Check(label, status, detail)
         for label, status, detail in await energyvision_listing.against_listing(

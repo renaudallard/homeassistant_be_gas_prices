@@ -101,8 +101,11 @@ most of it Home Assistant and the recorder.
   those to the tokens it may see.
 - `test_card_finder.py`: the live check's search for a card that moved,
   replayed on November 2026's moves with the real pages and cards.
-- `test_energyvision_listing.py`: the live check's reading of EnergyVision's
-  document index, the version it shows and the comparison with the card read.
+- `test_energyvision_index.py`: EnergyVision's document index as the
+  integration holds and walks it, and the later card versions it reads off
+  it for today, a signing day and a closed month.
+- `test_energyvision_listing.py`: the version the live check takes
+  EnergyVision's listing to show, and the comparison with the card read.
 - `test_moved.py`: `providers/_moved.py`, the registry reading a moved card
   where its supplier lists it, on the same moves, and never at an address
   its page links on another host, and a search over thousands of links or
@@ -534,9 +537,13 @@ EnergyVision's listing finds a month's later versions through a document
 index: the ids and files of a snapshot built into the script, and the ids
 after it, each `/nl-be/document/<id>` redirecting to its file, asked eight
 at a time until twelve in a row answer nothing. A version's name can carry
-the day it applies from (`EV-1126-GS1JVG-nl-2_1011_1.pdf`), and its base
-names answer 404, so the integration's walk by name cannot reach it. The
-live check reads the index (`read_files`, `build_index`), takes the card
+the day it is sold from (`EV-1126-GS1JVG-nl-2_1011_1.pdf`), and its base
+names answer 404. The integration reads its later versions off that index
+(`providers/_energyvision_index.py`), dating each upload by its
+Last-Modified for a day gone by, where the listing shows today's. The
+card archive's replay gives that index the row's own cards alone
+(`files_given`). The live check reads the same
+index (`index_files`, `build_index`, held for the run), takes the card
 the listing shows for the month of every EnergyVision card the run read
 (`shown`: the newest document per version, one with a day over one without,
 the highest version from the first, one with a day only from that day in

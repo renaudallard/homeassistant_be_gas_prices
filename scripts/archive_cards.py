@@ -173,6 +173,9 @@ from custom_components.be_gas_prices.const import (  # noqa: E402
     GAS_EXCISE_KNOWN_FROM,
     GAS_EXCISE_KNOWN_UNTIL,
 )
+from custom_components.be_gas_prices.providers import (  # noqa: E402
+    _energyvision_index as energyvision_index,
+)
 from custom_components.be_gas_prices.providers import all_extractors, frank  # noqa: E402
 from custom_components.be_gas_prices.providers._pdf import (  # noqa: E402
     fetch_pdf_bytes,
@@ -1573,8 +1576,15 @@ async def _replay_row(
             cards.readers[key] = source.get("readers", "")
     cards.calls.clear()
     _forget_named_fees()
-    offline: Any = _Offline(s["url"] for s in sources if "pdf" in s)
-    with memoise_text_fetches(memo), render_through(cards.render):
+    read_cards = [s["url"] for s in sources if "pdf" in s]
+    offline: Any = _Offline(read_cards)
+    # EnergyVision's document index holds the row's own cards, not the one
+    # held from the live walk: the row is priced on what it was read from.
+    with (
+        memoise_text_fetches(memo),
+        render_through(cards.render),
+        energyvision_index.files_given(read_cards),
+    ):
         try:
             # A withdrawn contract's fetch refuses it outright, or reads a
             # page that may be gone: only the supplier's archive reads its

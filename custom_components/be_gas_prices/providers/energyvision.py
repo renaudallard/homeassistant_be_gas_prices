@@ -58,10 +58,16 @@ first: November's at 9,20 went up as ``-2``, and the first at 9,95 once more
 under the plain name on the 16th. The highest version with an upload made
 by the day is read. Its script of 25 November 2026 finds the versions
 through a document index instead, and a version's name can carry the day
-it applies from ("-2_1011_1.pdf", whose base names answer 404): the names
-are still asked here, and the live check reads the index and fails where
-the card it shows differs from the one read
-(scripts/energyvision_listing.py).
+it is sold from ("-2_1011_1.pdf", whose base names answer 404). The later
+versions of the products the listing shows are read off that index here
+too (``_energyvision_index``): today's as the listing shows it, for a day
+gone by the uploads made by it, one with a day only from that day, and the
+first version by its name. GGSG, which the listing does not show, and
+whose cards the index does not account for, is asked by name once the
+listing's script is held.
+Where no walk of the index has run to its end within a day the later
+versions of today's card are asked by name as before, and a day gone by
+raises on a failure that may pass, to be asked again.
 
 In Brussels the company sells as Brusol, on brusol.be, and only GSG,
 alongside its "Goedkope Stroom" electricity, which is "exclusief
@@ -150,6 +156,10 @@ from ..const import (
     REGION_FLANDERS,
     REGION_WALLONIA,
 )
+from ._energyvision_index import BELGIUM as _BELGIUM
+from ._energyvision_index import LISTING_URL as _LISTING_URL
+from ._energyvision_index import MAX_VERSION, later_in_force
+from ._energyvision_index import SITE as _SITE
 from ._network import (
     FLUVIUS_LABELS,
     METERING,
@@ -189,16 +199,12 @@ from .base import (
     TaxOverlay,
 )
 
-_SITE = "https://www.energyvision.be"
-_LISTING_URL = f"{_SITE}/nl-be/tariefkaart"
 _INDEX_PAGE_URL = f"{_SITE}/nl-be/indexatieparameters"
 _BRUSOL_SITE = "https://www.brusol.be"
 _BRUSOL_PAGE_URL = (
     f"{_BRUSOL_SITE}/nl/elektriciteit-en-gas/schrijf-je-in-voor-goedkope-stroom-van-brusol"
 )
 _INDEX = "ZTP-RLP-M"
-# The zone a card's upload day is read in, whatever Home Assistant's is.
-_BELGIUM = "Europe/Brussels"
 
 
 @dataclass(frozen=True)
@@ -360,13 +366,19 @@ async def _uploads(
 
 
 async def _versions(
-    session: aiohttp.ClientSession, contract: _ContractDef, card: _Card, month: date
+    session: aiohttp.ClientSession,
+    contract: _ContractDef,
+    card: _Card,
+    month: date,
+    last: int = MAX_VERSION,
+    start: int = 1,
 ) -> list[list[list[tuple[str, str | None]]]]:
     """The uploads of each version of the card for ``month`` (a first of the
-    month), by place of the first group of :func:`_places` that holds one,
-    the first version first, up to the last that has one."""
+    month) from ``start``, by place of the first group of :func:`_places`
+    that holds one, the lowest first, up to the last that has one or
+    ``last``."""
     versions: list[list[list[tuple[str, str | None]]]] = []
-    for version in range(1, _MAX_VERSION + 1):
+    for version in range(start, last + 1):
         held: list[list[tuple[str, str | None]]] = []
         for group in _places(contract, card, month, version):
             places = [await _uploads(session, url, plain_first=version > 1) for url in group]
@@ -399,21 +411,47 @@ async def _current_upload(
     """The card the listing shows today and its Last-Modified: the newest
     upload of the highest version of this month's card, else of last
     month's, which the listing goes on showing until this month's is up.
+    A later version comes off the listing's document index, the highest
+    whose file answers; where the index is not read, by its name as the
+    first. Either is shown over a first version only, found by its name or
+    held by the index, as the listing shows them; one the index alone holds
+    is shown as the index gives it.
 
     The month is Home Assistant's, which the coordinator holds a card's
-    validity to; the listing's script takes the one in Brussels.
+    validity to; the listing's script takes the one in Brussels. The day a
+    version is sold from is Belgium's, as the script and a day gone by
+    take it.
     """
-    first = dt_util.now().date().replace(day=1)
+    today = dt_util.now().date()
+    first = today.replace(day=1)
+    in_belgium = dt_util.now(await dt_util.async_get_time_zone(_BELGIUM) or UTC).date()
     for month in (first, (first - timedelta(days=1)).replace(day=1)):
-        shown: tuple[str, str | None] | None = None
-        for version in range(1, _MAX_VERSION + 1):
+        named = await _first_uploads(session, contract, card, month, 1)
+        later = await later_in_force(
+            session,
+            contract.code,
+            card.token,
+            month,
+            in_belgium,
+            uploaded_by=False,
+            first_up=bool(named),
+        )
+        # The highest whose file answers: one gone gives the one below.
+        for url in later or ():
+            try:
+                return url, await head_or_raise(session, url)
+            except ExtractorError as err:
+                if not is_missing_card_error(str(err)):
+                    raise
+        if not named:
+            continue
+        shown = named[-1]
+        for version in range(2, MAX_VERSION + 1 if later is None else 2):
             found = await _first_uploads(session, contract, card, month, version)
-            if found:
-                shown = found[-1]
-            elif version > 1:
+            if not found:
                 break
-        if shown is not None:
-            return shown
+            shown = found[-1]
+        return shown
     raise ExtractorError(
         f"EnergyVision: no {contract.code} {card.token} card for {first:%Y-%m} or the month before"
     )
@@ -492,8 +530,9 @@ _UPLOAD_FOLDERS_FROM = date(2026, 11, 1)
 # 2026 went up again as "-2" on the 10th at 9,20 c EUR/kWh, and on the 16th
 # the first version, at 9,95, once more under the plain name, which the
 # listing went on showing below the second. Its script of 25 November finds
-# them through a document index (scripts/energyvision_listing.py).
-_MAX_VERSION = 9
+# them through a document index (``_energyvision_index``), and the names are
+# asked only where that index is not read or does not account for the
+# product (GGSG).
 # The cards of the months before those the listing's script builds names
 # for (from October 2026, from August for GS1JVG) are the ones it lists by
 # name. Where that name is not the card's own, its uploads are asked as
@@ -575,8 +614,24 @@ async def _fetch_in_force(
         names = [url for group in _places(contract, card, first) for url in group]
     else:
         belgium = await dt_util.async_get_time_zone(_BELGIUM) or UTC
-        versions = await _versions(session, contract, card, first)
-        names = []
+        # No card has a later version before the upload folders, and a
+        # month before them does not wait on the index.
+        later = None
+        versions = await _versions(session, contract, card, first, 1)
+        if first >= _UPLOAD_FOLDERS_FROM:
+            later = await later_in_force(
+                session,
+                contract.code,
+                card.token,
+                first,
+                day,
+                uploaded_by=True,
+                first_up=any(versions[0]),
+            )
+        if later is None:
+            # The later versions by name, the first's already asked.
+            versions += await _versions(session, contract, card, first, start=2)
+        names = list(later or ())
         for number, places in reversed(list(enumerate(versions, start=1))):
             # Each place's newest name first, the order uploads of one
             # moment and uploads without a date are read in.

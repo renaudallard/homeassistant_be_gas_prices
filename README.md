@@ -120,7 +120,10 @@ this integration prices like any other.
   Wallonia on the 1st, 4,77 from the 2nd. The tariff card date picks the
   upload made by that day; without one, a month is priced on the last
   upload made within it, of the card's latest version where EnergyVision
-  numbered a second one.
+  numbered a second one. For the products EnergyVision's listing shows,
+  those later versions are found the way the listing finds them, through
+  its document index, so one put up under a name carrying the day it is
+  sold from is read from that day, once it is up.
 - **Changed contract during the year?** Record the switch and each contract is
   billed on its own supplier's cards for its own days. A contract that
   counted the year from its start still opens the year there. A switch

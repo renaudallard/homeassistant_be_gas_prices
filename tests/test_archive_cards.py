@@ -61,6 +61,7 @@ from custom_components.be_gas_prices import excise_law, tarbel
 from custom_components.be_gas_prices.const import CARD_ARCHIVE_URL, EXCISE_LAW_URL
 from custom_components.be_gas_prices.month_cards import fetch_archived_card, fetch_archived_row
 from custom_components.be_gas_prices.providers import (
+    _energyvision_index,
     _pdf,
     _pdf_bound,
     _pdf_bound_pdfminer,
@@ -1735,6 +1736,51 @@ async def test_a_replay_answers_the_names_a_parse_asks_for(
     row = json.loads((out / ROW / "2026-09.json").read_text())
     assert row["energy"]["price"] == pytest.approx(0.16)
     assert len(web.asked) == asked
+
+
+# The real one, taken before the conftest's patch is in place.
+_INDEX_FILES = _energyvision_index.index_files
+
+
+class _ReadsTheIndex(_Acme):
+    """A supplier whose fetch asks EnergyVision's document index first, as
+    the EnergyVision provider does, noting what it holds."""
+
+    def __init__(self, held: list[dict[int, str]], **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.held = held
+
+    async def fetch(self, session: Any, contract: str, region: str) -> SupplierSnapshot:
+        self.held.append(await _energyvision_index.index_files(session))
+        return await super().fetch(session, contract, region)
+
+
+async def test_a_replay_gives_the_index_the_row_s_own_cards(
+    tmp_path: Path, web: _Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not the index the live walk left held for the process: the row read
+    no EnergyVision card, so its replay's index holds none."""
+    live = {8562: "/sites/default/files/2026-12/EV-1226-GSG-nl-2_0412.pdf"}
+    script = _energyvision_index._Script(live, 8562, "", 12)
+    held_now = _energyvision_index._Held(
+        script=script, script_at=float("inf"), walked_at=float("inf")
+    )
+    monkeypatch.setattr(_energyvision_index, "_HELD", held_now)
+    monkeypatch.setattr(_energyvision_index, "index_files", _INDEX_FILES)
+    out = tmp_path / "gas"
+    web.pages[CARD_URL] = _card("2026-09", "0.08")
+    seen: list[dict[int, str]] = []
+    await ac.archive(out, extractors=[_ReadsTheIndex(seen).extractor()], now=NOW, sleep=_no_sleep)
+    monkeypatch.setattr(ac, "_parser_digest", lambda: "a parser that changed")
+    summary = await ac.archive(
+        out,
+        only=frozenset({"nobody"}),
+        extractors=[_ReadsTheIndex(seen, factor=2.0).extractor()],
+        now=NOW,
+        sleep=_no_sleep,
+    )
+    assert (summary.replayed, summary.reparsed) == (1, 1)
+    assert seen == [live, {}]
 
 
 def test_a_replay_answers_a_number_the_walk_moved_past_with_a_404() -> None:

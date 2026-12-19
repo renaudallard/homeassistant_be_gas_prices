@@ -212,6 +212,22 @@ def _vat_table_unread() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def _energyvision_index_unread() -> Iterator[None]:
+    """EnergyVision's document index is read over the network and held for
+    the process. Tests that are not about it get one that cannot be read, so
+    every version of a card is asked by name; a test about it patches the
+    same name itself and its patch wins."""
+    from custom_components.be_gas_prices.providers import _energyvision_index
+    from custom_components.be_gas_prices.providers.base import ExtractorError
+
+    _energyvision_index.forget()
+    unread = AsyncMock(side_effect=ExtractorError("EnergyVision: document index not read"))
+    with patch.object(_energyvision_index, "index_files", unread):
+        yield
+    _energyvision_index.forget()
+
+
+@pytest.fixture(autouse=True)
 def _law_table_unread() -> Iterator[None]:
     """The tick reads the card archive's law table. Tests start with none
     held, so every month is billed on the readings and const.py, and never
