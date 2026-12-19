@@ -253,11 +253,12 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
         # The price history check (price_history.py): each month's figures
         # as last written, the day it ran, the first month watched, and the
         # settings it watches under, taken here: an edit saved before the
-        # reload is not this coordinator's.
+        # reload is not this coordinator's. The meter prices nothing, and a
+        # renamed one is followed into the settings.
         self.price_history: dict[str, str] = {}
         self.price_history_day: date | None = None
         self.price_history_since: date | None = None
-        self.price_history_settings = self._settings_digest()
+        self.price_history_settings = self._settings_digest(CONF_GAS_METER)
         self._periods = PeriodBilling(self._months)
         self.unpriced_periods: list[str] = []
         # Those of them that supplied part of the running month.

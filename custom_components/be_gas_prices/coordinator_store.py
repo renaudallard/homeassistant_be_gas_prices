@@ -300,11 +300,13 @@ class _StoreMixin:
         the stored count of failed fetches belongs to."""
         return [self.extractor.id, self.contract, self.region]
 
-    def _settings_digest(self) -> str:
-        """The entry's settings, digested: what a stored ranking was made
-        under. The bill to check prices nothing, so naming one leaves the
-        figures held and the history drawn as they are."""
-        return _digest({key: value for key, value in self._data.items() if key != CONF_BILL_ENTITY})
+    def _settings_digest(self, *skip: str) -> str:
+        """The entry's settings, digested, less those named in ``skip``: what
+        a stored ranking was made under. The bill to check prices nothing, so
+        naming one leaves the figures held and the history drawn as they
+        are."""
+        left = {CONF_BILL_ENTITY, *skip}
+        return _digest({key: value for key, value in self._data.items() if key not in left})
 
     async def async_save(self) -> None:
         """Write the store now, outside a tick."""

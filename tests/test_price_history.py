@@ -49,6 +49,7 @@ from custom_components.be_gas_prices.const import (
     CONF_CONVERSION_FACTOR,
     CONF_CONVERSION_MODE,
     CONF_DSO,
+    CONF_GAS_METER,
     CONF_PREVIOUS_CONTRACTS,
     CONF_REGION,
     CONF_STATION,
@@ -533,6 +534,23 @@ async def test_an_edit_starts_the_watch_again_after_the_running_month(
     restored._restore_price_history(blob)
     assert restored.price_history_since == date(2027, 1, 1)
     assert restored.price_history == {}
+
+
+@pytest.mark.freeze_time("2026-12-19 10:00:00+01:00")
+async def test_a_meter_renamed_keeps_the_watch(hass: HomeAssistant) -> None:
+    """A renamed meter is followed into the settings, and prices nothing."""
+    coordinator = _flow(hass, **{CONF_GAS_METER: "sensor.gas"})
+    coordinator.price_history_day = date(2026, 12, 19)
+    coordinator.price_history_since = date(2026, 3, 1)
+    coordinator.price_history = {"2026-11": "settled x"}
+    blob = coordinator._price_history_blob()
+    hass.config_entries.async_update_entry(
+        coordinator.entry, data={**coordinator.entry.data, CONF_GAS_METER: "sensor.gas_meter"}
+    )
+    restored = GasCoordinator(hass, coordinator.entry)
+    restored._restore_price_history(blob)
+    assert restored.price_history_since == date(2026, 3, 1)
+    assert restored.price_history == {"2026-11": "settled x"}
 
 
 @pytest.mark.parametrize("blob", [None, "x", {}, {"day": "never"}, {"day": 5}])
