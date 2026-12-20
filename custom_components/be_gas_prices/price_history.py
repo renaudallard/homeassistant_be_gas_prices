@@ -40,12 +40,12 @@ values, is settled once the price is the one the month settles at
 (``is_provisional``) and its calorific value is its own. A month before the
 window whose figures (``month_figures``) are not the ones its history was
 last written on has its price sensors written again, where the recorder
-holds rows of any of them for it; one in the window is the yearly backfill's, and its
-figures are only noted once that has drawn the year. A month still to
-settle two weeks after it closed is written on what is known, and again as
-that moves and once it settles; a month written settled is never written
-back to a provisional price. The figures are kept once each price sensor holding the
-month is written for every hour of it.
+holds rows of any of them for it; one in the window is the yearly
+backfill's, and its figures are only noted once that has drawn the year. A
+month still to settle two weeks after it closed is written on what is
+known, and again as that moves and once it settles; a month written settled
+is never written back to a provisional price. The figures are kept once
+each price sensor holding the month is written for every hour of it.
 
 An entry whose running card, as the household is billed on it, prices
 nothing that settles after the month, and that no station's calorific
@@ -193,7 +193,8 @@ async def _holding(
     """Those of ``sids`` the recorder holds rows of in the month from
     ``first`` to ``end``, each asked on its own: a sensor enabled since
     holds none, while the others hold the month as they showed it. None
-    where one did not answer."""
+    where one did not answer. A month none holds is not written into: the
+    history is the one the recorder has."""
     holding: list[str] = []
     for sid in sids:
         found = await _held_in(hass, sid, first, end)
@@ -206,8 +207,7 @@ async def _holding(
 
 async def _held_in(hass: HomeAssistant, sid: str, first: datetime, end: datetime) -> bool | None:
     """Whether the recorder holds rows of ``sid`` at either end of the month
-    from ``first`` to ``end``, or None where it did not answer. A month it
-    holds none of is not written into: the history is the one it has."""
+    from ``first`` to ``end``, or None where it did not answer."""
     for start in (end - timedelta(days=2), first):
         rows = await _read(hass, sid, start, start + timedelta(days=2), "hour")
         if rows is None:
