@@ -116,14 +116,15 @@ def _world(
     series: Mapping[str, Any] | None = None,
     short: Collection[str] = (),
     unpriced: Collection[str] = (),
+    compiled: Collection[str] = _SIDS,
     settles: bool = True,
 ) -> Iterator[AsyncMock]:
     """Each month settled or not on ``figures``, a recorder answering
     ``rows`` for every price sensor (or per month, as a dict, or per sensor
     in ``series``), and the backfill writing each month whole for every
     sensor but those in ``short``, an hour short, and those in
-    ``unpriced``, not at all, on a card that ``settles``; yields the
-    backfill's mock."""
+    ``unpriced``, not at all, the recorder compiling those in ``compiled``,
+    on a card that ``settles``; yields the backfill's mock."""
 
     def held(_hass: Any, sid: str, first: datetime, _end: datetime) -> Any:
         if series is not None:
@@ -142,7 +143,7 @@ def _world(
         patch.object(ph, "_held_in", new=AsyncMock(side_effect=held)),
         patch.object(ph, "backfill_prices", new=backfill),
         patch.object(ph, "_statistic_id", new=lambda _h, _e, key: f"sensor.engie_flow_{key}"),
-        patch.object(ph, "_compiled", new=lambda _h, _sid: True),
+        patch.object(ph, "_compiled", new=lambda _h, sid: sid in compiled),
         patch.object(ph, "published_months", new=lambda months, *_a: months),
         patch.object(ph, "year_stamp", new=lambda _c, _t: "drawn"),
     ):
@@ -343,6 +344,29 @@ async def test_the_price_per_m3_need_not_be_written_where_the_month_has_no_facto
     with _world({"2026-12": (True, "x")}, unpriced={_ENERGY, _PER_M3}) as backfill:
         assert await _check(coordinator, "2027-01-10T10:00:00+01:00") == 0
     backfill.assert_awaited_once()
+    assert coordinator.price_history == {}
+
+
+async def test_a_price_sensor_the_recorder_does_not_compile_is_neither_asked_nor_required() -> None:
+    """Disabled or excluded from the recorder: the backfill writes it no
+    row either."""
+    coordinator = _coordinator()
+    others = [sid for sid in _SIDS if sid != _PRICE]
+    holds = {_PRICE: None, _ENERGY: True}
+    with _world(
+        {"2026-12": (True, "x")}, series=holds, short={_PRICE}, compiled=others
+    ) as backfill:
+        assert await _check(coordinator, "2027-01-10T10:00:00+01:00") == 1
+    backfill.assert_awaited_once()
+    assert coordinator.price_history == {"2026-12": "settled x"}
+
+
+async def test_nothing_is_read_without_a_price_sensor_compiled() -> None:
+    coordinator = _coordinator(price_history={"2025-11": "settled x"})
+    with _world({"2026-12": (True, "x")}, compiled=()) as backfill:
+        assert await _check(coordinator, "2027-01-10T10:00:00+01:00") == 0
+    coordinator.async_fill_month_cards.assert_not_awaited()
+    backfill.assert_not_awaited()
     assert coordinator.price_history == {}
 
 
