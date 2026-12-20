@@ -251,6 +251,8 @@ async def _settle(
         for key, _unit in _SERIES
         if (series := _statistic_id(hass, entry_id, key)) is not None and _compiled(hass, series)
     ]
+    # The price per cubic metre has none where the month has no factor.
+    per_m3 = _statistic_id(hass, entry_id, "current_price_m3")
     held = coordinator.price_history
     terms = terms_start(coordinator._data)
     months = watched_months(today, since if terms is None else max(since, terms))
@@ -305,9 +307,11 @@ async def _settle(
             break
         counts = await backfill_prices(hass, coordinator, month, end=following)
         # Kept only once each price sensor holding the month is written for
-        # each of its hours.
+        # each of its hours, the one per cubic metre where it has a factor.
         hours = (end - first) // timedelta(hours=1)
-        if any(counts.get(sid) != hours for sid in holding):
+        if any(
+            counts.get(sid) != hours for sid in holding if sid != per_m3 or counts.get(sid) != 0
+        ):
             continue
         written += 1
         held[key] = figures

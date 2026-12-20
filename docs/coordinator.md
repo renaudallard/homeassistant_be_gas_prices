@@ -321,7 +321,8 @@ asked on its own by `_held_in`: one enabled since holds none of the month
 while the others hold it; a month none holds is only noted, and one a
 sensor did not answer for is left for the next day). The figures are kept
 once every sensor holding the month got every hour of it (743 or 745 at a
-change of clock). A month still to settle 14 days after it closed
+change of clock), the price per cubic metre only where the month has a
+factor to write it on. A month still to settle 14 days after it closed
 (`UNSETTLED_AFTER`) is written on what is known, marked open, and written
 again when its figures move; a month kept settled is never written back to
 an open state, as after an index list that did not read. A month in the

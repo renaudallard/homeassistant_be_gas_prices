@@ -72,6 +72,7 @@ from tests.harness import MockConfigEntry
 _SINCE = date(2026, 1, 1)
 _PRICE = "sensor.engie_flow_current_price"
 _ENERGY = "sensor.engie_flow_energy_component"
+_PER_M3 = "sensor.engie_flow_current_price_m3"
 _SIDS = [f"sensor.engie_flow_{key}" for key, _unit in _SERIES]
 
 
@@ -114,13 +115,15 @@ def _world(
     rows: Any = True,
     series: Mapping[str, Any] | None = None,
     short: Collection[str] = (),
+    unpriced: Collection[str] = (),
     settles: bool = True,
 ) -> Iterator[AsyncMock]:
     """Each month settled or not on ``figures``, a recorder answering
     ``rows`` for every price sensor (or per month, as a dict, or per sensor
     in ``series``), and the backfill writing each month whole for every
-    sensor but those in ``short``, an hour short, on a card that
-    ``settles``; yields the backfill's mock."""
+    sensor but those in ``short``, an hour short, and those in
+    ``unpriced``, not at all, on a card that ``settles``; yields the
+    backfill's mock."""
 
     def held(_hass: Any, sid: str, first: datetime, _end: datetime) -> Any:
         if series is not None:
@@ -130,7 +133,7 @@ def _world(
 
     async def write(_hass: Any, _coordinator: Any, month: date, *, end: date) -> dict[str, int]:
         assert end == ph.add_months(month, 1)
-        return {sid: _hours(month) - (sid in short) for sid in _SIDS}
+        return {sid: 0 if sid in unpriced else _hours(month) - (sid in short) for sid in _SIDS}
 
     backfill = AsyncMock(side_effect=write)
     with (
@@ -323,6 +326,24 @@ async def test_a_month_any_price_sensor_holds_is_written_for_each_holding_it() -
     with _world({"2026-12": (True, "x")}, series=holds, short={_PRICE}) as backfill:
         assert await _check(coordinator, "2027-01-12T10:00:00+01:00") == 1
     assert coordinator.price_history == {"2026-12": "settled x"}
+
+
+async def test_the_price_per_m3_need_not_be_written_where_the_month_has_no_factor() -> None:
+    """Its sensor may hold the month, from a factor no longer known: the
+    month is kept on the others, not written again each day."""
+    coordinator = _coordinator()
+    with _world({"2026-12": (True, "x")}, short={_PER_M3}) as backfill:
+        assert await _check(coordinator, "2027-01-10T10:00:00+01:00") == 0
+        assert coordinator.price_history == {}
+    with _world({"2026-12": (True, "x")}, unpriced={_PER_M3}) as backfill:
+        assert await _check(coordinator, "2027-01-11T10:00:00+01:00") == 1
+    assert coordinator.price_history == {"2026-12": "settled x"}
+    # Another sensor written for none of the month is not kept.
+    coordinator = _coordinator()
+    with _world({"2026-12": (True, "x")}, unpriced={_ENERGY, _PER_M3}) as backfill:
+        assert await _check(coordinator, "2027-01-10T10:00:00+01:00") == 0
+    backfill.assert_awaited_once()
+    assert coordinator.price_history == {}
 
 
 async def test_a_price_sensor_not_answering_leaves_the_month_for_tomorrow() -> None:
