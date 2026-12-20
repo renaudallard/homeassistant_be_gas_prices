@@ -141,13 +141,13 @@ this integration prices like any other.
   checked, and a month before the year's window whose index, and calorific
   value where a station prices the cubic metre, has settled since its
   history was written gets its price sensors written again, where any of
-  them holds the month; the cost is left alone. A month still to settle two
-  weeks after it closed is written on what is known, and again as that moves
-  and once it settles. Only months since the check first ran are written, on
-  the present contract and on a card of their own, and any edit of the
-  settings but the meter and the bill to check starts it again from the next
-  month. A contract with nothing that settles after the month, a fixed price
-  on a factor typed by hand, reads no card for it.
+  those the recorder keeps holds the month; the cost is left alone. A month
+  still to settle two weeks after it closed is written on what is known, and
+  again as that moves and once it settles. Only months since the check first
+  ran are written, on the present contract and on a card of their own, and
+  any edit of the settings but the meter and the bill to check starts it
+  again from the next month. A contract with nothing that settles after the
+  month, a fixed price on a factor typed by hand, reads no card for it.
 - **Cost history backfill**: `current_year_cost`'s statistics are filled back
   to the start of the year's window from the meter's hourly statistics, so a
   monthly statistics graph of it shows the months before the install too.

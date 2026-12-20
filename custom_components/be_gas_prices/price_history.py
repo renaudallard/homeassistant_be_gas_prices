@@ -45,7 +45,8 @@ backfill's, and its figures are only noted once that has drawn the year. A
 month still to settle two weeks after it closed is written on what is
 known, and again as that moves and once it settles; a month written settled
 is never written back to a provisional price. The figures are kept once
-each price sensor holding the month is written for every hour of it.
+each price sensor holding the month is written for every hour of it, the
+one per cubic metre only where the month has a factor to write it on.
 
 An entry whose running card, as the household is billed on it, prices
 nothing that settles after the month, and that no station's calorific

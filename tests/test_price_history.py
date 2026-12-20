@@ -348,8 +348,8 @@ async def test_the_price_per_m3_need_not_be_written_where_the_month_has_no_facto
 
 
 async def test_a_price_sensor_the_recorder_does_not_compile_is_neither_asked_nor_required() -> None:
-    """Disabled or excluded from the recorder: the backfill writes it no
-    row either."""
+    """Disabled or excluded from the recorder: its rows are not asked for,
+    and its count is not waited on."""
     coordinator = _coordinator()
     others = [sid for sid in _SIDS if sid != _PRICE]
     holds = {_PRICE: None, _ENERGY: True}
