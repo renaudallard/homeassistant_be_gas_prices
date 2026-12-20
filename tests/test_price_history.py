@@ -560,7 +560,7 @@ async def test_an_edit_starts_the_watch_again_after_the_running_month(
 
 @pytest.mark.freeze_time("2026-12-19 10:00:00+01:00")
 async def test_a_meter_renamed_keeps_the_watch(hass: HomeAssistant) -> None:
-    """A renamed meter is followed into the settings, and prices nothing."""
+    """A renamed meter is followed into the settings: the watch goes on."""
     coordinator = _flow(hass, **{CONF_GAS_METER: "sensor.gas"})
     coordinator.price_history_day = date(2026, 12, 19)
     coordinator.price_history_since = date(2026, 3, 1)

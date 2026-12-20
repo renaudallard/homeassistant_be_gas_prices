@@ -326,8 +326,9 @@ year's window is the yearly backfill's: its figures are only noted, once its
 stamp says the window was drawn on what is priced now. The check is stored
 under `price_history` with the day it last ran and the settings digest the
 coordinator was built with, so an edit saved by the coordinator it replaces
-is not taken for the new settings. The meter is left out of that digest: it
-prices nothing, and a renamed one is followed into the settings.
+is not taken for the new settings. The meter is left out of that digest, as
+the bill to check is: the tier its measured year picks drifts with no edit
+and is not watched, and a renamed meter is followed into the settings.
 
 ## The automatic cost history
 

@@ -42,9 +42,9 @@ window whose figures (``month_figures``) are not the ones its history was
 last written on has its price sensors written again, where the recorder
 holds rows for it; one in the window is the yearly backfill's, and its
 figures are only noted once that has drawn the year. A month still to
-settle two weeks after it closed is written once on what is known, and
-again once it settles; a month written settled is never written back to a
-provisional price. The figures are kept once the month's price sensor is
+settle two weeks after it closed is written on what is known, and again as
+that moves and once it settles; a month written settled is never written
+back to a provisional price. The figures are kept once the month's price sensor is
 written for every hour of it.
 
 An entry whose running card, as the household is billed on it, prices
