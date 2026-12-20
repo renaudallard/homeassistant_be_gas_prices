@@ -140,8 +140,8 @@ this integration prices like any other.
   provisional price it showed. Once a day the last twelve closed months are
   checked, and a month before the year's window whose index, and calorific
   value where a station prices the cubic metre, has settled since its
-  history was written gets its price sensors written again; the cost is left
-  alone. A month still to settle two weeks after it closed is written on what
+  history was written gets its price sensors written again, where any of
+  them holds the month; the cost is left alone. A month still to settle two weeks after it closed is written on what
   is known, and again as that moves and once it settles. Only months since
   the check first ran are written, on the present contract and on a card of
   their own, and any edit of the settings but the meter and the bill to check

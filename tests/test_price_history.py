@@ -28,7 +28,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
@@ -41,6 +41,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from custom_components.be_gas_prices import price_history as ph
+from custom_components.be_gas_prices.backfill import _SERIES
 from custom_components.be_gas_prices.const import (
     CONF_ANNUAL_CONSUMPTION_KWH,
     CONF_CARD_ARCHIVE,
@@ -70,6 +71,8 @@ from tests.harness import MockConfigEntry
 
 _SINCE = date(2026, 1, 1)
 _PRICE = "sensor.engie_flow_current_price"
+_ENERGY = "sensor.engie_flow_energy_component"
+_SIDS = [f"sensor.engie_flow_{key}" for key, _unit in _SERIES]
 
 
 def _hours(month: date) -> int:
@@ -109,21 +112,25 @@ def _world(
     figures: Mapping[str, tuple[bool, str] | None],
     *,
     rows: Any = True,
-    result: Any = None,
+    series: Mapping[str, Any] | None = None,
+    short: Collection[str] = (),
     settles: bool = True,
 ) -> Iterator[AsyncMock]:
     """Each month settled or not on ``figures``, a recorder answering
-    ``rows`` (or per month, as a dict), and the backfill writing each month
-    whole unless ``result`` says what it wrote, on a card that ``settles``;
-    yields the backfill's mock."""
+    ``rows`` for every price sensor (or per month, as a dict, or per sensor
+    in ``series``), and the backfill writing each month whole for every
+    sensor but those in ``short``, an hour short, on a card that
+    ``settles``; yields the backfill's mock."""
 
-    def held(_hass: Any, _sid: str, first: datetime, _end: datetime) -> Any:
+    def held(_hass: Any, sid: str, first: datetime, _end: datetime) -> Any:
+        if series is not None:
+            return series.get(sid, False)
         month = dt_util.as_local(first).date()
         return rows.get(month, True) if isinstance(rows, dict) else rows
 
     async def write(_hass: Any, _coordinator: Any, month: date, *, end: date) -> dict[str, int]:
         assert end == ph.add_months(month, 1)
-        return {_PRICE: _hours(month) if result is None else result}
+        return {sid: _hours(month) - (sid in short) for sid in _SIDS}
 
     backfill = AsyncMock(side_effect=write)
     with (
@@ -251,10 +258,10 @@ async def test_a_month_is_kept_once_written_for_each_of_its_hours(month: date) -
     """743 hours in March, 745 in October, 720 in November."""
     key = f"{month:%Y-%m}"
     coordinator = _coordinator(price_history_since=month)
-    with _world({key: (True, "x")}, result=_hours(month) - 1) as backfill:
+    with _world({key: (True, "x")}, short={_PRICE}) as backfill:
         assert await _check(coordinator, "2027-01-10T10:00:00+01:00") == 0
         assert coordinator.price_history == {}
-    with _world({key: (True, "x")}, result=_hours(month)) as backfill:
+    with _world({key: (True, "x")}) as backfill:
         assert await _check(coordinator, "2027-01-11T10:00:00+01:00") == 1
     backfill.assert_awaited_once()
     assert coordinator.price_history == {key: "settled x"}
@@ -296,6 +303,34 @@ async def test_a_month_the_recorder_holds_nothing_of_is_noted_not_written() -> N
         assert await _check(coordinator, "2027-01-10T10:00:00+01:00") == 0
     backfill.assert_not_awaited()
     assert coordinator.price_history == {"2026-12": "settled x"}
+
+
+async def test_a_month_any_price_sensor_holds_is_written_for_each_holding_it() -> None:
+    """One enabled since the month holds none of it, and need not be
+    written whole: the others still show it provisional."""
+    coordinator = _coordinator()
+    holds = {_PRICE: False, _ENERGY: True}
+    with _world({"2026-12": (True, "x")}, series=holds, short={_ENERGY}) as backfill:
+        assert await _check(coordinator, "2027-01-10T10:00:00+01:00") == 0
+        backfill.assert_awaited_once()
+        assert coordinator.price_history == {}
+    # Each sensor holding it, not only the first.
+    both = {_PRICE: True, _ENERGY: True}
+    with _world({"2026-12": (True, "x")}, series=both, short={_ENERGY}) as backfill:
+        assert await _check(coordinator, "2027-01-11T10:00:00+01:00") == 0
+        backfill.assert_awaited_once()
+    assert coordinator.price_history == {}
+    with _world({"2026-12": (True, "x")}, series=holds, short={_PRICE}) as backfill:
+        assert await _check(coordinator, "2027-01-12T10:00:00+01:00") == 1
+    assert coordinator.price_history == {"2026-12": "settled x"}
+
+
+async def test_a_price_sensor_not_answering_leaves_the_month_for_tomorrow() -> None:
+    coordinator = _coordinator()
+    with _world({"2026-12": (True, "x")}, series={_PRICE: True, _ENERGY: None}) as backfill:
+        assert await _check(coordinator, "2027-01-10T10:00:00+01:00") == 0
+    backfill.assert_not_awaited()
+    assert coordinator.price_history == {}
 
 
 async def test_a_recorder_not_answering_leaves_the_month_for_tomorrow() -> None:

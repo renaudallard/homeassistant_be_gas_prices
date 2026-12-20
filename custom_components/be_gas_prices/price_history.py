@@ -40,12 +40,12 @@ values, is settled once the price is the one the month settles at
 (``is_provisional``) and its calorific value is its own. A month before the
 window whose figures (``month_figures``) are not the ones its history was
 last written on has its price sensors written again, where the recorder
-holds rows for it; one in the window is the yearly backfill's, and its
+holds rows of any of them for it; one in the window is the yearly backfill's, and its
 figures are only noted once that has drawn the year. A month still to
 settle two weeks after it closed is written on what is known, and again as
 that moves and once it settles; a month written settled is never written
-back to a provisional price. The figures are kept once the month's price sensor is
-written for every hour of it.
+back to a provisional price. The figures are kept once each price sensor holding the
+month is written for every hour of it.
 
 An entry whose running card, as the household is billed on it, prices
 nothing that settles after the month, and that no station's calorific
@@ -187,6 +187,23 @@ def month_figures(coordinator: GasCoordinator, month: str) -> tuple[bool, str] |
     return settled, json.dumps(figures)
 
 
+async def _holding(
+    hass: HomeAssistant, sids: list[str], first: datetime, end: datetime
+) -> list[str] | None:
+    """Those of ``sids`` the recorder holds rows of in the month from
+    ``first`` to ``end``, each asked on its own: a sensor enabled since
+    holds none, while the others hold the month as they showed it. None
+    where one did not answer."""
+    holding: list[str] = []
+    for sid in sids:
+        found = await _held_in(hass, sid, first, end)
+        if found is None:
+            return None
+        if found:
+            holding.append(sid)
+    return holding
+
+
 async def _held_in(hass: HomeAssistant, sid: str, first: datetime, end: datetime) -> bool | None:
     """Whether the recorder holds rows of ``sid`` at either end of the month
     from ``first`` to ``end``, or None where it did not answer. A month it
@@ -229,21 +246,17 @@ async def _settle(
     hass: HomeAssistant, coordinator: GasCoordinator, today: date, since: date
 ) -> int:
     entry_id = coordinator.entry.entry_id
-    sid = next(
-        (
-            series
-            for key, _unit in _SERIES
-            if (series := _statistic_id(hass, entry_id, key)) is not None
-            and _compiled(hass, series)
-        ),
-        None,
-    )
+    sids = [
+        series
+        for key, _unit in _SERIES
+        if (series := _statistic_id(hass, entry_id, key)) is not None and _compiled(hass, series)
+    ]
     held = coordinator.price_history
     terms = terms_start(coordinator._data)
     months = watched_months(today, since if terms is None else max(since, terms))
     for key in [key for key in held if key not in {month_key(m) for m in months}]:
         del held[key]
-    if sid is None or not months or not may_settle(coordinator, today):
+    if not sids or not months or not may_settle(coordinator, today):
         await coordinator.async_save()
         return 0
     await coordinator.async_fill_month_cards(
@@ -282,18 +295,19 @@ async def _settle(
             continue
         first = dt_util.as_utc(dt_util.start_of_local_day(month))
         end = dt_util.as_utc(dt_util.start_of_local_day(following))
-        found = await _held_in(hass, sid, first, end)
-        if found is None:
+        holding = await _holding(hass, sids, first, end)
+        if holding is None:
             continue
-        if not found:
+        if not holding:
             held[key] = figures
             continue
         if not coordinator._set_up():
             break
         counts = await backfill_prices(hass, coordinator, month, end=following)
-        # Kept only once the price sensor is written for each of the month's
-        # hours.
-        if counts.get(sid) != (end - first) // timedelta(hours=1):
+        # Kept only once each price sensor holding the month is written for
+        # each of its hours.
+        hours = (end - first) // timedelta(hours=1)
+        if any(counts.get(sid) != hours for sid in holding):
             continue
         written += 1
         held[key] = figures

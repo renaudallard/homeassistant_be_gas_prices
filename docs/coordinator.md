@@ -315,9 +315,12 @@ the month of the calorific value: one held is never fetched again, so the
 month tells it.
 
 A settled month whose figures are not the ones held for it is written again
-by `backfill_prices` up to its end, where the recorder holds rows at either
-end of it (`_held_in`; one it holds none of is only noted), and the figures
-are kept once the price sensor got every hour of the month (743 or 745 at a
+by `backfill_prices` up to its end, where the recorder holds rows of any of
+the compiled price sensors at either end of it (`_holding`, each sensor
+asked on its own by `_held_in`: one enabled since holds none of the month
+while the others hold it; a month none holds is only noted, and one a
+sensor did not answer for is left for the next day). The figures are kept
+once every sensor holding the month got every hour of it (743 or 745 at a
 change of clock). A month still to settle 14 days after it closed
 (`UNSETTLED_AFTER`) is written on what is known, marked open, and written
 again when its figures move; a month kept settled is never written back to
