@@ -857,7 +857,7 @@ sensor are redacted, so the file can be attached to an issue as it is.
 ## Development
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -r requirements-dev.txt -c https://raw.githubusercontent.com/home-assistant/core/2026.2.3/homeassistant/package_constraints.txt
 scripts/install_requirements.sh newest
 ruff check .
 ruff format --check .

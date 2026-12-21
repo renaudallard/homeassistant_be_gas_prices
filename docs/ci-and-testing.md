@@ -3,7 +3,7 @@
 ## The test suite
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -r requirements-dev.txt -c https://raw.githubusercontent.com/home-assistant/core/2026.2.3/homeassistant/package_constraints.txt
 scripts/install_requirements.sh newest   # or floor
 pytest tests/ -q -n auto --dist loadfile
 ```
@@ -45,6 +45,14 @@ use, stops at 2026.10, so the tests take the harness's helpers from
 `tests/harness.py`, which imports them from whichever is installed. That
 job runs no type check: 2026.11 types its schemas with probatio, which the
 integration is not written against yet.
+
+The three jobs of `test.yml` install the harness under their Home
+Assistant's own package constraints file, fetched from core at that
+release's tag, as an installation resolves it, and so does the local setup
+above. A plain `pip install` takes whatever the harness's loose requirements
+allow: habluetooth 10, released on 20 December 2026, has no
+`habluetooth.util.recover_adapter` for the harness's autouse bluetooth
+fixture to patch, and every test errored at setup on 2026.11.3.
 
 Reading the fixture cards is most of what the suite spends, a Frank or Bolt
 card 40 to 50 seconds of pdfplumber on a Raspberry Pi, so `fixture_text`
