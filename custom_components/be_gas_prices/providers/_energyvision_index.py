@@ -76,6 +76,7 @@ import aiohttp
 from homeassistant.util import dt as dt_util
 from yarl import URL
 
+from ._parse import NUMBER_START, QUOTE_RE, elements
 from ._pdf import (
     checked_request,
     error_text,
@@ -95,10 +96,13 @@ _LOGGER = logging.getLogger(__name__)
 SITE = "https://www.energyvision.be"
 LISTING_URL = f"{SITE}/nl-be/tariefkaart"
 
-_SCRIPT_RE = re.compile(r'src="([^"]*/tariefkaarten[^"/]*\.js[^"]*)"')
-_SNAPSHOT_RE = re.compile(r"docSnapshot:\{max:(\d+),files:\{(.*?)\}\}", re.S)
-_SNAPSHOT_FILE_RE = re.compile(r'(\d+):"([^"]+)"')
-_SETTING_RE = '{name}:"?([^",}}]+)"?[,}}]'
+# The page and the script are remote text: each pattern reads a stretch
+# bounded or cut first, so none takes a time quadratic in either.
+_SRC_RE = re.compile('src="')
+_SCRIPT_RE = re.compile(r"/tariefkaarten[^/]*\.js")
+_SNAPSHOT_RE = re.compile(r"docSnapshot:\{max:(\d{1,9}),files:\{")
+_SNAPSHOT_FILE_RE = re.compile(NUMBER_START + r'(\d{1,9}):"([^"]+)"')
+_SETTING_RE = '{name}:"?([^",}}]{{1,200}})"?[,}}]'
 # The script's own pattern for a card's file.
 NAME_RE = re.compile(
     r"/EV-(\d{2})(\d{2})-(.+)-(nl|fr)(?:-(\d+)(?:_(\d{2})(\d{2}))?)?(?:_(\d{1,2}))?\.pdf$"
@@ -232,11 +236,18 @@ async def _read_script(session: aiohttp.ClientSession) -> _Script:
     # process, and is no source of the card a caller is reading.
     with memoise_text_fetches({}):
         listing = await fetch_text(session, LISTING_URL, timeout=_TIMEOUT)
-        linked = _SCRIPT_RE.search(listing)
+        linked = next(
+            (
+                src
+                for _opened, src, _closed in elements(listing, _SRC_RE, QUOTE_RE, attributes=False)
+                if _SCRIPT_RE.search(src[:_MAX_PATH])
+            ),
+            None,
+        )
         if linked is None:
             raise ExtractorError(f"EnergyVision: no listing script linked from {LISTING_URL}")
         try:
-            script_url = str(URL(LISTING_URL).join(URL(linked.group(1))))
+            script_url = str(URL(LISTING_URL).join(URL(linked)))
         except ValueError as err:
             raise ExtractorError(
                 f"EnergyVision: the listing script link does not read: {err}"
@@ -245,7 +256,8 @@ async def _read_script(session: aiohttp.ClientSession) -> _Script:
             raise ExtractorError("EnergyVision: the listing script is not on its site")
         script = await fetch_text(session, script_url, timeout=_TIMEOUT)
     snapshot = _SNAPSHOT_RE.search(script)
-    if snapshot is None:
+    end = -1 if snapshot is None else script.find("}}", snapshot.end())
+    if snapshot is None or end < 0:
         raise ExtractorError("EnergyVision: the listing script holds no document snapshot")
     at = script.find("products:[")
     products = frozenset(_PRODUCT_RE.findall(script, at)) if at >= 0 else frozenset()
@@ -256,7 +268,7 @@ async def _read_script(session: aiohttp.ClientSession) -> _Script:
         files_path = files_path.removeprefix(SITE)
     documents = _setting(script, "documentPath", "/nl-be/document/")
     gap = _setting(script, "documentGap", "12")
-    listed = _SNAPSHOT_FILE_RE.findall(snapshot.group(2))
+    listed = _SNAPSHOT_FILE_RE.findall(script, snapshot.end(), end)
     files = {
         int(doc): path for doc, rel in listed if (path := _card_path(files_path + rel)) is not None
     }

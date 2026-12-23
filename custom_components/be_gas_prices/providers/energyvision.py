@@ -176,7 +176,7 @@ from ._network import (
     require_region,
     signing_dsos,
 )
-from ._parse import NUMBER_START, elements, fold_accents, require_contract, to_float
+from ._parse import NUMBER_START, QUOTE_RE, elements, fold_accents, require_contract, to_float
 from ._pdf import (
     MONTH_NAMES,
     fetch_pdf_text_layout,
@@ -294,7 +294,6 @@ def _contract(contract_id: str, region: str) -> tuple[_ContractDef, _Card]:
 # "[^"]*?" to a card's name and on to ".pdf" read the rest of the page again
 # from every name, 15 s for 128 kB of names behind one href.
 _HREF_RE = re.compile('href="')
-_QUOTE_RE = re.compile('"')
 _FILES_RE = re.compile(r"(?:https?://[^/]+)?/sites/default/files/")
 
 
@@ -319,7 +318,7 @@ def _linked_card(html: str, contract: _ContractDef, token: str, page: str) -> tu
     name = re.compile(rf"EV-(\d{{2}})(\d{{2}})-{contract.code}-{re.escape(token)}")
     site = str(URL(page).origin())
     found: dict[date, str] = {}
-    for _opened, href, _closed in elements(html, _HREF_RE, _QUOTE_RE, attributes=False):
+    for _opened, href, _closed in elements(html, _HREF_RE, QUOTE_RE, attributes=False):
         href = href.rstrip()
         card = _linked_file(href, name)
         if card is None:
@@ -692,7 +691,7 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """ZTP-RLP-M by month, off the first parameter document the index page
     links on EnergyVision's own site."""
     page = await fetch_text(session, _INDEX_PAGE_URL)
-    for _opened, href, _closed in elements(page, _HREF_RE, _QUOTE_RE, attributes=False):
+    for _opened, href, _closed in elements(page, _HREF_RE, QUOTE_RE, attributes=False):
         if _linked_file(href, _INDEX_PDF_RE) is None:
             continue
         url = urljoin(_INDEX_PAGE_URL, href)

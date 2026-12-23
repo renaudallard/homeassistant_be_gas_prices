@@ -29,6 +29,7 @@ later versions of a card the integration reads off it."""
 from __future__ import annotations
 
 import contextlib
+import time
 from collections.abc import Awaitable, Callable, Iterator, Mapping
 from contextlib import ExitStack
 from datetime import date
@@ -1133,3 +1134,31 @@ async def test_the_walloon_version_without_a_day_is_dated_by_its_upload() -> Non
         for day in (date(2026, 11, 9), date(2026, 11, 10)):
             await energyvision.fetch_on_day(AsyncMock(), _GS1JVG, REGION_WALLONIA, day)
     assert read == [_FIRST_WAL, _UNDATED, _FIRST_WAL]
+
+
+@pytest.mark.parametrize("shape", ["script link", "src", "snapshot", "setting", "id", "digits"])
+async def test_a_crafted_listing_is_read_in_time_linear_in_it(shape: str, held: None) -> None:
+    """The page and the script were read on the event loop by patterns
+    quadratic in them, and an id of 5000 digits raised a ValueError."""
+    listing, script = _LISTING, _SCRIPT
+    if shape == "script link":
+        listing = 'src="/tariefkaarten' + ".js" * 300_000
+    elif shape == "src":
+        listing = 'src="/tariefkaarten' * 60_000
+    elif shape == "snapshot":
+        script = "docSnapshot:{max:1,files:{" * 40_000
+    elif shape == "setting":
+        script = 'filesPath:"' + "a" * 500_000 + script + "filesPath:" * 50_000
+    elif shape == "id":
+        script = script.replace("files:{", "files:{" + "1" * 5_000, 1)
+    else:
+        script = script.replace("files:{", "files:{" + "1" * 1_000_000, 1)
+    assert (listing, script) != (_LISTING, _SCRIPT)
+
+    async def pages(_session: object, url: str, **_kwargs: object) -> str:
+        return listing if url == evi.LISTING_URL else script
+
+    started = time.process_time()
+    with patch.object(evi, "fetch_text", pages), contextlib.suppress(ExtractorError):
+        await evi._read_script(AsyncMock())
+    assert time.process_time() - started < 2.0

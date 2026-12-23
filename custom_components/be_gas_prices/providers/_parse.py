@@ -246,6 +246,10 @@ def strip_tags(text: str) -> str:
     return sub_closed(_TAG_RE, " ", text, ">")
 
 
+# What ends an attribute's value, for :func:`elements`.
+QUOTE_RE = re.compile('"')
+
+
 def elements(
     text: str, opening: re.Pattern[str], closing: re.Pattern[str], *, attributes: bool = True
 ) -> Iterator[tuple[re.Match[str], str, re.Match[str]]]:
