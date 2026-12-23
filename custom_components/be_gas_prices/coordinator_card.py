@@ -216,8 +216,12 @@ class _CardMixin:
                 if not self.card_read_by_ocr:
                     # The supplier still serves the card in hand: as good as
                     # a fetch, and what keeps a month's card from ageing into
-                    # staleness between two publications.
+                    # staleness between two publications, and what ends the
+                    # failures of a file put up and taken back meanwhile.
                     self._fetched_at = dt_util.utcnow()
+                    self._failures = 0
+                    self.card_unreadable = self.card_missing = False
+                    self.last_error = ""
             return
         month = f"{dt_util.now().date():%Y-%m}"
         try:

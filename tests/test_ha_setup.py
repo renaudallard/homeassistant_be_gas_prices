@@ -5378,3 +5378,39 @@ async def test_the_daily_ranking_waits_for_the_signing_card(
         gate.set()
         await hass.async_block_till_done(wait_background_tasks=True)
     assert owns == [pytest.approx(0.10)]
+
+
+@pytest.mark.parametrize("missing", [False, True], ids=["unreadable_layout", "missing"])
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_a_wrong_file_taken_back_ends_its_repairs_card(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory, missing: bool
+) -> None:
+    """Another file goes up and fails to read, then the card in hand is
+    served again, under the key it is held by: nothing is fetched, and the
+    failures are over all the same."""
+    probe = AsyncMock(return_value="etag-1")
+    stub = replace(providers.EXTRACTORS["engie"], probe=probe)
+    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        entry = await _setup(hass)
+        coordinator = entry.runtime_data
+        issues = ir.async_get(hass)
+        kind = "extractor_card_missing" if missing else "extractor_failed"
+        probe.return_value = "etag-wrong"
+        fetch.side_effect = ExtractorError(
+            "HTTP 404 fetching https://x" if missing else "Engie: price block not found"
+        )
+        for _ in range(4):
+            freezer.tick(timedelta(hours=1))
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done()
+        assert coordinator.failures
+        assert issues.async_get_issue(DOMAIN, f"{kind}_{entry.entry_id}") is not None
+        fetches = fetch.await_count
+        probe.return_value = "etag-1"
+        freezer.tick(timedelta(hours=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert fetch.await_count == fetches
+    assert coordinator.failures == 0 and coordinator.last_error == ""
+    assert not coordinator.card_missing
+    assert issues.async_get_issue(DOMAIN, f"{kind}_{entry.entry_id}") is None
