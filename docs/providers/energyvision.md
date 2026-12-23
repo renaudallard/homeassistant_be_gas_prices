@@ -53,7 +53,8 @@ Tests: `tests/test_energyvision.py`, fixtures in
   missing, as the script counts it, asked once more at the walk's end, and
   where it fails again passed over and asked again at each walk after,
   eight at a time, so a document that keeps failing stops neither the
-  index nor a closed month or a signing day; a batch failing whole fails
+  index nor a closed month or a signing day; a batch failing whole, or
+  answered with pages in place of files, fails
   the walk only where the snapshot's last document fails too, the site not
   answering. Where the script cannot be read again, or
   the walk from its new snapshot fails, the held snapshot stands and the

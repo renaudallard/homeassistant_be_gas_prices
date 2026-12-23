@@ -670,6 +670,37 @@ async def test_a_document_refused_or_failed_raises(status: int) -> None:
     assert is_transient_fetch_error(str(raised.value))
 
 
+async def test_a_page_in_place_of_a_file_is_no_card() -> None:
+    page = _answer(200, "https://www.energyvision.be/nl-be/onderhoud")
+    with patch.object(evi, "checked_request", page):
+        assert await evi._document(AsyncMock(), _DOCUMENT) == ""
+
+
+async def test_a_site_answering_every_document_with_one_page_is_down(held: None) -> None:
+    """It answered as 3000 documents, and the walk held no later one for as
+    long as the script was not read again."""
+    asked: list[int] = []
+
+    async def document(_session: object, url: str) -> str | None:
+        asked.append(int(url.rsplit("/", 1)[1]))
+        return ""
+
+    with pytest.raises(ExtractorError, match="a page, not a file") as raised:
+        await _files(_pages(), document)
+    assert is_transient_fetch_error(str(raised.value))
+    assert len(asked) == 9
+    _seconds_pass(3600)
+    late = {8491: f"{_FILES}2026-12/EV-1226-GSG-nl-2_0412.pdf"}
+    assert (await _files(_pages(), _site(late, [])))[8491] == late[8491]
+
+
+async def test_a_run_of_documents_that_are_no_files_does_not_end_the_walk(held: None) -> None:
+    pages = dict.fromkeys(range(8491, 8499), "")
+    card = f"{_FILES}2026-12/EV-1226-GSG-nl-2_0412.pdf"
+    files = await _files(_pages(), _site({**pages, 8500: card}, []))
+    assert files[8500] == card
+
+
 async def test_a_document_off_the_site_is_found_but_no_card() -> None:
     elsewhere = _answer(200, "https://cdn.example/sites/default/files/2026-11/EV-1126-GSG-nl-2.pdf")
     with patch.object(evi, "checked_request", elsewhere):
