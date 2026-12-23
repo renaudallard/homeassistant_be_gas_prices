@@ -26,8 +26,11 @@ cards (`issues.sync_issues`).
    archive reads a new month's card, its reading of an earlier one, held,
    restored from the Store or standing in, is a wait rather than an
    unreadable card. A card put up before its month began gives way to the
-   running month's own card from the supplier's archive, where it has one;
-   an archive that fails to answer fails the fetch, asked again next tick.
+   running month's own card from the supplier's archive or, for a supplier
+   that keeps none (Dots), from the card archive, where it has one; an
+   archive that fails to answer fails the fetch, asked again next tick.
+   With neither, the running month's card in hand is kept over the early
+   one until the month ends.
    The fetch has 180 s (`CARD_FETCH_BUDGET_S`, twice Bolt's slowest path
    measured on a Raspberry Pi 4); one that runs past it is given up like a
    network failure.

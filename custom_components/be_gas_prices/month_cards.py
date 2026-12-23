@@ -164,9 +164,10 @@ async def current_card(
 
     A card put up before its month began (OCTA+'s, on the last day of the
     month before) is not yet in force: the running month's own card, from
-    the supplier's archive, stands in where it has one. An archive that
-    fails to answer raises, so the card is asked for again, rather than the
-    month being priced on the next one's.
+    the supplier's archive or, for a supplier that keeps none (Dots), the
+    card archive, stands in where it has one. An archive that fails to
+    answer raises, so the card is asked for again, rather than the month
+    being priced on the next one's.
     """
     try:
         snapshot = await guarded(extractor.label, extractor.fetch(session, contract, region))
@@ -182,12 +183,11 @@ async def current_card(
             raise err from None
         snapshot, read_by_ocr = row
         return snapshot, "ocr" if read_by_ocr else "archive"
-    valid_until = snapshot.valid_until
-    if (
-        extractor.fetch_for_month is not None
-        and valid_until is not None
-        and f"{valid_until:%Y-%m}" > month
-    ):
+    if snapshot.valid_until is None or f"{snapshot.valid_until:%Y-%m}" <= month:
+        return snapshot, "live"
+    running: SupplierSnapshot | None = None
+    source: CurrentSource = "live"
+    if extractor.fetch_for_month is not None:
         year, number = (int(part) for part in month.split("-"))
         try:
             running = await guarded(
@@ -198,16 +198,24 @@ async def current_card(
             if is_transient_fetch_error(str(err)):
                 raise
             _LOGGER.debug("%s card for %s not read: %s", extractor.label, month, err)
-            running = None
-        # Only the running month's own card: a supplier archive answering
-        # with another month's is no better than the card online.
-        if (
-            running is not None
-            and running.valid_until is not None
-            and f"{running.valid_until:%Y-%m}" == month
-        ):
-            return running, "live"
+    elif use_archive:
+        try:
+            row = await fetch_archived_row(session, extractor.id, contract, region, month)
+        except ArchiveUnavailable as err:
+            raise ExtractorError(str(err)) from err
+        if row is not None:
+            running, read_by_ocr = row
+            source = "ocr" if read_by_ocr else "archive"
+    # Only the running month's own card: an archive answering with another
+    # month's is no better than the card online.
+    if running is not None and card_of_month(running, month):
+        return running, source
     return snapshot, "live"
+
+
+def card_of_month(card: SupplierSnapshot, month: str) -> bool:
+    """Whether ``card`` ends with ``month``, "2026-12"."""
+    return card.valid_until is not None and f"{card.valid_until:%Y-%m}" == month
 
 
 class MonthCardCache:

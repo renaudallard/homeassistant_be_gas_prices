@@ -59,6 +59,7 @@ from custom_components.be_gas_prices import (
     fluvius,
     issues,
     law_archive,
+    month_cards,
     providers,
     snapshot_codec,
     tarbel,
@@ -114,13 +115,14 @@ from custom_components.be_gas_prices.contract_periods import record_switch, remo
 from custom_components.be_gas_prices.coordinator import GasCoordinator
 from custom_components.be_gas_prices.gas_meter import RecorderUnavailable
 from custom_components.be_gas_prices.markdown_text import escape_markdown
-from custom_components.be_gas_prices.month_cards import MonthCard
+from custom_components.be_gas_prices.month_cards import ArchiveUnavailable, MonthCard
 from custom_components.be_gas_prices.providers import _pdf, eneco, engie, octaplus, social
 from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers.base import (
     CardNotListedError,
     CardNotReadableError,
     ExtractorError,
+    SupplierSnapshot,
 )
 from custom_components.be_gas_prices.running_costs import Household
 from custom_components.be_gas_prices.snapshot_codec import snapshot_to_json
@@ -4845,6 +4847,98 @@ async def test_the_archive_reading_of_a_card_is_kept_like_a_card_read_here(
             async_fire_time_changed(hass)
             await hass.async_block_till_done()
     assert fetch.await_count == 1
+
+
+def _next_month(card: SupplierSnapshot) -> SupplierSnapshot:
+    """October's card at a price of its own, put up while September runs."""
+    return replace(
+        card,
+        publication_label="2026-10",
+        valid_until=date(2026, 10, 31),
+        energy=replace(card.energy, yearly_fixed_fee=999.0),
+    )
+
+
+@pytest.mark.freeze_time("2026-09-29 10:00:00+02:00")
+async def test_a_card_put_up_early_waits_for_its_month(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """A supplier with no archive of its own (Dots), on an entry that keeps
+    the card archive out: the running month's card in hand prices it until
+    midnight, and the early one takes over then."""
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+    fetch.return_value = _next_month(fetch.return_value)
+    freezer.move_to("2026-09-30 11:00:00+02:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert fetch.await_count == 2
+    assert coordinator.data.snapshot.publication_label == "2026-09"
+    assert coordinator.last_error == ""
+    freezer.move_to("2026-10-01 00:10:00+02:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert coordinator.data.snapshot.publication_label == "2026-10"
+
+
+@pytest.mark.freeze_time("2026-09-30 11:00:00+02:00")
+async def test_an_early_card_gives_way_to_the_card_archive_s_row(
+    hass: HomeAssistant, fetch: AsyncMock
+) -> None:
+    """Set up while the next month's card is already online, with no card in
+    hand: the running month's row prices it."""
+    september = fetch.return_value
+    fetch.return_value = _next_month(september)
+    row = AsyncMock(return_value=(september, False))
+    with patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", row):
+        entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+    assert row.await_args_list[0].args[1:] == ("engie", "engie_flow", REGION_WALLONIA, "2026-09")
+    assert entry.runtime_data.data.snapshot.publication_label == "2026-09"
+    assert entry.runtime_data.data.card_source == "archive"
+
+
+@pytest.mark.parametrize("held", [None, "2026-08"])
+@pytest.mark.freeze_time("2026-09-30 11:00:00+02:00")
+async def test_an_early_card_is_taken_when_no_archive_has_the_month(
+    fetch: AsyncMock, held: str | None
+) -> None:
+    """The archive holding no row, or another month's, leaves the card online."""
+    september = fetch.return_value
+    early = _next_month(september)
+    fetch.return_value = early
+    row = None
+    if held is not None:
+        row = (replace(september, publication_label=held, valid_until=date(2026, 8, 31)), False)
+    with patch(
+        "custom_components.be_gas_prices.month_cards.fetch_archived_row",
+        AsyncMock(return_value=row),
+    ):
+        card, source = await month_cards.current_card(
+            AsyncMock(),
+            providers.EXTRACTORS["engie"],
+            "engie_flow",
+            REGION_WALLONIA,
+            "2026-09",
+            use_archive=True,
+        )
+    assert (card, source) == (early, "live")
+
+
+@pytest.mark.freeze_time("2026-09-30 11:00:00+02:00")
+async def test_a_card_archive_down_fails_an_early_card_s_fetch(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """September's row is asked for again on the next tick, rather than the
+    day being priced on October's card, and nothing says a layout changed."""
+    entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+    coordinator = entry.runtime_data
+    fetch.return_value = _next_month(fetch.return_value)
+    down = AsyncMock(side_effect=ArchiveUnavailable("HTTP 503 fetching x"))
+    with patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", down):
+        await coordinator.async_force_refresh(wait=True)
+    assert coordinator.data.snapshot.publication_label == "2026-09"
+    assert "503" in coordinator.last_error
+    assert coordinator._failures == 0
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")

@@ -40,7 +40,13 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_CARD_ARCHIVE, DEFAULT_CARD_ARCHIVE, SUPPLIER_CUSTOM
 from .contract_periods import last_month_sold
-from .month_cards import ArchiveUnavailable, MonthCardCache, current_card, fetch_archived_row
+from .month_cards import (
+    ArchiveUnavailable,
+    MonthCardCache,
+    card_of_month,
+    current_card,
+    fetch_archived_row,
+)
 from .providers._pdf import is_missing_card_error, is_transient_fetch_error, shown_text
 from .providers.base import (
     CardNotListedError,
@@ -213,6 +219,7 @@ class _CardMixin:
                     # staleness between two publications.
                     self._fetched_at = dt_util.utcnow()
             return
+        month = f"{dt_util.now().date():%Y-%m}"
         try:
             async with asyncio.timeout(CARD_FETCH_BUDGET_S):
                 snapshot, source = await current_card(
@@ -220,7 +227,7 @@ class _CardMixin:
                     self.extractor,
                     self.contract,
                     self.region,
-                    f"{dt_util.now().date():%Y-%m}",
+                    month,
                     use_archive=bool(self._data.get(CONF_CARD_ARCHIVE, DEFAULT_CARD_ARCHIVE)),
                 )
         except CardNotReadableError as err:
@@ -258,16 +265,20 @@ class _CardMixin:
                 transient=True,
             )
         else:
-            self._snapshot = snapshot
+            held = self._snapshot
+            if held is None or not card_of_month(held, month) or not _newer(snapshot, held):
+                self._snapshot = snapshot
+                self._card_source = source
+                self.card_read_by_ocr = source == "ocr"
+            # Else the supplier already serves a later month's card and no
+            # archive has the running month's: the one in hand is it.
             self._fetched_at = dt_util.utcnow()
             self._probe_key = key
-            self._card_source = source
             self._stand_in = False
             self._force_refresh = False
             self._failures = self._unreachable = 0
             self.card_unreadable = False
             self.card_missing = False
-            self.card_read_by_ocr = source == "ocr"
             self.last_error = ""
             return
         if self._snapshot is None or self.snapshot_stale():

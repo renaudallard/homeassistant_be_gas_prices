@@ -24,7 +24,10 @@ Module: `custom_components/be_gas_prices/providers/dots.py`. Tests:
   (`providers/_moved.py`) reads the addresses the product page links, and
   only those on https://www.dotsenergy.be: a link to another host is no
   card of Dots's.
-- No archive of past cards was found, so there is no `fetch_for_month`.
+- No archive of past cards was found, so there is no `fetch_for_month`. The
+  next month's card goes up before its month begins (November's by 31
+  October 2026, December's by 30 November), so until midnight the running
+  month's card is taken from the card archive, or kept where it is in hand.
 - No probe: the card's address answers without an ETag or a Last-Modified,
   so a HEAD cannot tell a new card from the last.
 
