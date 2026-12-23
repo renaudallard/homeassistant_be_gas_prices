@@ -238,6 +238,8 @@ class _ContractDef:
     # Regions the product left while still sold in the others, with the
     # first day it was no longer sold there (``Contract.withdrawn_regions``).
     withdrawn_regions: tuple[tuple[str, date], ...] = ()
+    # Regions the ranking leaves it out of (``Contract.unranked``).
+    unranked: frozenset[str] = frozenset()
 
 
 _CONTRACTS: tuple[_ContractDef, ...] = (
@@ -271,6 +273,7 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
         "indexed",
         "GGSG",
         {REGION_FLANDERS: _FLANDERS_CARD, REGION_WALLONIA: _WALLONIA_CARD},
+        unranked=frozenset({REGION_FLANDERS, REGION_WALLONIA}),
     ),
 )
 _CONTRACTS_BY_ID = {c.contract_id: c for c in _CONTRACTS}
@@ -955,6 +958,7 @@ EXTRACTOR = SupplierExtractor(
             kind=c.kind,
             regions=frozenset(c.cards),
             withdrawn_regions=c.withdrawn_regions,
+            unranked=c.unranked,
         )
         for c in _CONTRACTS
     ),

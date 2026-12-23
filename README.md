@@ -178,7 +178,13 @@ this integration prices like any other.
   quarter); otherwise at the price its card prints, so the rows stay
   comparable whichever supplier publishes first. Your own contract signed
   on another index than its card's is quoted as its running costs price
-  it, at the newest value of that index.
+  it, at the newest value of that index. Contracts few households can sign on
+  are left out, though they can be chosen and are priced: Mega in Brussels
+  (group purchases only), Bolt Fixe, Variable, Variable Online and Plenty
+  Variable Online outside Flanders (not in Bolt's list there), Servolt Solar
+  (panels installed by Servolt), Frank Slim (with its SL electricity
+  contract) and EnergyVision Goedkope groene stroom - Gas (with that
+  electricity contract).
 - **One-off quote** of any contract against your own.
 
 **Running it**

@@ -93,6 +93,8 @@ class _ContractDef:
     brand: _Brand
     group: str  # the product group on /products and /products/history
     product: str  # the product as the card names it, "" for none
+    # Whether any household can sign on it (``Contract.unranked``).
+    open_to_all: bool = True
 
 
 _HOA = _Brand("hoa_energy", "HOA Energy", "www.hoa.energy")
@@ -116,7 +118,10 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
     ),
     _ContractDef("servolt_control", "Servolt Control", _SERVOLT, "Control", "CONTROL"),
     _ContractDef("servolt_comfort", "Servolt Comfort", _SERVOLT, "Comfort", "COMFORT"),
-    _ContractDef("servolt_solar", "Servolt Solar", _SERVOLT, "Servolt Solar", "SERVOLT SOLAR"),
+    # Its card sells it to households whose panels Servolt bv installed.
+    _ContractDef(
+        "servolt_solar", "Servolt Solar", _SERVOLT, "Servolt Solar", "SERVOLT SOLAR", False
+    ),
     # The Evident card names no product.
     _ContractDef("evident_flexi", "Evident Energie Flexi", _EVIDENT, "Flexi", ""),
     _ContractDef("power2you_variabel", "Power2You Variabel", _POWER2YOU, "Variabel", "VARIABEL"),
@@ -354,6 +359,7 @@ def _extractor(brand: _Brand) -> SupplierExtractor:
                 label=c.label,
                 kind="indexed",
                 regions=frozenset({REGION_FLANDERS}),
+                unranked=frozenset() if c.open_to_all else frozenset({REGION_FLANDERS}),
             )
             for c in _CONTRACTS
             if c.brand is brand

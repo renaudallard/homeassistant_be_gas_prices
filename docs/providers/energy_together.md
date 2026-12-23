@@ -45,6 +45,10 @@ One contract per gas card, keyed on a product group (September 2026 figures):
 | `prijspunten_marktflex` | Marktflex | Marktflex Gas | (TTF_RLP x 1) + €12/MWh | 120 (90 in August) |
 | `smappee_smiles_variabel` | Variabel | VARIABEL SMILES GAS | (TTF_RLP x 1) + €7/MWh | 60 |
 
+Servolt Solar's card is sold only to households whose panels Servolt bv
+installed (page 3), so the ranking leaves it out (`Contract.unranked`); it can
+be chosen and is priced like the others.
+
 The groups not listed link one of these cards: HOA's Volt (Nova) and Prime
 Plus (Prime), Servolt's Dynamic Control (Control), Evident's Dynamisch
 (Flexi), Power2You's Dynamic (Variabel) and Flow (Flex), Prijspunten's

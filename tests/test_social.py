@@ -48,6 +48,7 @@ from custom_components.be_gas_prices.const import (
     SOCIAL_CONTRACT,
     SUPPLIER_SOCIAL,
 )
+from custom_components.be_gas_prices.flow_steps import _contracts_for
 from custom_components.be_gas_prices.pricing import (
     PricingError,
     compute_breakdown,
@@ -200,3 +201,32 @@ async def test_a_network_failure_is_asked_again() -> None:
 @pytest.mark.parametrize("region", REGIONS)
 def test_the_social_tariff_is_never_ranked(region: str) -> None:
     assert all(extractor.id != SUPPLIER_SOCIAL for extractor, _contract in candidates(region))
+
+
+def test_the_ranking_leaves_out_what_few_households_can_sign_on() -> None:
+    """Each stays in the lists a household chooses its contract from."""
+    ranked = {region: {contract for _ext, contract in candidates(region)} for region in REGIONS}
+    plenty = {"bolt_plenty_fix", "bolt_plenty_variable"}
+    bolt = plenty | {
+        "bolt_fix",
+        "bolt_variable",
+        "bolt_variable_online",
+        "bolt_plenty_variable_online",
+    }
+    for region, sold in (
+        (REGION_FLANDERS, bolt),
+        (REGION_WALLONIA, plenty),
+        (REGION_BRUSSELS, plenty),
+    ):
+        assert {c for c in ranked[region] if c.startswith("bolt_")} == sold
+        assert {c.id for c in _contracts_for("bolt", region)} == bolt
+    assert not {c for c in ranked[REGION_BRUSSELS] if c.startswith("mega_")}
+    assert len({c for c in ranked[REGION_WALLONIA] if c.startswith("mega_")}) == 8
+    assert "mega_zen_fixed" in {c.id for c in _contracts_for("mega", REGION_BRUSSELS)}
+    for supplier, contract in (
+        ("servolt", "servolt_solar"),
+        ("frank", "frank_variable_slim"),
+        ("energyvision", "energyvision_gas_goedkope_groene_stroom"),
+    ):
+        assert all(contract not in contracts for contracts in ranked.values())
+        assert contract in {c.id for c in _contracts_for(supplier, REGION_FLANDERS)}

@@ -59,6 +59,12 @@ as is. Checked live on 2026-09-29.
 | mega_offpeak_fixed | Mega Off-peak Fixed | fixed | Off-peak Fixed | Offpeak Fixed | Offpeak-Bi0109-Fix | V W B |
 | mega_zen_fixed | Mega Zen Fixed | fixed | Zen Fixed | Zen Fixed 3Y | Zen0109-Fixed | V W B |
 
+The listing says "Mega commercialise ses produits à Bruxelles uniquement aux
+clients professionnels ou par l'intermédiaire d'achats groupés" while it still
+links residential Brussels cards. The ranking leaves Mega out in Brussels
+(`Contract.unranked`); a household there on a group purchase can choose its
+contract and is priced on its card.
+
 There is no Dynamic gas card. The listing also links `SME Fixed` and `SME
 Flex` gas cards in the `B2B` segment; they are professional and not
 registered. The electricity integration leaves both Prepaid products out as

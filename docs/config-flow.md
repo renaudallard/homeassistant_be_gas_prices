@@ -46,7 +46,8 @@ moves the statistics to the new id.
   on the card the entry holds, with its signing card's and typed figures,
   or a custom entry's typed card. Nothing is saved.
 - **Compare every contract**: a progress step ranks every contract sold in
-  the region, the social tariff left out (`compare.rank`, 120 s budget, three cards at a time, one
+  the region, the social tariff and the contracts not open to every household
+  (`Contract.unranked`) left out (`compare.rank`, 120 s budget, three cards at a time, one
   supplier's in turn so a page or card they share is read once, and the
   household's own contract quoted the same way as above), then the ranked
   table with the household's own row in bold. Nothing is saved. When the

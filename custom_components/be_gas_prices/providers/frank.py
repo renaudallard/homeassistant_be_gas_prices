@@ -152,6 +152,8 @@ class _ContractDef:
     files: tuple[str, ...]
     # The first day Frank no longer sold the tier (``Contract.withdrawn``).
     withdrawn: date | None = None
+    # Regions the ranking leaves it out of (``Contract.unranked``).
+    unranked: frozenset[str] = frozenset()
 
 
 _CONTRACTS: tuple[_ContractDef, ...] = (
@@ -162,8 +164,14 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
     _ContractDef(
         "frank_variable_jn", "Frank Energie Gas Variabel JN", ("JN", "June"), ("JN", "June")
     ),
+    # Its card: "Dit tarief kan alleen afgesloten worden in combinatie met een
+    # 'SL' elektriciteitscontract".
     _ContractDef(
-        "frank_variable_slim", "Frank Energie Gas Variabel Slim", ("Slim", "SL"), ("SL", "Slim")
+        "frank_variable_slim",
+        "Frank Energie Gas Variabel Slim",
+        ("Slim", "SL"),
+        ("SL", "Slim"),
+        unranked=_REGIONS,
     ),
     # From November 2026: the standard tier's formula and subscription, and
     # HV's six months' subscription for a contract ended in its first six.
@@ -679,6 +687,7 @@ EXTRACTOR = SupplierExtractor(
             kind="indexed",
             regions=_REGIONS,
             withdrawn=c.withdrawn,
+            unranked=c.unranked,
         )
         for c in _CONTRACTS
     ),

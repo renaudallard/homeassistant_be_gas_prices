@@ -81,6 +81,11 @@ class Contract:
     # Gas is to leave Brussels with the Brusol brand on 31 December 2026.
     # Read through ``withdrawn_in``, never on its own.
     withdrawn_regions: tuple[tuple[str, date], ...] = ()
+    # Regions where a household cannot simply sign on it, though its cards
+    # are published: a condition few meet, or sold through group purchases
+    # alone. The ranking leaves it out there, and with it the best saving;
+    # it can still be chosen, quoted on its own and priced.
+    unranked: frozenset[str] = frozenset()
 
     def withdrawn_in(self, region: str | None) -> date | None:
         """The first day the supplier no longer sold this product in

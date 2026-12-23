@@ -738,6 +738,10 @@ EXTRACTOR = SupplierExtractor(
             kind=c.kind,
             regions=c.regions,
             withdrawn=c.withdrawn,
+            # The listing: "Mega commercialise ses produits à Bruxelles
+            # uniquement aux clients professionnels ou par l'intermédiaire
+            # d'achats groupés".
+            unranked=frozenset({REGION_BRUSSELS}),
         )
         for c in _CONTRACTS
     ),

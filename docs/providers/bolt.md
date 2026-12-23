@@ -74,7 +74,11 @@ Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
 | `bolt_plenty_variable` | Bolt Plenty Variable | plenty | Plenty Variable | indexed (TTF) | 8,34 c€/kWh, 3,99 €/month |
 | `bolt_plenty_variable_online` | Bolt Plenty Variable Online | plenty_online | Plenty Variable Online | indexed (TTF) | 8,34 c€/kWh, 0,99 €/month |
 
-- Regions: flanders, wallonia and brussels for all six.
+- Regions: flanders, wallonia and brussels for all six, the cards printing
+  every region's rows. The listing shows Bolt Fixe, Bolt Variable, Bolt
+  Variable Online and Plenty Variable Online in Flanders alone (17 and 22
+  December 2026), so the ranking leaves those four out in Wallonia and
+  Brussels (`Contract.unranked`); a household on one is priced there.
 - The two fixed cards print the same price and tables. Plenty Fixe charges
   the lower platform fee and "vous devez détenir au moins une part de la
   coopérative de 250 euros auprès de Plenty Coop SC".

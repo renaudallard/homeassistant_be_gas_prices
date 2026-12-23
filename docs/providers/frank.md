@@ -57,7 +57,8 @@ Module: `custom_components/be_gas_prices/providers/frank.py`. Tests:
 
 - All open-ended ("contracten van onbepaalde duur"); the DSO table is Fluvius
   only. Slim "kan alleen afgesloten worden in combinatie met een 'SL'
-  elektriciteitscontract"; JN is "voor klanten met een digitale meter".
+  elektriciteitscontract", so the ranking leaves it out
+  (`Contract.unranked`); JN is "voor klanten met een digitale meter".
 - "June" is JN's name up to May 2025: same wording, the same formula
   (0,1010 x ... + 0,24) and the same 35 EUR cashback as the JN cards after it.
   JN's base went from 0,24 to 0,44 in April 2026. HV printed 8,50 EUR a

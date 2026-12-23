@@ -57,9 +57,8 @@ Plenty Variable Online) carry a version number instead:
 
     https://files.boltenergie.be/pricelists/var/<bolt|online|plenty|plenty_online>_res_ng_fr_<n>.pdf
 
-Bolt publishes a new version on no fixed schedule (in 2026 June, twice for
-Bolt Variable and Bolt Variable Online, then September and October, none in
-July or August) and keeps serving the old ones. A version is in force until
+Bolt publishes a new version on no fixed schedule and keeps serving the old
+ones. A version is in force until
 the next, so a variable card has no end date, and the card of a past month is
 the newest version whose title names that month or an earlier one. A
 contract keeps the formula of the card it was signed on: the general terms
@@ -87,16 +86,8 @@ pdfplumber sets each table value on its own line after its label, so
 :func:`_join_value_lines` puts every row back on one line before the shared
 readers run. What the cards print against the grid and the law (old
 Fluvius rows, ORES and RESA terms, one excise rate, the Brussels levy
-table) is read as printed, and listed in docs/providers/bolt.md.
-
-The current three-page card starts with April 2026. The fixed cards of
-January 2025 to March 2026 are an older two-page template, read apart
-(``_parse_older``); the January 2025 variable one checked is of that
-template too and is not read. The Flemish fixed cards of 2024 checked (June
-and December) name the Fluvius areas before the merger and are refused. The
-second June 2026 cards of Bolt Variable and Bolt Variable Online lack their
-Flanders rows and levy column: they read in Wallonia and Brussels and leave
-Flanders without a card that month.
+table) is read as printed, and listed in docs/providers/bolt.md with the
+cards of older layouts and which of them are read (``_parse_older``).
 """
 
 from __future__ import annotations
@@ -209,6 +200,12 @@ class _ContractDef:
     @property
     def kind(self) -> TariffKind:
         return "fixed" if self.folder == "fix" else "indexed"
+
+    @property
+    def unranked(self) -> frozenset[str]:
+        # Outside Flanders the listing shows these two Plenty products alone.
+        everywhere = self.slug in ("plenty_fix", "plenty")
+        return frozenset() if everywhere else frozenset({REGION_WALLONIA, REGION_BRUSSELS})
 
 
 _CONTRACTS: tuple[_ContractDef, ...] = (
@@ -987,7 +984,10 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
 EXTRACTOR = SupplierExtractor(
     id="bolt",
     label="Bolt",
-    contracts=tuple(Contract(id=c.contract_id, label=c.label, kind=c.kind) for c in _CONTRACTS),
+    contracts=tuple(
+        Contract(id=c.contract_id, label=c.label, kind=c.kind, unranked=c.unranked)
+        for c in _CONTRACTS
+    ),
     fetch=fetch,
     probe=probe,
     fetch_for_month=fetch_for_month,

@@ -247,8 +247,9 @@ def cheapest_first(quote: Quote) -> tuple[bool, float, str]:
 
 
 def candidates(region: str) -> list[tuple[SupplierExtractor, str]]:
-    """Every (supplier, contract) sold in ``region``, cheapest to fetch first.
-    The social tariff is not sold: only a protected household is on it."""
+    """Every (supplier, contract) any household can sign on in ``region``,
+    cheapest to fetch first. The social tariff is not sold: only a protected
+    household is on it."""
     pairs = [
         (extractor, contract.id)
         for extractor in all_extractors()
@@ -257,6 +258,7 @@ def candidates(region: str) -> list[tuple[SupplierExtractor, str]]:
         for contract in extractor.contracts
         if region in contract.regions
         and not contract.professional
+        and region not in contract.unranked
         and contract.withdrawn_in(region) is None
     ]
     return sorted(pairs, key=lambda pair: pair[0].sweep_cost_s)
