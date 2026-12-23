@@ -13,6 +13,7 @@ import pytest
 
 from custom_components.be_gas_prices import cwape
 from custom_components.be_gas_prices.const import DSO_ORES, DSO_RESA
+from custom_components.be_gas_prices.providers.base import SheetNetwork
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "cwape"
 _LISTING = (_FIXTURES / "documents.json").read_text(encoding="utf-8")
@@ -286,3 +287,20 @@ async def test_a_listing_that_does_not_answer_never_raises() -> None:
     session.asked.clear()
     await cwape.ensure_network(session, 2026, DSO_ORES)
     assert session.asked == [], "a listing that failed was asked again at once"
+
+
+def test_a_document_s_replaced_file_is_the_one_billed() -> None:
+    """The CWaPE put another file under a document already listed: both are
+    held, for the same days and under the same number."""
+    network = SheetNetwork(
+        t1_fixed=10.0,
+        t1_proportional=0.01,
+        t2_fixed=20.0,
+        t2_proportional=0.008,
+        metering_per_year=15.0,
+    )
+    first = cwape.GridNetwork(date(2027, 1, 1), date(2027, 12, 31), network, 6205)
+    replaced = cwape.GridNetwork(date(2027, 1, 1), date(2027, 12, 31), network, 6205)
+    assert cwape.valid_on([first, replaced], date(2027, 3, 1)) is replaced
+    later = cwape.GridNetwork(date(2027, 1, 1), date(2027, 12, 31), network, 6300)
+    assert cwape.valid_on([later, first, replaced], date(2027, 3, 1)) is later

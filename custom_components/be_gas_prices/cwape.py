@@ -149,12 +149,13 @@ def cached_network(day: date, dso: str, *, stand_in: bool = True) -> SheetNetwor
 def valid_on(held: Iterable[GridNetwork], day: date) -> GridNetwork | None:
     """The grid of ``held`` valid on ``day``, else the latest that began
     before it, or ``None``; of two that began the same day, the later
-    document."""
+    document, and of one document whose file was replaced, the file read
+    last."""
     started = [grid for grid in held if grid.valid_from <= day]
     valid = [grid for grid in started if day <= grid.valid_to]
     if not (valid or started):
         return None
-    return max(valid or started, key=lambda grid: (grid.valid_from, grid.revision))
+    return max(reversed(valid or started), key=lambda grid: (grid.valid_from, grid.revision))
 
 
 def _covers(dso: str, year: int) -> bool:
