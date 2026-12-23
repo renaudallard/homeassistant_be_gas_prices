@@ -148,6 +148,18 @@ Module: `custom_components/be_gas_prices/providers/frank.py`. Tests:
   61.9"). The column is found by its heading; dot decimals, the odd comma
   elsewhere in the table; M TTF RLP0N EOD EEX has been empty since June
   2024.
+- While the page has no value for the month just closed (October was still
+  its newest on 22 December 2026), OCTA+'s ZTP RLP M stands in for the
+  months after the newest, provisional (`add_stand_in`). Over the 25 months
+  both gave to October 2026 the two are within 0,02 EUR/MWh but for April
+  and May 2025 (35,0 and 35,2 at Frank, 35,27 and 33,75 at OCTA+). OCTA+ out
+  of reach leaves Frank's own values.
+- While the page has no value for the month just closed (October was still
+  its newest on 22 December 2026), OCTA+'s ZTP RLP M stands in for the
+  months after the newest, provisional (`add_stand_in`). Over the 25 months
+  both gave to October 2026 the two are within 0,02 EUR/MWh but for April
+  and May 2025 (35,0 and 35,2 at Frank, 35,27 and 33,75 at OCTA+). OCTA+ out
+  of reach leaves Frank's own values.
 - August 2026: Frank 61,9, EBEM's Argus ZTP-RPL 61,82, Engie's ZTPDAM
   61,537.
 

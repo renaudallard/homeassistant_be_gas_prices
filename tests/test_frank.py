@@ -36,6 +36,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from freezegun import freeze_time
 
+from custom_components.be_gas_prices.bill import IndexValue, index_for
 from custom_components.be_gas_prices.const import (
     DSO_FLUVIUS_ANTWERPEN,
     DSO_FLUVIUS_KEMPEN,
@@ -47,7 +48,7 @@ from custom_components.be_gas_prices.const import (
     TIER_T2,
     TIER_T3,
 )
-from custom_components.be_gas_prices.providers import frank
+from custom_components.be_gas_prices.providers import frank, octaplus
 from custom_components.be_gas_prices.providers._rates import IndexedRates
 from custom_components.be_gas_prices.providers.base import ExtractorError
 from custom_components.be_gas_prices.snapshot_codec import snapshot_from_json, snapshot_to_json
@@ -633,13 +634,48 @@ async def test_probe_is_the_newest_upload_time_and_the_running_month() -> None:
         assert await frank.probe(AsyncMock(), "frank_variable", REGION_FLANDERS) is None
 
 
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
 async def test_fetch_index_reads_the_terms_page() -> None:
-    with patch.object(
-        frank, "fetch_text", AsyncMock(return_value=fixture_page("frank", "voorwaarden_nl.html"))
-    ) as fetched:
+    """August is on the page in September: OCTA+ is not asked."""
+    with (
+        patch.object(
+            frank,
+            "fetch_text",
+            AsyncMock(return_value=fixture_page("frank", "voorwaarden_nl.html")),
+        ) as fetched,
+        patch.object(octaplus, "fetch_index", AsyncMock()) as lender,
+    ):
         table = await frank.fetch_index(AsyncMock())
     assert fetched.call_args.args[1] == "https://www.frankenergie.be/nl/voorwaarden"
     assert table["M ZTP RLP0N EOD EEX"]["2026-08"] == pytest.approx(61.9)
+    assert set(table) == {"M ZTP RLP0N EOD EEX"}
+    lender.assert_not_awaited()
+
+
+@pytest.mark.freeze_time("2026-11-15 10:00:00+01:00")
+async def test_months_frank_has_not_published_take_octaplus_s_value() -> None:
+    page = AsyncMock(return_value=fixture_page("frank", "voorwaarden_nl.html"))
+    lent = {"ZTP RLP M": {"2026-08": 61.899, "2026-09": 75.318, "2026-10": 87.893}}
+    with (
+        patch.object(frank, "fetch_text", page),
+        patch.object(octaplus, "fetch_index", AsyncMock(return_value=lent)),
+    ):
+        table = await frank.fetch_index(AsyncMock())
+    index = "M ZTP RLP0N EOD EEX"
+    assert index_for(table, index, "2026-08") == IndexValue(61.9, "2026-08")
+    assert index_for(table, index, "2026-10") == IndexValue(87.893, "2026-10", stand_in=True)
+
+
+@pytest.mark.parametrize("err", [ExtractorError("HTTP 503 fetching x"), ValueError("x")])
+@pytest.mark.freeze_time("2026-11-15 10:00:00+01:00")
+async def test_octaplus_out_of_reach_leaves_frank_s_own_values(err: Exception) -> None:
+    page = fixture_page("frank", "voorwaarden_nl.html")
+    with (
+        patch.object(frank, "fetch_text", AsyncMock(return_value=page)),
+        patch.object(octaplus, "fetch_index", AsyncMock(side_effect=err)),
+    ):
+        table = await frank.fetch_index(AsyncMock())
+    assert table == frank.parse_index_page(page)
 
 
 def test_the_terms_page_links_the_gas_tiers_sold() -> None:

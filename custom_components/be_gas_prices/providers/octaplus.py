@@ -131,7 +131,7 @@ _REGION_TO_CODE: dict[str, str] = {
 
 # The index the variable cards name in their formula. June 2026's Eco Flux
 # card alone names TTF RLP M, the TTF column of the same table.
-_INDEX = "ZTP RLP M"
+ZTP_INDEX = "ZTP RLP M"
 _TTF_INDEX = "TTF RLP M"
 
 
@@ -468,7 +468,7 @@ _PRICE_RE = re.compile(r"Coût du gaz \(c€/kWh\)\s+(\d+,\d+)")
 # Smart Variable's printed estimate too is its formula grossed up by 6%.
 # A figure printed with a decimal point is read whole, not cut at the point.
 _FORMULA_RE = re.compile(
-    rf"({_INDEX}|{_TTF_INDEX})\s*\*\s*(\d+(?:[.,]\d+)?)\s*([{SIGN_CHARS}])\s*(\d+(?:[.,]\d+)?)"
+    rf"({ZTP_INDEX}|{_TTF_INDEX})\s*\*\s*(\d+(?:[.,]\d+)?)\s*([{SIGN_CHARS}])\s*(\d+(?:[.,]\d+)?)"
 )
 # The unit of the formula, stated ahead of it since the August 2026 cards, "La
 # formule de prix est la suivante, en EUR/MWh HTVA :" and "en cEUR/kWh HTVA :"
@@ -494,7 +494,7 @@ def _energy(text: str, contract: _ContractDef) -> FixedRates | IndexedRates:
         )
     formula = _FORMULA_RE.search(text)
     if formula is None:
-        raise ExtractorError(f"OCTA+ {contract.contract_id}: {_INDEX} formula not found")
+        raise ExtractorError(f"OCTA+ {contract.contract_id}: {ZTP_INDEX} formula not found")
     stated = _UNIT_AHEAD_RE.search(text, max(0, formula.start() - 60), formula.start())
     stated = stated or _UNIT_AFTER_RE.match(text, formula.end())
     if stated is None:
@@ -585,7 +585,7 @@ def parse_older(
         energy = IndexedRates(
             factor=to_float(formula.group(1)) / 1000.0 * vat,
             base=parse_sign(formula.group(2)) * to_float(formula.group(3)) / 1000.0 * vat,
-            index=_INDEX,
+            index=ZTP_INDEX,
             price=to_float(price.group(1)) / 100.0,
             yearly_fixed_fee=to_float(fee.group(1)),
             formula=formula.group(0),
@@ -666,7 +666,7 @@ _INDEX_HEADER = "Periode TTF101 Mois TTF103 Trimestre TTF RLP Mois ZTP RLP Mois 
 _INDEX_ROW_RE = re.compile(
     r"^(\d{2})/(\d{4})((?:[ \t]+(?:\d+(?:,\d+)?|-)){1,5})[ \t]*$", re.MULTILINE
 )
-_COLUMNS_READ = {_TTF_INDEX: 2, _INDEX: 3}
+_COLUMNS_READ = {_TTF_INDEX: 2, ZTP_INDEX: 3}
 # The table carries no unit. The document states it once, in its opening
 # sentence: "La formule de prix du Gaz Naturel d'OCTA+ est basée sur les
 # indices (€/MWh HTVA) avec les définitions suivantes". The values are read
@@ -701,8 +701,8 @@ def parse_index(text: str) -> IndexTable:
         for name, column in _COLUMNS_READ.items():
             if column < len(row) and row[column] != "-":
                 table[name][f"{year}-{month}"] = to_float(row[column])
-    if not table[_INDEX]:
-        raise ExtractorError(f"OCTA+: no {_INDEX} values in the index table")
+    if not table[ZTP_INDEX]:
+        raise ExtractorError(f"OCTA+: no {ZTP_INDEX} values in the index table")
     return table
 
 

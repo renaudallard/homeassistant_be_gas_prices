@@ -69,6 +69,7 @@ contract signed on the card; see ``_with_waived_fee``.
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, replace
 from datetime import date
@@ -78,6 +79,7 @@ import aiohttp
 from homeassistant.util import dt as dt_util
 
 from ..const import REGION_FLANDERS
+from . import octaplus
 from ._network import (
     FLUVIUS_LABELS,
     METERING,
@@ -103,13 +105,15 @@ from ._parse import (
 from ._pdf import (
     MONTH_NAMES,
     NL_MONTHS,
+    error_text,
     fetch_pdf_text_layout,
     fetch_text,
+    guarded,
     parse_json,
     printed_vat_rate,
 )
 from ._rates import Contract, IndexedRates
-from ._validity import end_of_month, future_month, month_card
+from ._validity import end_of_month, future_month, last_closed_month, month_card
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -117,7 +121,10 @@ from .base import (
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    add_stand_in,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 _SANITY_URL = "https://8navd656.api.sanity.io/v2023-01-01/data/query/production-be"
 # Where the files of the project's dataset the query reads are served, which
@@ -611,8 +618,20 @@ def parse_index_page(page: str) -> IndexTable:
 
 
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
-    """Frank's published M ZTP RLP0N EOD EEX values."""
-    return parse_index_page(await fetch_text(session, _TERMS_URL))
+    """Frank's published M ZTP RLP0N EOD EEX values, and OCTA+'s ZTP RLP M
+    for the months after Frank's newest, as a stand-in (``add_stand_in``):
+    over November 2024 to October 2026 the two agreed within 0,02 EUR/MWh in
+    every month but April and May 2025. OCTA+ out of reach leaves Frank's
+    own values."""
+    table = parse_index_page(await fetch_text(session, _TERMS_URL))
+    if max(table[_INDEX]) < last_closed_month():
+        try:
+            lent = await guarded("OCTA+", octaplus.fetch_index(session))
+        except ExtractorError as err:
+            _LOGGER.debug("OCTA+'s index not read for Frank: %s", error_text(err))
+        else:
+            add_stand_in(table, _INDEX, lent[octaplus.ZTP_INDEX])
+    return table
 
 
 # The terms page links the card of every product Frank sells today, the gas

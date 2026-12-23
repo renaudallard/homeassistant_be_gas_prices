@@ -13,11 +13,13 @@ on Bolt's price list page, and so on
 kept in the entry's Store. A supplier's values are not used for another
 supplier's formula: publishers of "the same" hub disagree in the second
 decimal (ICIS Heren, EEX and Argus assess it independently) and an RLP
-weighting moves it again. The one exception is measured, not assumed:
+weighting moves it again. The exceptions are measured, not assumed:
 energie.be's TTF_RLP, which Trevion publishes within 0,05 EUR/MWh of it in
 every month both gave from December 2024 to September 2026, stands in for
 the months energie.be has not published yet, provisional until it has
-(`stand_in_name`, [energie.be](providers/energiebe.md)).
+(`stand_in_name`, [energie.be](providers/energiebe.md)). OCTA+'s ZTP RLP M
+does the same for [Frank](providers/frank.md), within 0,02 EUR/MWh of it in
+23 of the 25 months both gave.
 
 ## Calorific values (Atrias)
 

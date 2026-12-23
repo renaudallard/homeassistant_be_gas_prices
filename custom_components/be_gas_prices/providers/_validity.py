@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import calendar
 from collections.abc import Awaitable
-from datetime import date, datetime, tzinfo
+from datetime import date, datetime, timedelta, tzinfo
 from email.utils import parsedate_to_datetime
 
 from homeassistant.util import dt as dt_util
@@ -70,6 +70,13 @@ def future_month(year_month: date) -> bool:
     """
     today = dt_util.now().date()
     return (year_month.year, year_month.month) > (today.year, today.month)
+
+
+def last_closed_month() -> str:
+    """The month before today's in Home Assistant's zone, "2026-11": the
+    newest one an index weighted over its month can be known for."""
+    last = dt_util.now().date().replace(day=1) - timedelta(days=1)
+    return f"{last:%Y-%m}"
 
 
 async def card_or_none(load: Awaitable[SupplierSnapshot | None]) -> SupplierSnapshot | None:

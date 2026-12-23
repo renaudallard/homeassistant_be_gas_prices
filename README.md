@@ -69,8 +69,9 @@ this integration prices like any other.
   supplier itself publishes, not on another publisher's figure for "the
   same" market, and a month whose value is not out yet is priced at the
   latest one and marked provisional. Two exceptions, provisional as well:
-  energie.be, whose index Trevion publishes too, to the same figures, takes
-  Trevion's value for a month it has not published yet; and a contract on a
+  energie.be and Frank, whose indices Trevion and OCTA+ publish too, to the
+  same figures or within a few cents a MWh, take their values for a month
+  they have not published yet themselves; and a contract on a
   quarterly index (Luminus ComfyFlex, Eneco Flex signed before April 2023)
   takes each month's own mean until its quarter is over.
 - **The tier and the excise the way the bill applies them**: the distribution
