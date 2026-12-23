@@ -260,6 +260,8 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
         self.price_history_day: date | None = None
         self.price_history_since: date | None = None
         self.price_history_settings = self._settings_digest(CONF_GAS_METER)
+        # What the store files the rest under, taken here for the same reason.
+        self._stored_for = self._store_labels()
         self._periods = PeriodBilling(self._months)
         self.unpriced_periods: list[str] = []
         # Those of them that supplied part of the running month.

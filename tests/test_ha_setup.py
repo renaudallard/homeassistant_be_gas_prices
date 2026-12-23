@@ -5442,3 +5442,47 @@ async def test_the_wait_for_the_archive_ends_the_failures_before_it(
         await coordinator.async_force_refresh(wait=True)
     assert coordinator.failures == 0
     assert coordinator.card_read_by_ocr
+
+
+@pytest.mark.freeze_time("2026-12-10 10:00:00+01:00")
+async def test_a_station_corrected_during_setup_reads_its_own_values(
+    hass: HomeAssistant, fetch: AsyncMock
+) -> None:
+    """The setup under way holds the old station's values and stores them:
+    under the old station, so the reload the edit schedules reads the new
+    one's."""
+    old, new = (
+        calorific.Station(ean=f"54144900000000000{n}", name=name)
+        for n, name in ((1, "Old"), (2, "New"))
+    )
+    data = {**DATA, CONF_CONVERSION_MODE: CONVERSION_STATION, CONF_STATION: old.ean}
+    snapshot = fetch.return_value
+    gate, waiting = asyncio.Event(), asyncio.Event()
+    gate.set()
+
+    async def slow(*_args: Any) -> Any:
+        if not gate.is_set():
+            waiting.set()
+            await gate.wait()
+        return snapshot
+
+    fetch.side_effect = slow
+    with (
+        patch.object(calorific, "build_ssl_context", lambda: None),
+        patch.object(calorific, "subscription_key", AsyncMock(return_value="k")),
+        patch.object(calorific, "list_months", AsyncMock(return_value={"2026-11": "x"})),
+        patch.object(calorific, "fetch_month", AsyncMock(return_value={old: 11.0, new: 11.5})),
+    ):
+        entry = await _setup(hass, data)
+        assert set(entry.runtime_data._gcv.values()) == {11.0}
+        gate.clear()
+        reload = hass.async_create_task(hass.config_entries.async_reload(entry.entry_id))
+        await waiting.wait()
+        hass.config_entries.async_update_entry(entry, data={**data, CONF_STATION: new.ean})
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+        gate.set()
+        await reload
+        await hass.async_block_till_done(wait_background_tasks=True)
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert set(entry.runtime_data._gcv.values()) == {11.5}

@@ -98,6 +98,7 @@ class _StoreMixin:
     price_history_day: date | None
     price_history_since: date | None
     price_history_settings: str
+    _stored_for: dict[str, Any]
     extractor: SupplierExtractor
     hass: HomeAssistant
     household: Household | None
@@ -158,7 +159,7 @@ class _StoreMixin:
         # there, the first tick after a restart does not delete a Repairs
         # card the user ignored for the next to raise it afresh, and setup
         # retries with no card raise it at all.
-        if restored or blob.get("failures_for") == self._card_key():
+        if restored or blob.get("failures_for") == self._stored_for["card"]:
             failures = blob.get("failures")
             self._failures = failures if isinstance(failures, int) else 0
             unreachable = blob.get("unreachable")
@@ -197,7 +198,7 @@ class _StoreMixin:
         law_archive.restore(blob.get("law_archive"))
         network_archive.restore(blob.get("network_archive"))
         gcv = blob.get("gcv")
-        if isinstance(gcv, dict) and gcv.get("station") == self._data.get(CONF_STATION):
+        if isinstance(gcv, dict) and gcv.get("station") == self._stored_for["station"]:
             self._gcv = {
                 str(k): number
                 for k, v in (gcv.get("values") or {}).items()
@@ -219,7 +220,7 @@ class _StoreMixin:
         if (
             ranking is not None
             and ranking.own == (self.extractor.id, self.contract)
-            and blob.get("ranking_for") == self._settings_digest()
+            and blob.get("ranking_for") == self._stored_for["settings"]
         ):
             self.daily_ranking = ranking
 
@@ -237,10 +238,10 @@ class _StoreMixin:
             "failing_since": None if since is None else since.isoformat(),
             "unreadable": self.card_unreadable,
             "missing": self.card_missing,
-            "failures_for": self._card_key(),
+            "failures_for": self._stored_for["card"],
             "index": self._index_table,
             "index_supplier": self.extractor.id,
-            "gcv": {"station": self._data.get(CONF_STATION), "values": self._gcv},
+            "gcv": {"station": self._stored_for["station"], "values": self._gcv},
             "excise_law": excise_law.held_table(),
             "excise_law_protected": excise_law.protected_held_table(),
             "excise_law_contribution": excise_law.contribution_held_table(),
@@ -256,7 +257,7 @@ class _StoreMixin:
             "cost_backfill": self.cost_backfill_stamp,
             "price_history": self._price_history_blob(),
             "ranking": None if self.daily_ranking is None else self.daily_ranking.to_json(),
-            "ranking_for": self._settings_digest(),
+            "ranking_for": self._stored_for["settings"],
             "held": self._held,
         }
         if self._sheet_dsos(dt_util.now().date()):
@@ -295,10 +296,17 @@ class _StoreMixin:
             "months": dict(self.price_history),
         }
 
-    def _card_key(self) -> list[str]:
-        """The supplier, contract and region the card is fetched for: what
-        the stored count of failed fetches belongs to."""
-        return [self.extractor.id, self.contract, self.region]
+    def _store_labels(self) -> dict[str, Any]:
+        """The settings what the store holds belongs to: the reception
+        station of the calorific values, the supplier, contract and region
+        of the count of failed fetches, and all of them for the ranking. An
+        edit saved while the entry sets up reloads it only afterwards, and
+        what it read until then was read for the settings before."""
+        return {
+            "station": self._data.get(CONF_STATION),
+            "card": [self.extractor.id, self.contract, self.region],
+            "settings": self._settings_digest(),
+        }
 
     def _settings_digest(self, *skip: str) -> str:
         """The entry's settings, digested, less those named in ``skip``: what
