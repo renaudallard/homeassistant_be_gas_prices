@@ -287,14 +287,18 @@ _OSP_ORDER = (
 )
 
 
-def osp_table(amounts: Sequence[float], *, supplier: str) -> dict[str, float]:
+def osp_table(
+    amounts: Sequence[float], *, supplier: str, rows: int = len(_OSP_ORDER)
+) -> dict[str, float]:
     """The Brussels per-meter levy, in EUR/year, from its amounts in row order.
 
-    Eight amounts is a card that leaves out the open-ended caliber above
-    160 m3/h. The amounts must rise with the caliber, which is what catches
-    a footnote digit or a caliber read as an amount.
+    A supplier that leaves out the open-ended caliber above 160 m3/h prints
+    eight ``rows``. One fewer than it prints is a row not read, and every
+    caliber after it would take the amount of the next. The amounts must
+    rise with the caliber, which is what catches a footnote digit or a
+    caliber read as an amount.
     """
-    if len(amounts) not in (len(_OSP_ORDER) - 1, len(_OSP_ORDER)):
+    if len(amounts) != rows:
         raise ExtractorError(f"{supplier}: Brussels levy table has {len(amounts)} rows")
     if any(later <= earlier for earlier, later in pairwise(amounts)):
         raise ExtractorError(f"{supplier}: Brussels levy amounts do not rise with the caliber")

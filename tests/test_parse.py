@@ -41,6 +41,7 @@ from custom_components.be_gas_prices.providers import _parse, dots
 from custom_components.be_gas_prices.providers._network import (
     FLUVIUS_LABELS,
     ORES_LABELS,
+    osp_table,
     read_dsos,
 )
 from custom_components.be_gas_prices.providers._parse import (
@@ -293,3 +294,13 @@ def test_a_table_is_split_once_and_likened_in_full_only_where_a_row_may_win(
     assert list(dsos) == [DSO_FLUVIUS_ANTWERPEN]
     assert len(split) == 3000
     assert len(likened) <= len(FLUVIUS_LABELS)
+
+
+def test_a_brussels_levy_row_not_read_is_refused() -> None:
+    """Every larger caliber took the amount of the next, unsaid."""
+    amounts = [3.56, 12.59, 30.4, 60.0, 100.0, 200.0, 376.0, 522.79, 900.0]
+    assert len(osp_table(amounts, supplier="Acme")) == 9
+    for lost in range(9):
+        with pytest.raises(ExtractorError, match="has 8 rows"):
+            osp_table(amounts[:lost] + amounts[lost + 1 :], supplier="Acme")
+    assert len(osp_table(amounts[:8], supplier="Acme", rows=8)) == 8

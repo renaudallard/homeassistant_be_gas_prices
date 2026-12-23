@@ -794,7 +794,7 @@ def _osp(text: str) -> dict[str, float]:
     end = text.find("Informations sur les éléments", start)
     block = text[start:] if end < 0 else text[start:end]
     amounts = [to_float(value) for value in _OSP_ROW_RE.findall(block)]
-    return osp_table(amounts, supplier="Bolt")
+    return osp_table(amounts, supplier="Bolt", rows=8)
 
 
 # ---- the older template ----------------------------------------------------
