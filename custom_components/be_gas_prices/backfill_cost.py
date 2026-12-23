@@ -197,7 +197,7 @@ async def _import_cost_rows(
 
     The rows the live compile wrote are moved onto the imported total by the
     recorder: an adjustment queued ahead of the import shifts the total of
-    every row from the reset by what lies between the two, five-minute and
+    every row of the cycle by what lies between the two, five-minute and
     hourly alike, and the import then writes its hours over the live ones. A
     row compiled before the adjustment reaches the queue is shifted with the
     rest, and one compiled after it carries on from a shifted one. Read and
@@ -233,8 +233,10 @@ async def _import_cost_rows(
     # One join at a time, each read once the one before it is written: the
     # shift is what the reads found between the two totals, and two joins
     # that read before either wrote, a tick's and a service call's, moved the
-    # live rows twice.
+    # live rows twice. A join cancelled by a reload lets go of the lock with
+    # its shift still queued, so the queue is waited out before the reads too.
     async with hass.data.setdefault(_JOIN_LOCKS, {}).setdefault(sid, asyncio.Lock()):
+        await instance.async_block_till_done()
         base = await _total_before(hass, sid, totals[0][0])
         if base is None:
             return False
@@ -258,7 +260,10 @@ async def _import_cost_rows(
         # every run after the first.
         shift = round(base - (total - state), 4)
         if shift:
-            instance.async_adjust_statistics(sid, reset, shift, "EUR")
+            # From the first hour written, not the reset: the recorder takes
+            # the hour a start lies in, which in a zone off the hour is the
+            # row ``base`` was read from.
+            instance.async_adjust_statistics(sid, totals[0][0], shift, "EUR")
         instance.async_import_statistics(metadata, rows, Statistics)
         await instance.async_block_till_done()
     return True

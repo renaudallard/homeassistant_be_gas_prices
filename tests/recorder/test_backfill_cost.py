@@ -382,6 +382,69 @@ async def test_two_joins_at_once_move_the_live_rows_once(
     assert [r[2] for r in rows[1:]] == pytest.approx([0.1, 0.3, 0.1]), rows
 
 
+async def test_a_join_cancelled_with_its_shift_queued_moves_the_live_rows_once(
+    recorder_mock: Any, hass: HomeAssistant, freezer: Any
+) -> None:
+    """An edit of the settings reloads the entry while the recorder is
+    still busy: the run is cancelled, what it queued stays, and the next
+    one reads the rows only once they are moved."""
+    await _sensor(hass)
+    h = datetime(2026, 10, 10, 8, tzinfo=UTC)
+    await _live(hass, freezer, h + timedelta(hours=2, minutes=1), 500.2, OLD)
+    await _live(hass, freezer, h + timedelta(hours=2, minutes=56), 500.3, OLD)
+    totals = [(h, 499.9), (h + timedelta(hours=1), 500.0)]
+    instance = get_instance(hass)
+    gate = threading.Event()
+    queued = asyncio.Event()
+    adjust = instance.async_adjust_statistics
+
+    def held(*args: Any) -> None:
+        # The recorder falls behind just as the shift is queued.
+        instance.queue_task(_Held(gate))
+        adjust(*args)
+        queued.set()
+
+    opener = threading.Timer(0.5, gate.set)
+    try:
+        with patch.object(instance, "async_adjust_statistics", held):
+            first = hass.async_create_task(_import_cost_rows(hass, SID, totals, OLD))
+            await asyncio.wait_for(queued.wait(), 10)
+            first.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await first
+        opener.start()
+        assert await _import_cost_rows(hass, SID, totals, OLD)
+    finally:
+        opener.cancel()
+        gate.set()
+    await async_wait_recording_done(hass)
+    await _live(hass, freezer, h + timedelta(hours=3, minutes=56), 500.4, OLD)
+    rows = await hass.async_add_executor_job(_rows, hass, h)
+    assert [r[1] for r in rows] == pytest.approx([499.9, 500.0, 500.3, 500.4]), rows
+
+
+async def test_the_total_before_the_window_stays_in_a_zone_off_the_hour(
+    recorder_mock: Any, hass: HomeAssistant, freezer: Any
+) -> None:
+    """Local midnight is on the half hour in Kolkata: the row of the hour
+    it lies in is the total the window's rows continue, and is not moved
+    with them."""
+    await _sensor(hass)
+    await hass.config.async_set_time_zone("Asia/Kolkata")
+    before = datetime(2025, 12, 31, 18, tzinfo=UTC)
+    reset = before + timedelta(minutes=30)
+    await _live(hass, freezer, before - timedelta(minutes=4), 700.0, reset - timedelta(days=365))
+    await _live(hass, freezer, before + timedelta(minutes=56), 0.2, reset)
+    first = before + timedelta(hours=1)
+    await _live(hass, freezer, first + timedelta(minutes=56), 0.6, reset)
+    held = await hass.async_add_executor_job(_rows, hass, before)
+    await _import_cost_rows(hass, SID, [(first, 40.6)], reset)
+    await async_wait_recording_done(hass)
+    rows = await hass.async_add_executor_job(_rows, hass, before)
+    assert rows[0][1] == held[0][1]
+    assert rows[1][1] == pytest.approx(held[0][1] + 40.6)
+
+
 async def test_nothing_is_imported_when_the_recorder_does_not_answer(
     recorder_mock: Any, hass: HomeAssistant
 ) -> None:
