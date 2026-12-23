@@ -5414,3 +5414,31 @@ async def test_a_wrong_file_taken_back_ends_its_repairs_card(
     assert coordinator.failures == 0 and coordinator.last_error == ""
     assert not coordinator.card_missing
     assert issues.async_get_issue(DOMAIN, f"{kind}_{entry.entry_id}") is None
+
+
+@pytest.mark.freeze_time("2026-10-01 08:00:00+02:00")
+async def test_the_wait_for_the_archive_ends_the_failures_before_it(
+    hass: HomeAssistant, fetch: AsyncMock
+) -> None:
+    """October's card is not up at first, then goes up as an image: the
+    entry waits for the archive's reading, and nothing has failed any more."""
+    card = fetch.return_value
+    fetch.side_effect = CardNotReadableError("card has no text layer")
+
+    async def row(_session: Any, _supplier: str, _contract: str, _region: str, month: str) -> Any:
+        return (card, True) if month == "2026-09" else None
+
+    with (
+        patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", row),
+        patch("custom_components.be_gas_prices.coordinator_card.fetch_archived_row", row),
+    ):
+        entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+        coordinator = entry.runtime_data
+        fetch.side_effect = ExtractorError("Ecofix: price block not found")
+        for _ in range(3):
+            await coordinator.async_force_refresh(wait=True)
+        assert coordinator.failures == 3
+        fetch.side_effect = CardNotReadableError("card has no text layer")
+        await coordinator.async_force_refresh(wait=True)
+    assert coordinator.failures == 0
+    assert coordinator.card_read_by_ocr

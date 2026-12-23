@@ -243,6 +243,8 @@ class _CardMixin:
                 # once a day, so this is a wait, not an unreadable card.
                 self.card_unreadable = False
                 self.card_read_by_ocr = True
+                # A card served, so any failure to find one before it is over.
+                self._failures = 0
                 self._fetch_failed(str(err), transient=True, reached=True)
             else:
                 self.card_unreadable = True
