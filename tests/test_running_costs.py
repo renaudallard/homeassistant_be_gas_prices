@@ -163,8 +163,7 @@ def test_a_variable_price_set_by_a_formula_is_provisional() -> None:
 def test_a_variable_contract_is_billed_on_the_card_of_the_month() -> None:
     """The supplier sets a variable price every month, so a contract signed
     in August is billed at September's price in September."""
-    august, september = _sparki("augustus").energy, _sparki("september").energy
-    assert august.price != september.price
+    august, september = VariableRates(price=0.0702), VariableRates(price=0.0779)
     assert contract_leg(september, august, {}, VAT_RATE_REDUCED) is september
 
 
