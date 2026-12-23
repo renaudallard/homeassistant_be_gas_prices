@@ -176,7 +176,7 @@ from ._network import (
     require_region,
     signing_dsos,
 )
-from ._parse import NUMBER_START, QUOTE_RE, elements, fold_accents, require_contract, to_float
+from ._parse import QUOTE_RE, elements, fold_accents, require_contract, to_float
 from ._pdf import (
     MONTH_NAMES,
     fetch_pdf_text_layout,
@@ -805,8 +805,10 @@ _ENERGY_RE = re.compile(
     r"(?:Fossiel gas|Gaz fossile)\s*[–-]\s*(variabel|variable|vast|fixe)\s+(\d+ ?,\d+)\s*€cent/kWh"
 )
 _FEE_RE = re.compile(r"(?:Vaste vergoeding|Frais fixes)\s+(\d+(?:,\d+)?)\s*€/(?:jaar|an)")
+# From the word the cards print before it, so that a figure laid out in two
+# pieces ("1 ,02") or with a point is not read from its middle.
 _FORMULA_RE = re.compile(
-    NUMBER_START + r"(\d+(?:,\d+)?)\s*x\s*ZTP-RLP-M\s*\+\s*(\d+(?:,\d+)?)\s*EUR/MWh"
+    r"formule(?: suivante)?\s*:\s*(\d+ ?,\d+)\s*x\s*ZTP-RLP-M\s*\+\s*(\d+(?: ?,\d+)?)\s*EUR/MWh"
 )
 
 
@@ -834,7 +836,7 @@ def _energy(text: str, contract: _ContractDef, vat: float) -> FixedRates | Index
         index=_INDEX,
         price=price,
         yearly_fixed_fee=to_float(fee.group(1)),
-        formula=formula.group(0),
+        formula=text[formula.start(1) : formula.end()],
     )
 
 

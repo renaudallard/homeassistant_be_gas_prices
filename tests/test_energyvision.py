@@ -1518,3 +1518,22 @@ def test_a_card_printing_another_product_or_region_is_refused(
     product or region it would bill that card's figures."""
     with pytest.raises(ExtractorError, match="EnergyVision: the card is"):
         energyvision.parse_snapshot(contract, region, _card(name))
+
+
+@pytest.mark.parametrize(
+    ("printed", "factor"),
+    [("1,02 x", 1.02), ("1 ,02 x", 1.02), ("1.02 x", None), ("1, 02 x", None)],
+)
+def test_a_formula_s_factor_is_not_read_from_its_middle(printed: str, factor: float | None) -> None:
+    """The Walloon fixed card of December 2026 lays its price out as
+    "8 ,50"; a factor so printed read as 2, or 02."""
+    text = _card("EV-0926-GSG-nl.pdf")
+    assert "1,02 x ZTP-RLP-M" in text
+    text = text.replace("1,02 x ZTP-RLP-M", f"{printed} ZTP-RLP-M")
+    if factor is None:
+        with pytest.raises(ExtractorError, match="formula"):
+            energyvision.parse_snapshot(_GSG, REGION_FLANDERS, text)
+        return
+    energy = energyvision.parse_snapshot(_GSG, REGION_FLANDERS, text).energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.factor == pytest.approx(factor * 1.06 / 1000)
