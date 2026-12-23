@@ -261,7 +261,8 @@ in.
   statistics from a start date (default: the start of the year's window) to
   the newest hour the recorder has compiled, which after a restart can be
   hours behind the clock until its catch-up runs, never before the last recorded
-  change of contract, whatever its year: the hours before it were the
+  change of contract, whatever its year, nor before a contract start date
+  of 1 January or of an earlier year: the hours before it were the
   earlier contract's. A month before the year's window is priced on
   its own card only, fetched for the occasion, and skipped where none is
   found. A start date before 1 January of last year is refused, the index

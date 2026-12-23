@@ -61,6 +61,7 @@ from custom_components.be_gas_prices.const import (
     CONF_ANNUAL_CONSUMPTION_KWH,
     CONF_CARD_ARCHIVE,
     CONF_CONTRACT,
+    CONF_CONTRACT_START_DATE,
     CONF_CONVERSION_FACTOR,
     CONF_CONVERSION_MODE,
     CONF_DSO,
@@ -877,9 +878,32 @@ async def test_the_price_history_stops_at_a_recorded_switch(
     }
     entry = await _setup_entry(hass, extra={CONF_PREVIOUS_CONTRACTS: [earlier]})
     coordinator = entry.runtime_data
-    assert coordinator.switch_day() == date(2026, 9, 15)
+    assert coordinator.contract_day() == date(2026, 9, 15)
     counts = await backfill_prices(hass, coordinator, date(2026, 9, 14))
     assert counts["sensor.engie_flow_current_price"] == 10
+
+
+@pytest.mark.freeze_time("2026-01-02 01:30:00+01:00")
+@pytest.mark.parametrize(("began", "hours"), [("2026-01-01", 25), ("2026-01-02", 49)])
+async def test_the_price_history_stops_at_a_contract_of_1_january(
+    recorder_mock: Any,
+    hass: HomeAssistant,
+    enable_custom_integrations: None,
+    began: str,
+    hours: int,
+) -> None:
+    """No change is recorded on 1 January, and only the start date says the
+    year before was another contract's. One of a later day leaves the days
+    before it to the current contract, as the year's cost does."""
+    await _zone(hass)
+    december = replace(_card(), publication_label="2025-12", valid_until=date(2025, 12, 31))
+    entry = await _setup_entry(
+        hass,
+        fetch_for_month=AsyncMock(return_value=december),
+        extra={CONF_CONTRACT_START_DATE: began},
+    )
+    counts = await backfill_prices(hass, entry.runtime_data, date(2025, 12, 31))
+    assert counts["sensor.engie_flow_current_price"] == hours
 
 
 @pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
@@ -897,7 +921,7 @@ async def test_the_price_history_stops_at_a_switch_recorded_last_year(
         "until": "2025-11-14",
     }
     entry = await _setup_entry(hass, extra={CONF_PREVIOUS_CONTRACTS: [earlier]})
-    assert entry.runtime_data.switch_day() == date(2025, 11, 15)
+    assert entry.runtime_data.contract_day() == date(2025, 11, 15)
 
 
 @pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")

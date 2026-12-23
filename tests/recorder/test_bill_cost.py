@@ -341,12 +341,12 @@ async def test_days_that_cannot_be_priced_are_refused(
     assert (await _cost(hass, entry.entry_id, "2024-01-01", "2024-01-31"))["kwh"] == 0.0
 
     with (
-        patch.object(coordinator, "switch_day", return_value=date(2026, 7, 15)),
+        patch.object(coordinator, "contract_day", return_value=date(2026, 7, 15)),
         pytest.raises(ServiceValidationError) as err,
     ):
         await _cost(hass, entry.entry_id, "2026-07-14", "2026-07-31")
     assert err.value.translation_key == "window_before_switch"
-    with patch.object(coordinator, "switch_day", return_value=date(2026, 7, 15)):
+    with patch.object(coordinator, "contract_day", return_value=date(2026, 7, 15)):
         await _cost(hass, entry.entry_id, "2026-07-15", "2026-07-31")
 
     with pytest.raises(ServiceValidationError) as err:

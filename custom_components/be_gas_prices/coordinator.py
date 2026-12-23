@@ -89,10 +89,10 @@ from .const import (
 )
 from .contract_periods import (
     PeriodBilling,
+    contract_day,
     current_period_start,
     parse_date,
     periods_this_year,
-    switch_day,
 )
 from .coordinator_card import _CardMixin
 from .coordinator_data import CoordinatorData
@@ -328,10 +328,10 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
             for period, _first, _last in periods_this_year(self._data, today)
         )
 
-    def switch_day(self) -> date | None:
-        """The day the current contract took over from the last one recorded
-        at a switch, whatever its year, None when none is recorded."""
-        return switch_day(self._data)
+    def contract_day(self) -> date | None:
+        """The first day the current contract supplied, whatever its year,
+        None when the entry names none."""
+        return contract_day(self._data)
 
     # ---- the tick -------------------------------------------------------------
 

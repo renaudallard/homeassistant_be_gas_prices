@@ -76,9 +76,9 @@ def check_months(coordinator: GasCoordinator, start: date, end: date, today: dat
     latest = _months_after(month_key(today), MONTHS_AHEAD)
     if month_key(end) > latest:
         raise _invalid("rate_end_too_late", latest=latest)
-    switched = coordinator.switch_day()
-    if switched is not None and start < switched:
-        raise _invalid("window_before_switch", switched=switched.isoformat())
+    began = coordinator.contract_day()
+    if began is not None and start < began:
+        raise _invalid("window_before_switch", switched=began.isoformat())
 
 
 async def energy_rates(

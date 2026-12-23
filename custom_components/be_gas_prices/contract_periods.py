@@ -234,6 +234,15 @@ def switch_day(data: Mapping[str, Any]) -> date | None:
     return date.fromisoformat(str(periods[-1]["until"])) + timedelta(days=1)
 
 
+def contract_day(data: Mapping[str, Any]) -> date | None:
+    """The first day the current contract supplied: its start date, or the
+    last change recorded where the entry names no later one. A contract
+    that took over on 1 January has the date alone, no change being
+    recorded on that day. None where the entry names neither."""
+    days = (switch_day(data), parse_date(data.get(CONF_CONTRACT_START_DATE)))
+    return max((day for day in days if day is not None), default=None)
+
+
 def drop_contract_terms(data: dict[str, Any], today: date) -> None:
     """Leave out of ``data`` what its contract was signed on or typed
     from, for another supplier's or region's contract, which shares none of

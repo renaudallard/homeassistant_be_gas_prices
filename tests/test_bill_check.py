@@ -66,6 +66,7 @@ from custom_components.be_gas_prices.const import (
     CONF_BILL_ENTITY,
     CONF_CARD_ARCHIVE,
     CONF_CONTRACT,
+    CONF_CONTRACT_START_DATE,
     CONF_CONVERSION_FACTOR,
     CONF_CONVERSION_MODE,
     CONF_DSO,
@@ -554,25 +555,34 @@ async def test_the_signing_card_not_read_leaves_its_lines_out(hass: HomeAssistan
 @pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")
 async def test_the_comparison_quotes_the_contract_at_its_index(hass: HomeAssistant) -> None:
     """The comparisons quote the contract on the October 2022 card's
-    TTFDAW-RLP formula at the newest quarter Eneco published, as the running
-    costs bill it, rather than at the 21,84 c€/kWh that card printed."""
+    TTFDAW-RLP formula at October's own mean, as the running costs bill the
+    quarter not over yet, rather than at the 21,84 c€/kWh that card
+    printed."""
     entry = await _setup(hass, DATA)
     own = entry.runtime_data.own_contract()
     signed = _signed().energy
     leg = None if own is None else own.card.energy
     assert isinstance(signed, IndexedRates) and isinstance(leg, IndexedRates)
     assert leg.index == "TTFDAW-RLP"
-    assert leg.price == pytest.approx(signed.at((await _fetched_index())["TTFDAW-RLP"]["2026-09"]))
+    assert leg.price == pytest.approx(
+        signed.at((await _fetched_index())["TTFDAW-RLP-M"]["2026-10"])
+    )
     assert leg.price < signed.price / 2
 
 
 @pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")
-async def test_the_months_before_a_switch_are_not_checked(hass: HomeAssistant) -> None:
-    """A switch recorded on 1 July 2025: the bill's first half was billed
-    under the earlier contract, so its lines, and the year's, are not held
-    against this contract's cards, nor are those months' cards fetched."""
+@pytest.mark.parametrize("recorded", [True, False])
+async def test_the_months_before_a_switch_are_not_checked(
+    hass: HomeAssistant, recorded: bool
+) -> None:
+    """A switch recorded on 1 July 2025, or a start date of that day alone,
+    all a contract of 1 January has: the bill's first half was billed under
+    the earlier contract, so its lines, and the year's, are not held against
+    this contract's cards, nor are those months' cards fetched."""
     hass.states.async_set(_BILL_ENTITY, "2000.00", _attributes(BILL))
-    data = {**record_switch(dict(DATA), date(2025, 7, 1)), CONF_TARIFF_CARD_DATE: "2022-10-01"}
+    data = {**DATA, CONF_CONTRACT_START_DATE: "2025-07-01"}
+    if recorded:
+        data = {**record_switch(dict(DATA), date(2025, 7, 1)), CONF_TARIFF_CARD_DATE: "2022-10-01"}
     entry = await _setup(hass, data)
     coordinator = entry.runtime_data
     entity = _check_entity(hass, entry)

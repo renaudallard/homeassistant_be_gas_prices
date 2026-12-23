@@ -54,7 +54,7 @@ from homeassistant.util import dt as dt_util
 from . import network_sheet
 from .bill import month_key
 from .const import CONF_DSO, DOMAIN
-from .contract_periods import published_months
+from .contract_periods import published_months, switch_day
 from .coordinator import GasCoordinator
 from .gas_meter import compiled
 from .pricing import PriceBreakdown
@@ -181,12 +181,16 @@ async def backfill_prices(
     )
     from homeassistant.components.recorder.statistics import async_import_statistics
 
-    switched = coordinator.switch_day()
-    if switched is not None and start < switched:
+    began = coordinator.contract_day()
+    if began is not None and began > date(dt_util.now().year, 1, 1):
+        # A start date of this year without a change recorded leaves the days
+        # before it to the current contract, as the year's cost does.
+        began = switch_day(coordinator._data)
+    if began is not None and start < began:
         # The hours before were an earlier contract's, this year's or last,
         # which the price sensors showed then and which this, pricing the
         # current contract, would overwrite.
-        start = switched
+        start = began
     entry_id = coordinator.entry.entry_id
     ids = {key: _statistic_id(hass, entry_id, key) for key, _unit in _SERIES}
     present = {key: sid for key, sid in ids.items() if sid is not None and compiled(hass, sid)}

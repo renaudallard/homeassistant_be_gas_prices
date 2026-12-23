@@ -111,9 +111,9 @@ def check_window(coordinator: GasCoordinator, start: date, end: date, today: dat
     earliest = earliest_bill_day(today)
     if start < earliest:
         raise _invalid("bill_start_too_early", earliest=earliest.isoformat())
-    switched = coordinator.switch_day()
-    if switched is not None and start < switched:
-        raise _invalid("window_before_switch", switched=switched.isoformat())
+    began = coordinator.contract_day()
+    if began is not None and start < began:
+        raise _invalid("window_before_switch", switched=began.isoformat())
 
 
 def signing_month_not_read(coordinator: _InputsMixin, due: date) -> str | None:

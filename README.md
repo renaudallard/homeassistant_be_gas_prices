@@ -727,13 +727,13 @@ data:
 service: be_gas_prices.bill_cost         # what the meter's gas over closed days cost, priced here
 data:
   entry_id: 01H...
-  start: "2025-01-06"                    # the first day billed; never before 1 January two years back, nor the last change of contract
+  start: "2025-01-06"                    # the first day billed; never before 1 January two years back, nor the day the contract began
   end: "2025-12-16"                      # the last day billed, before today
 
 service: be_gas_prices.energy_rate       # the energy price of each month, to project a bill with
 data:
   entry_id: 01H...
-  start: "2025-12-17"                    # a day in the first month; never before 1 January two years back, nor the last change of contract
+  start: "2025-12-17"                    # a day in the first month; never before 1 January two years back, nor the day the contract began
   end: "2027-01-15"                      # a day in the last month, at most 14 months after this one
 ```
 

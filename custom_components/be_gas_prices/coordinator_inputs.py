@@ -75,12 +75,12 @@ from .const import (
 from .contract_periods import (
     belgian_today,
     card_key_due,
+    contract_day,
     last_month_sold,
     parse_date,
     published_months,
     signing_keys,
     signing_keys_due,
-    switch_day,
 )
 from .coordinator_data import Conversion
 from .gas_meter import MeterKind
@@ -378,10 +378,10 @@ class _InputsMixin:
         if period is None:
             return []
         due = belgian_today()
-        # The months before a switch recorded were billed on an earlier
-        # contract, which the check does not price.
-        switched = switch_day(self._data)
-        first = "" if switched is None else month_key(switched)
+        # The months before the contract began were billed on an earlier
+        # one, which the check does not price.
+        began = contract_day(self._data)
+        first = "" if began is None else month_key(began)
         months = [m for m in months_between(*period) if card_key_due(m, due) and m >= first]
         return published_months(months, self.extractor, self.contract, self.region)[-BILL_MONTHS:]
 
@@ -426,5 +426,5 @@ class _InputsMixin:
         return check_bill(
             attributes,
             lambda month: self._bill_rates(month, signing_not_read),
-            switch_day(self._data),
+            contract_day(self._data),
         )

@@ -203,7 +203,7 @@ async def test_months_that_cannot_be_priced_are_refused(
     assert len(got["months"]) == 47
 
     with (
-        patch.object(coordinator, "switch_day", return_value=date(2026, 7, 15)),
+        patch.object(coordinator, "contract_day", return_value=date(2026, 7, 15)),
         pytest.raises(ServiceValidationError) as err,
     ):
         await _rates(hass, entry.entry_id, "2026-07-14", "2026-07-31")
