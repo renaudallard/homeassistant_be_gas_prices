@@ -74,6 +74,12 @@ def _figure(value: Any) -> float:
 _MAX_WAIVED_MONTHS = 99
 
 
+def _formula(value: Any) -> str | None:
+    if value is not None and not isinstance(value, str):
+        raise SnapshotDecodeError("a formula that is no text")
+    return value
+
+
 def _waived_months(value: Any) -> int:
     if (
         isinstance(value, bool)
@@ -120,7 +126,7 @@ def _energy_from_json(blob: dict[str, Any]) -> EnergyRates:
         return VariableRates(
             price=_figure(blob["price"]),
             yearly_fixed_fee=_figure(blob["fee"]),
-            formula=blob.get("formula"),
+            formula=_formula(blob.get("formula")),
         )
     if kind == "indexed":
         period = blob["period"]
@@ -135,7 +141,7 @@ def _energy_from_json(blob: dict[str, Any]) -> EnergyRates:
             index=str(blob["index"]),
             price=_figure(blob["price"]),
             yearly_fixed_fee=_figure(blob["fee"]),
-            formula=blob.get("formula"),
+            formula=_formula(blob.get("formula")),
             settled=bool(blob["settled"]),
             period=period,
             vat_grossed=tuple(str(name) for name in grossed),

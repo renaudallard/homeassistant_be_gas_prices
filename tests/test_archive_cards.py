@@ -460,6 +460,37 @@ async def test_a_row_with_a_short_tier_pair_is_no_card() -> None:
     assert await fetch_archived_card(reader, "acme", "acme_fix", "wallonia", "2026-09") is None  # type: ignore[arg-type]
 
 
+def _nested(depth: int) -> Any:
+    value: Any = 1
+    for _ in range(depth):
+        value = [value]
+    return value
+
+
+@pytest.mark.parametrize(
+    "damage",
+    ["next month", "far ahead", "nested price", "nested formula", "nested schema"],
+)
+async def test_a_damaged_row_is_no_card(damage: str) -> None:
+    """Dated another month than its own, a row would be kept in place of
+    every later one, and one nested past what Python quotes took the whole
+    entry down."""
+    row = snapshot_to_json(_snapshot("acme_fix", "2026-09", 0.08))
+    if damage == "next month":
+        row["valid_until"] = "2026-10-31"
+    elif damage == "far ahead":
+        row["valid_until"] = "9999-12-31"
+    elif damage == "nested price":
+        row["energy"]["price"] = "@"
+    elif damage == "nested formula":
+        row["energy"] |= {"kind": "variable", "formula": _nested(300)}
+    else:
+        row["schema"] = "@"
+    body = json.dumps(row).replace('"@"', "[" * 50_000 + "1" + "]" * 50_000)
+    reader = _Session({f"{CARD_ARCHIVE_URL}/acme/acme_fix/wallonia/2026-09.json": body.encode()})
+    assert await fetch_archived_card(reader, "acme", "acme_fix", "wallonia", "2026-09") is None  # type: ignore[arg-type]
+
+
 async def test_a_card_is_filed_under_the_month_its_label_names(
     tmp_path: Path, web: _Session
 ) -> None:

@@ -127,10 +127,16 @@ async def fetch_archived_row(
         return None
     try:
         snapshot = snapshot_from_json(blob)
-    except SnapshotDecodeError as err:
+    except (SnapshotDecodeError, RecursionError) as err:
+        # RecursionError: the decoder reads nesting the codec cannot quote.
         _LOGGER.debug("card archive row %s unreadable: %s", url, err)
         return None
     if (snapshot.supplier, snapshot.contract) != (supplier, contract):
+        return None
+    if snapshot.valid_until is not None and f"{snapshot.valid_until:%Y-%m}" != month:
+        # Another month's card, which a later date would keep in place of
+        # every card after it.
+        _LOGGER.debug("card archive row %s ends on %s", url, snapshot.valid_until)
         return None
     sources = blob.get("_sources") if isinstance(blob, dict) else None
     read_by_ocr = isinstance(sources, list) and any(
