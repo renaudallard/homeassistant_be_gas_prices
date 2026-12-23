@@ -92,6 +92,7 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     DSO_RESA,
     DSO_SIBELGA,
+    OSP_Q10_LOW,
     REGION_BRUSSELS,
     REGION_FLANDERS,
     REGION_WALLONIA,
@@ -656,15 +657,29 @@ def _connection_fee(text: str) -> float:
 # "6 ou 10 m / 3 / /heure* / 3.56" up to pypdf 7.1, "6 ou 10 m3/heure* 3.56"
 # from 7.2: the caliber, its unit, the footnote marks, then the amount.
 _OSP_AMOUNT_RE = re.compile(rf"/heure\**{_GAP}({_FIG})\s*$", re.MULTILINE)
+# Between the smallest caliber's levy for a month, 0,29 EUR in January 2024,
+# and for a year, 3,43 that March.
+_OSP_YEARLY_FROM = 1.0
 
 
 def _osp(text: str) -> dict[str, float]:
+    """The Brussels levy in EUR/year.
+
+    The cards up to June 2024 head the table "(€/mois)", but only those up to
+    February print a month's amounts under it: from March they are a year's,
+    which the heading says from July. So the heading counts only over amounts
+    too small to be a year's.
+    """
     start = text.find("Obligations de Service Public")
     end = text.find("Lorsque la dernière consommation", start)
     if start < 0 or end < 0:
         raise ExtractorError("Mega: Brussels levy table not found")
-    amounts = [to_float(value) for value in _OSP_AMOUNT_RE.findall(text[start:end])]
-    return osp_table(amounts, supplier="Mega")
+    table = text[start:end]
+    amounts = [to_float(value) for value in _OSP_AMOUNT_RE.findall(table)]
+    levy = osp_table(amounts, supplier="Mega")
+    if "(€/mois)" in table and levy[OSP_Q10_LOW] < _OSP_YEARLY_FROM:
+        return {caliber: amount * 12.0 for caliber, amount in levy.items()}
+    return levy
 
 
 # One row of the index page and the series it is of, found from its opening

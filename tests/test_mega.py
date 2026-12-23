@@ -256,6 +256,47 @@ def test_brussels_card_reads_the_per_meter_levy() -> None:
     }
 
 
+@pytest.mark.parametrize(
+    ("name", "months", "amounts"),
+    [
+        (
+            "BX-012024-Smart0101",
+            12,
+            (0.29, 0.99, 2.41, 5.94, 11.86, 29.66, 41.24, 52.97, 76.55),
+        ),
+        (
+            "BX-032024-Smart0103",
+            1,
+            (3.43, 11.83, 28.87, 71.23, 142.34, 355.91, 494.94, 635.62, 918.64),
+        ),
+    ],
+)
+def test_a_levy_headed_per_month_is_read_as_a_years(
+    name: str, months: int, amounts: tuple[float, ...]
+) -> None:
+    """January 2024 prints a month's amounts under "(€/mois)", March a year's
+    under the same heading."""
+    card = _card(name)
+    assert "(€/mois)" in card
+    levy = mega.parse_snapshot("mega_smart_flex", REGION_BRUSSELS, card).taxes.osp_by_caliber
+    calibers = ("q10_le5000", "q10_gt5000", "q16", "q25", "q40", "q65", "q100", "q160", "gt160")
+    assert levy == pytest.approx(
+        {caliber: months * amount for caliber, amount in zip(calibers, amounts, strict=True)}
+    )
+
+
+def test_a_small_levy_headed_per_year_is_read_as_printed() -> None:
+    """A levy cut under 1 EUR a year is no month's amount."""
+    card = _card("BX-092026-Smart0109")
+    heading = "Obligations de Service Public"
+    before, table = card.split(heading, 1)
+    assert "(€/an)" in table
+    cut = before + heading + table.replace("3.56", "0.56", 1)
+    levy = mega.parse_snapshot("mega_smart_flex", REGION_BRUSSELS, cut).taxes.osp_by_caliber
+    assert levy is not None
+    assert (levy["q10_le5000"], levy["q10_gt5000"]) == pytest.approx((0.56, 12.59))
+
+
 def test_july_card_prints_the_old_excise_and_the_energy_contribution() -> None:
     """Before August 2026 the card prints the contribution beside each
     excise slice, and the Smart Flex formula carried a base of 1."""

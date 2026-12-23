@@ -135,7 +135,12 @@ a Raspberry Pi against 1,5 s for pypdf.
 - Brussels levy: after `Obligations de Service Public`, each amount is the
   figure after `/heure`, `/heure*` or `/heure**` (the caliber prints as `6 ou
   10 m`, `3`, `/heure*` up to pypdf 7.1, `6 ou 10 m3/heure*` from 7.2). Nine
-  amounts, in order, go to `osp_table`.
+  amounts, in order, go to `osp_table`. The table is headed `(€/an)` since
+  July 2024 and `(€/mois)` on the cards before. Up to February 2024 the
+  amounts are a month's (`0.29` for the smallest caliber) and are taken
+  twelve times. From March to June 2024 they are a year's under the same
+  heading (`3.43`), so the heading counts only where that amount is under
+  `_OSP_YEARLY_FROM`.
 
 Decimals use a dot and drop trailing zeros (`2.5`, `376`, `15.9`); the formula
 uses a comma. `to_float` reads both.
@@ -260,6 +265,9 @@ energy leg a contract signed on it is priced on (Smart Fixed of November
   `test_flanders_table_carries_the_data_management_fee`,
   `test_brussels_card_reads_the_per_meter_levy`: full rows per region,
   transport, metering, connection fee, excise, levy table.
+- `test_a_levy_headed_per_month_is_read_as_a_years`: the Brussels Smart Flex
+  cards of January 2024 (a month's amounts) and March 2024 (a year's), and
+  `test_a_small_levy_headed_per_year_is_read_as_printed`.
 - `test_july_card_prints_the_old_excise_and_the_energy_contribution`.
 - `test_november_cosy_flex_is_indexed_to_the_monthly_ztp` (one excise column)
   and `test_april_cosy_flex_keeps_its_own_formula_and_fee` (two), the Flemish
