@@ -51,10 +51,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
-from .backfill import _backfill_end, _compiled, _hours, _statistic_id
+from .backfill import _backfill_end, _hours, _statistic_id
 from .bill import MonthBill
 from .coordinator import GasCoordinator
-from .gas_meter import RecorderUnavailable, hourly_changes, statistic_kind
+from .gas_meter import RecorderUnavailable, compiled, hourly_changes, statistic_kind
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -133,7 +133,7 @@ async def backfill_cost(hass: HomeAssistant, coordinator: GasCoordinator) -> dic
         # A tick that read no meter holds the cost without its bills.
         return {}
     sid = _statistic_id(hass, coordinator.entry.entry_id, _KEY)
-    if sid is None or not _compiled(hass, sid):
+    if sid is None or not compiled(hass, sid):
         # The cycle joins the live rows, and a sensor the recorder does not
         # compile never has any: every tick would read the meter's year for
         # it again.

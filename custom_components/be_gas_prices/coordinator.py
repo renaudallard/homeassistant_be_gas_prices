@@ -776,11 +776,14 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
             # A recorder that did not answer is no year of no gas: the last
             # figures stand, as on setup's own tick, until a read answers.
             deferred = bool(self.meter_error)
-            if kind is None and self.meter and not deferred and recorder_loaded(self.hass):
-                # A meter that will never have statistics has no figures to
-                # hold, and the meter card says why; without a recorder its
-                # own card does.
-                self.meter_error = no_statistics_cause(self.hass, self.meter)
+            recent = bool(changes) and max(changes) >= today - timedelta(days=1)
+            if self.meter and not (deferred or recent) and recorder_loaded(self.hass):
+                # A meter that has or gets no more statistics bills no gas,
+                # and the meter card says why; without a recorder its own
+                # card does. One still written to is there, sensor or not.
+                self.meter_error = no_statistics_cause(
+                    self.hass, self.meter, recorded=kind is not None
+                )
         if deferred:
             # No meter read: the figures the last tick that read it left,
             # those still true (_held_for), and the measured volume they

@@ -47,7 +47,7 @@ from typing import Any, Literal
 
 from homeassistant.components.sensor import ATTR_STATE_CLASS, SensorStateClass
 from homeassistant.const import UnitOfEnergy, UnitOfVolume
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
@@ -171,10 +171,11 @@ async def statistic_kind(hass: HomeAssistant, statistic_id: str) -> MeterKind | 
     """The kind of meter behind ``statistic_id``, read off its statistics.
 
     None when there are no statistics yet (nothing to read, nothing to
-    misread). Raises :class:`RecorderUnavailable` for a unit Home Assistant
-    cannot convert: asked to convert one, the recorder would hand the figures
-    back untouched and unremarked, so litres typed as "l" would be read as
-    cubic metres.
+    misread). Raises :class:`RecorderUnavailable` for statistics without a
+    total, those of a measurement, and for a unit Home Assistant cannot
+    convert: asked to convert one, the recorder would hand the figures back
+    untouched and unremarked, so litres typed as "l" would be read as cubic
+    metres.
     """
     instance = recorder_instance(hass)
     if instance is None:
@@ -190,6 +191,10 @@ async def statistic_kind(hass: HomeAssistant, statistic_id: str) -> MeterKind | 
     entry = metadata.get(statistic_id)
     if entry is None:
         return None
+    if not entry[1].get("has_sum"):
+        raise RecorderUnavailable(
+            f"{statistic_id} is a measurement, of which the recorder keeps no total"
+        )
     unit = entry[1].get("unit_of_measurement")
     kind = meter_kind(unit)
     if kind is None:
@@ -264,18 +269,40 @@ def _state_class(hass: HomeAssistant, entity_id: str) -> object:
     return None if capabilities is None else capabilities.get(ATTR_STATE_CLASS)
 
 
-def no_statistics_cause(hass: HomeAssistant, statistic_id: str) -> str:
-    """Why the recorder will never keep statistics of a meter it has none
-    of, or "" when it may yet: a sensor is compiled within minutes of its
-    first state, and a statistic another integration imports (an id with a
-    colon) comes when that integration has some. A meter with neither a
-    state nor an entry in the entity registry no longer exists, as one
-    renamed while the entry was not loaded."""
-    if ":" in statistic_id:
+def compiled(hass: HomeAssistant, sid: str) -> bool:
+    """Whether the recorder compiles the statistics of ``sid``: an enabled
+    sensor it records. One it does not is a sensor the user turned off or
+    keeps out of the recorder."""
+    from homeassistant.components.recorder import get_instance  # type: ignore[attr-defined]
+
+    found = er.async_get(hass).async_get(sid)
+    if found is not None and found.disabled_by is not None:
+        return False
+    # The filter is_entity_recorded reads: newer releases (2026.9.4) only
+    # re-export that function from the recorder package, and strict mypy
+    # refuses the import there.
+    recorded = get_instance(hass).entity_filter
+    return recorded is None or recorded(sid)
+
+
+def no_statistics_cause(hass: HomeAssistant, statistic_id: str, *, recorded: bool = False) -> str:
+    """Why the recorder will keep no more statistics of a meter, or "" when
+    it may yet. Not to be asked without a running recorder.
+
+    A sensor is compiled within minutes of its first state, and a statistic
+    another integration imports (an id with a colon) comes when that
+    integration has some. A meter with neither a state nor an entry in the
+    entity registry no longer exists, whatever statistics are left of it
+    (``recorded``): they end, and gas is billed at none from then on. Until
+    Home Assistant has started, the integration giving it may not have.
+    """
+    if ":" in statistic_id or hass.state is not CoreState.running:
         return ""
     if hass.states.get(statistic_id) is None and er.async_get(hass).async_get(statistic_id) is None:
         return f"{statistic_id} does not exist"
-    if _state_class(hass, statistic_id) not in _COMPILED:
+    if not compiled(hass, statistic_id):
+        return f"{statistic_id} is disabled or left out of the recorder"
+    if not recorded and _state_class(hass, statistic_id) not in _COMPILED:
         return f"{statistic_id} has no state class, so the recorder keeps no statistics of it"
     return ""
 

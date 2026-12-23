@@ -143,7 +143,7 @@ def _world(
         patch.object(ph, "_held_in", new=AsyncMock(side_effect=held)),
         patch.object(ph, "backfill_prices", new=backfill),
         patch.object(ph, "_statistic_id", new=lambda _h, _e, key: f"sensor.engie_flow_{key}"),
-        patch.object(ph, "_compiled", new=lambda _h, sid: sid in compiled),
+        patch.object(ph, "compiled", new=lambda _h, sid: sid in compiled),
         patch.object(ph, "published_months", new=lambda months, *_a: months),
         patch.object(ph, "year_stamp", new=lambda _c, _t: "drawn"),
     ):

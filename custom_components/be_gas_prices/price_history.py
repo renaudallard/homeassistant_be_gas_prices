@@ -73,7 +73,6 @@ from homeassistant.util import dt as dt_util
 
 from .backfill import (
     _SERIES,
-    _compiled,
     _statistic_id,
     backfill_prices,
     year_stamp,
@@ -88,6 +87,7 @@ from .const import (
 )
 from .contract_periods import parse_date, published_months, switch_day
 from .coordinator import GasCoordinator
+from .gas_meter import compiled
 from .providers._rates import EnergyRates, IndexedRates, VariableRates
 from .vat_rates import residential_vat
 
@@ -250,7 +250,7 @@ async def _settle(
     sids = [
         series
         for key, _unit in _SERIES
-        if (series := _statistic_id(hass, entry_id, key)) is not None and _compiled(hass, series)
+        if (series := _statistic_id(hass, entry_id, key)) is not None and compiled(hass, series)
     ]
     # The price per cubic metre has none where the month has no factor.
     per_m3 = _statistic_id(hass, entry_id, "current_price_m3")

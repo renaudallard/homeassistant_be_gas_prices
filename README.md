@@ -456,7 +456,9 @@ runtime dependencies; Home Assistant installs them from the manifest.
    as under 100 kWh; it picks the tier and the excise slices until your
    meter has measured a full year), your meter size
    in Brussels, your gas meter (leave blank to use the Energy dashboard's;
-   one renamed later is followed to its new id),
+   one renamed later is followed to its new id; for one that was replaced,
+   delete the old sensor and give the new one its entity id, since a new
+   sensor chosen here bills the months before its first day without gas),
    the **conversion factor** printed on your bill (such as 11,6, from 9 to
    13), whether the project's card archive may be
    read (an Ecofix entry prices on it, and it gives the VAT rate a card does
@@ -796,8 +798,9 @@ sensor are redacted, so the file can be attached to an issue as it is.
 - **Repairs**: what needs you shows up under **Settings, System, Repairs**:
   a stale card (fixing it fetches the card again), a card that could not be
   read or is missing, one read from its image, a meter that cannot be read
-  (the costs keep their last figures meanwhile), one that no longer exists
-  or has no state class, so no statistics (the costs stay unknown), several
+  (the costs keep their last figures meanwhile), one that no longer exists,
+  is disabled or left out of the recorder, or has no state class, so no more
+  statistics (the costs stay unknown, or go on without gas), several
   gas meters on the Energy dashboard, a Home Assistant running without its
   recorder, whose history every cost is read from, and lines of the Eneco
   bill checked that are billed off the rates priced here.

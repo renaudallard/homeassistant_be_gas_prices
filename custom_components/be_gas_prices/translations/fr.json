@@ -497,7 +497,7 @@
     },
     "meter_unit": {
       "title": "Le compteur de gaz ne peut pas être lu",
-      "description": "Le compteur de gaz de {entry} ne peut pas être utilisé : {error}. Tant que ce n'est pas corrigé, les coûts courants gardent les derniers chiffres lus, ou restent inconnus s'il n'y en a pas ou si le compteur n'a pas de statistiques."
+      "description": "Le compteur de gaz de {entry} ne peut pas être utilisé : {error}. Tant que ce n'est pas corrigé, les coûts courants gardent les derniers chiffres lus, continuent sans aucun gaz si le compteur a disparu, ou restent inconnus s'il n'y en a pas ou si le compteur n'a pas de statistiques. Si le compteur a été remplacé, supprimez l'ancien capteur et donnez son identifiant d'entité au nouveau : l'année se poursuit. Choisir plutôt le nouveau capteur dans les paramètres facture sans gaz les mois qui précèdent son premier jour."
     },
     "several_meters": {
       "title": "Plusieurs compteurs de gaz dans le tableau de bord Énergie",

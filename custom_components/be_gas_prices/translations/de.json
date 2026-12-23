@@ -497,7 +497,7 @@
     },
     "meter_unit": {
       "title": "Der Gaszähler kann nicht gelesen werden",
-      "description": "Der Gaszähler von {entry} kann nicht verwendet werden: {error}. Bis das behoben ist, behalten die laufenden Kosten die zuletzt gelesenen Werte, oder bleiben unbekannt, wenn es keine gibt oder der Zähler keine Statistiken hat."
+      "description": "Der Gaszähler von {entry} kann nicht verwendet werden: {error}. Bis das behoben ist, behalten die laufenden Kosten die zuletzt gelesenen Werte, laufen ohne Gas weiter, wenn der Zähler nicht mehr existiert, oder bleiben unbekannt, wenn es keine gibt oder der Zähler keine Statistiken hat. Wurde der Zähler ersetzt, löschen Sie den alten Sensor und geben Sie dem neuen dessen Entitäts-ID, dann läuft das Jahr weiter. Wählen Sie stattdessen den neuen Sensor in den Einstellungen, werden die Monate vor seinem ersten Tag ohne Gas abgerechnet."
     },
     "several_meters": {
       "title": "Mehrere Gaszähler im Energie-Dashboard",

@@ -497,7 +497,7 @@
     },
     "meter_unit": {
       "title": "Gasmeter kan niet gelezen worden",
-      "description": "De gasmeter van {entry} kan niet gebruikt worden: {error}. Tot dit is opgelost houden de lopende kosten de laatst gelezen cijfers aan, of blijven ze onbekend als er geen zijn of de meter geen statistieken heeft."
+      "description": "De gasmeter van {entry} kan niet gebruikt worden: {error}. Tot dit is opgelost houden de lopende kosten de laatst gelezen cijfers aan, lopen ze zonder gas door als de meter verdwenen is, of blijven ze onbekend als er geen zijn of de meter geen statistieken heeft. Is de meter vervangen, verwijder dan de oude sensor en geef de nieuwe zijn entiteits-ID: het jaar loopt dan door. Kies je in plaats daarvan de nieuwe sensor in de instellingen, dan worden de maanden voor zijn eerste dag zonder gas gefactureerd."
     },
     "several_meters": {
       "title": "Meerdere gasmeters in het Energiedashboard",
