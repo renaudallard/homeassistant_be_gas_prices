@@ -1777,10 +1777,17 @@ async def test_options_switch_keeps_the_earlier_contract(hass: HomeAssistant) ->
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "switch"}
     )
+    # The day it is saved without touching the field is the one it shows.
+    assert result["data_schema"] is not None
+    assert result["data_schema"]({}) == {CONF_SWITCH_DATE: "2026-09-15"}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_SWITCH_DATE: "2026-10-01"}
     )
     assert result["errors"] == {CONF_SWITCH_DATE: "switch_date_invalid"}
+    # A date refused stays in the form.
+    assert result["data_schema"] is not None
+    (field,) = result["data_schema"].schema
+    assert field.description == {"suggested_value": "2026-10-01"}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_SWITCH_DATE: "2026-06-01"}
     )

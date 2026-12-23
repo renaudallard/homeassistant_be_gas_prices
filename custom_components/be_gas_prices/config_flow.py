@@ -498,7 +498,10 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
                 self._data = record_switch(dict(self.config_entry.data), switched)
                 self._candidates = self._postcode_dsos()
                 return await self.async_step_supplier()
-        schema = vol.Schema({vol.Required(CONF_SWITCH_DATE): DateSelector()})
+        schema = self.add_suggested_values_to_schema(
+            vol.Schema({vol.Required(CONF_SWITCH_DATE, default=today.isoformat()): DateSelector()}),
+            user_input,
+        )
         return self.async_show_form(step_id="switch", data_schema=schema, errors=errors)
 
     async def async_step_remove_switch(
