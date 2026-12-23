@@ -462,7 +462,8 @@ async def test_a_card_raised_under_its_old_name_goes_at_setup(
     if restarted:
         # The registry's store as an earlier run left it, loaded as at a
         # restart. The test store skips the registry's migration, so a row
-        # carries what each version reads, config_entry_id since layout 1.3.
+        # carries what each version reads, config_entry_id since layout 1.3
+        # and config_subentry_id since 1.4.
         hass_storage[ir.STORAGE_KEY] = {
             "version": 1,
             "minor_version": ir.STORAGE_VERSION_MINOR,
@@ -471,6 +472,7 @@ async def test_a_card_raised_under_its_old_name_goes_at_setup(
                 "issues": [
                     {
                         "config_entry_id": None,
+                        "config_subentry_id": None,
                         "created": dt_util.utcnow().isoformat(),
                         "dismissed_version": "2026.12.0",
                         "domain": DOMAIN,
