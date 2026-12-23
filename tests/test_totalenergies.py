@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from datetime import date, datetime
 from unittest.mock import AsyncMock, patch
@@ -34,6 +35,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from freezegun import freeze_time
 
+from custom_components.be_gas_prices.bill import IndexValue, index_for
 from custom_components.be_gas_prices.const import (
     DSO_FLUVIUS_KEMPEN,
     DSO_ORES,
@@ -610,6 +612,7 @@ def _documents(gak: str | ExtractorError) -> AsyncMock:
     return AsyncMock(side_effect=read)
 
 
+@pytest.mark.freeze_time("2026-11-10 10:00:00+01:00")
 async def test_fetch_index_adds_the_group_purchase_months_after_the_history() -> None:
     """The main history ended with August 2026 into December; the group
     purchase one, the same values on all 27 months both give, ran to
@@ -637,6 +640,7 @@ async def test_fetch_index_adds_the_group_purchase_months_after_the_history() ->
         ("\nTTF_M_RLP*\n", "\nTTF_M_RLP* ZTP_M_RLP*\n"),
     ],
 )
+@pytest.mark.freeze_time("2026-09-10 10:00:00+02:00")
 async def test_fetch_index_keeps_the_history_alone_without_a_usable_group_purchase_one(
     damage: tuple[str, str] | ExtractorError,
 ) -> None:
@@ -650,6 +654,60 @@ async def test_fetch_index_keeps_the_history_alone_without_a_usable_group_purcha
         table = await totalenergies.fetch_index(AsyncMock())
     assert table == totalenergies.parse_index_history(_card(_HISTORY))
     assert max(table["TTF_M_RLP"]) == "2026-08"
+
+
+def test_a_variable_card_gives_the_index_it_was_priced_at() -> None:
+    """December 2026's cards, at November's value: Elegant published 88,555
+    of the same series."""
+    text = _card("2026_12_MYCOMFORT-SMART_GAS_WAL_FR.pdf")
+    value = totalenergies.card_index("totalenergies_mycomfort_smart", text)
+    assert value == {"2026-11": pytest.approx(88.555, abs=0.05)}
+
+
+def test_a_card_whose_index_was_published_gives_it_back() -> None:
+    table = totalenergies.parse_gak_history(_card(_GAK))
+    text = _card("2026_8_MYCOMFORT_GAS_WAL_FR.pdf")
+    value = totalenergies.card_index("totalenergies_mycomfort_variable", text)
+    assert value == {"2026-07": pytest.approx(table["2026-07"], abs=0.05)}
+
+
+def test_a_card_that_left_its_price_blank_gives_no_index() -> None:
+    """The first October 2026 issue prints only the yearly estimate."""
+    text = _card("2026_12_MYCOMFORT-SMART_GAS_WAL_FR.pdf")
+    blank, count = re.subn(r"(Compteur Simple\s*:)\s*\d+[.,]\d+", r"\1", text)
+    assert count == 1
+    assert totalenergies.card_index("totalenergies_mycomfort_smart", blank) == {}
+
+
+@pytest.mark.parametrize("card", ["read", "down"])
+@pytest.mark.freeze_time("2026-12-10 10:00:00+01:00")
+async def test_a_month_not_published_takes_the_value_of_the_card(card: str) -> None:
+    """Neither history has November in December: the Walloon card gives it,
+    provisional, and a card out of reach leaves October's."""
+    december = _card("2026_12_MYCOMFORT-SMART_GAS_WAL_FR.pdf").replace(
+        "TotalEnergies myComfort Smart\n", "TotalEnergies Gaz Variable\n"
+    )
+
+    async def read(_session: object, url: str) -> str:
+        if url == totalenergies._INDEX_URL:
+            return _card(_HISTORY)
+        if url == totalenergies._GAK_URL:
+            return _card(_GAK)
+        assert url == _LATEST + "GAZ-VARIABLE_GAS_WAL_FR.pdf"
+        if card == "down":
+            raise ExtractorError("HTTP 503 fetching x")
+        return december
+
+    with patch.object(totalenergies, "fetch_pdf_text_layout", read):
+        table = await totalenergies.fetch_index(AsyncMock())
+    november = index_for(table, "TTF_M_RLP", "2026-11")
+    assert november is not None
+    if card == "down":
+        assert (november.month, november.stand_in) == ("2026-10", False)
+    else:
+        assert (november.month, november.stand_in) == ("2026-11", True)
+        assert november.value == pytest.approx(88.555, abs=0.05)
+    assert index_for(table, "TTF_M_RLP", "2026-10") == IndexValue(84.011, "2026-10")
 
 
 def test_group_purchase_months_need_a_month_in_common() -> None:

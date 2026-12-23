@@ -197,8 +197,20 @@ its TTF_M_RLP for the months after the main history's newest
 every one of them. A group purchase history that fails, does not read (its
 header, its unit) or differs on a month is left out with a debug log, and
 the main history's values stand alone. ZTP_M_RLP and ZTP_Q_RLP come from
-the main history only. A month neither gives yet is billed at the latest
-value, marked provisional.
+the main history only.
+
+While neither gives the month just closed, the running month's card does: its
+indicative price is the formula at the month before. `fetch_index` then reads
+the first variable product's Walloon card, works the index back from that
+price (`card_index`, good to 0,05 EUR/MWh) and files it as a stand-in, so the
+month is billed on it, provisional, until a history has it. On 22 December
+2026 both ended at October (84,011) while the December cards gave 88,51 to
+88,58 for November; Elegant published 88,555. From October 2025 to November
+2026 the Walloon cards gave the published value of the month before back every
+time. In January 2026 the Flemish and Brussels cards were priced at January's
+own value, which is why the Walloon one is read. A card that left its price
+blank gives nothing, and a month none of the three gives is billed at the
+latest value, provisional.
 
 Every current card indexes on TTF_M_RLP. ZTP_M_RLP and ZTP_Q_RLP are
 published in the same table and returned too. The history of older products

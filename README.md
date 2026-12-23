@@ -68,10 +68,11 @@ this integration prices like any other.
   only known once the month is over. Each month is priced on the value the
   supplier itself publishes, not on another publisher's figure for "the
   same" market, and a month whose value is not out yet is priced at the
-  latest one and marked provisional. Two exceptions, provisional as well:
+  latest one and marked provisional. The exceptions, provisional as well:
   energie.be and Frank, whose indices Trevion and OCTA+ publish too, to the
   same figures or within a few cents a MWh, take their values for a month
-  they have not published yet themselves; and a contract on a
+  they have not published yet themselves, TotalEnergies takes the value its
+  own card of the month after was priced at; and a contract on a
   quarterly index (Luminus ComfyFlex, Eneco Flex signed before April 2023)
   takes each month's own mean until its quarter is over.
 - **The tier and the excise the way the bill applies them**: the distribution

@@ -73,7 +73,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 import aiohttp
 
@@ -120,7 +120,7 @@ from ._pdf import (
     shown_text,
 )
 from ._rates import ALL_REGIONS, Contract, FixedRates, IndexedRates, TariffKind
-from ._validity import end_of_month, future_month, month_card
+from ._validity import end_of_month, future_month, last_closed_month, month_card
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -128,6 +128,7 @@ from .base import (
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    add_stand_in,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -603,17 +604,52 @@ def with_later_months(table: IndexTable, gak: dict[str, float]) -> IndexTable:
     return {**table, _INDEX: {**own, **later}}
 
 
+def card_index(contract_id: str, text: str) -> dict[str, float]:
+    """The TTF_M_RLP a variable card's price was worked out at, under the
+    month before the card's: "calculé sur base de la dernière valeur connue
+    du TTF_M_RLP (du mois précédent)". Good to 0,05 EUR/MWh, the price having
+    two decimals. A card that left the price blank gives none."""
+    if _INDICATIVE_RE.search(text) is None:
+        return {}
+    card = parse_snapshot(contract_id, _CARD_INDEX_REGION, text)
+    energy, valid_until = card.energy, card.valid_until
+    if not isinstance(energy, IndexedRates) or valid_until is None:
+        return {}
+    before = valid_until.replace(day=1) - timedelta(days=1)
+    return {f"{before:%Y-%m}": round((energy.price - energy.base) / energy.factor, 2)}
+
+
+# From October 2025 to November 2026 the Walloon variable cards gave the
+# month before back every time; January 2026's Flemish and Brussels ones
+# were priced at January's own value.
+_CARD_INDEX_REGION = REGION_WALLONIA
+
+
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """TotalEnergies's published gas index values: the history's, and
     TTF_M_RLP for the months after it from the group purchase history. That
-    one failing, or not matching, leaves the history's alone."""
+    one failing, or not matching, leaves the history's alone. While neither
+    has last month's, the value this month's card is priced at stands in for
+    it (``add_stand_in``)."""
     table = parse_index_history(await fetch_pdf_text_layout(session, _INDEX_URL))
     try:
         gak = parse_gak_history(await fetch_pdf_text_layout(session, _GAK_URL))
-        return with_later_months(table, gak)
+        table = with_later_months(table, gak)
     except ExtractorError as err:
         _LOGGER.debug("TotalEnergies' group purchase history not used: %s", error_text(err))
-        return table
+    if max(table[_INDEX]) < last_closed_month():
+        contract = next(
+            c
+            for c in _CONTRACTS
+            if c.kind == "indexed" and c.withdrawn is None and _CARD_INDEX_REGION in c.regions
+        )
+        url = _latest_url(contract, _CARD_INDEX_REGION)
+        try:
+            text = await fetch_pdf_text_layout(session, url)
+            add_stand_in(table, _INDEX, card_index(contract.contract_id, text))
+        except ExtractorError as err:
+            _LOGGER.debug("TotalEnergies' index not read off its card: %s", error_text(err))
+    return table
 
 
 EXTRACTOR = SupplierExtractor(
