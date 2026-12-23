@@ -859,3 +859,19 @@ async def test_discover_reads_the_listing() -> None:
     with patch.object(mega, "fetch_text", AsyncMock(return_value=page)) as fetched:
         assert await mega.discover(AsyncMock()) == _SOLD
     assert fetched.call_args.args[1] == "https://www.mega.be/fr/energie/cartes-tarifaires"
+
+
+def test_the_formula_of_january_2024_names_ttf1() -> None:
+    """The index under the name Mega's indexation page gives it, over the
+    same definition: "TTF1 x 1,1 + 0,9 c€/kWh"."""
+    text = _card("WL-092026-Offpeak-Bi-Var")
+    assert "TTF x " in text
+    as_printed = mega.parse_snapshot("mega_offpeak_flex", REGION_WALLONIA, text)
+    january = text.replace("TTF x ", "TTF1 x ")
+    read = mega.parse_snapshot("mega_offpeak_flex", REGION_WALLONIA, january)
+    assert isinstance(read.energy, IndexedRates) and isinstance(as_printed.energy, IndexedRates)
+    assert (read.energy.index, read.energy.factor, read.energy.base) == (
+        "TTF1",
+        as_printed.energy.factor,
+        as_printed.energy.base,
+    )

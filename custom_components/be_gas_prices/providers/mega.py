@@ -487,9 +487,10 @@ _PRICE_RE = re.compile(rf"Coût énergie \(c€/kWh\){_GAP}({_FIG})\s*\n")
 _FEE_RE = re.compile(rf"Redevance fixe \(€/an\){_GAP}({_FIG})\s*\n")
 _FORMULA_RE = re.compile(
     rf"formule tarifaire pour le gaz est la suivante \(HTVA\) ?: "
-    rf"((ZTP|TTF) x ({_FIG}) ([{SIGN_CHARS}]) ({_FIG}) c€/kWh)"
+    rf"((ZTP|TTF)1? x ({_FIG}) ([{SIGN_CHARS}]) ({_FIG}) c€/kWh)"
 )
-# The index the formula names, as the card defines it. It has to be the
+# The index the formula names, as the card defines it. The January 2024 card
+# calls it TTF1 in the formula, as the indexation page does, and TTF there. It has to be the
 # definition of the series Mega's indexation page publishes under the name
 # mapped below, or the price would be resolved against another index.
 _INDEX_DEFINITION_RE = re.compile(
