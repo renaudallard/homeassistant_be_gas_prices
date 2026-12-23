@@ -33,6 +33,12 @@ folder that changes with every file:
     https://www.ebem.be/tarieven/
         /media/<hash>/ebem_tariefkaart-gas-MM-YYYY.pdf
 
+From January 2027 each product, and household and small business, have a
+card of their own (EBEM's notice on the law of 12 July 2026). Their names
+were not known in December 2026, so every gas card of the month is read, and
+the one that heads its block with the product and is priced at a household's
+VAT rate is taken.
+
 The same page keeps every past month, which makes it the archive. Names
 before 2025 break the pattern (``gas-10-2024_web2.pdf``,
 ``gas-09-20244_web.pdf``, ``gas-mei-2023_web.pdf``), and those cards print
@@ -58,6 +64,7 @@ The network table is printed VAT inclusive with transport in EUR/MWh.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 
@@ -108,7 +115,11 @@ from .base import (
 
 _LISTING_URL = "https://www.ebem.be/tarieven/"
 _SITE = "https://www.ebem.be"
-_CARD_RE = re.compile(r'href="(/media/[^"]+/ebem_tariefkaart-gas-(\d{2})-(\d{4})\.pdf)"')
+# "ebem_tariefkaart-gas-12-2026.pdf", "ebem_tariefkaart-elek-12-2026.pdf":
+# what the card is about, then its month.
+_CARD_RE = re.compile(
+    r'href="(/media/[^"]+/ebem_tariefkaart-([^"/]{1,80})[-_](\d{2})-(\d{4})\.pdf)"'
+)
 _PARAMETERS_RE = re.compile(r'href="(/media/[^"]+/ebem_parameters_indexen-(\d{2})-(\d{4})\.pdf)"')
 
 # The index as EBEM defines it ("De gewogen parameter ZTP-RLP0"), and the
@@ -132,20 +143,30 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
 _CONTRACTS_BY_ID = {c.contract_id: c for c in _CONTRACTS}
 
 
-def _links(page: str, pattern: re.Pattern[str]) -> dict[date, str]:
-    """The listing's documents of one kind by month. A name that is no month
-    ("-13-2026", "-09-0000") is skipped rather than failing the listing."""
-    links: dict[date, str] = {}
-    for path, month, year in pattern.findall(page):
+def _by_month(found: Iterable[tuple[str, str, str]]) -> dict[date, list[str]]:
+    """Documents of the listing, as path, month and year, by month, each
+    once: the newest is linked twice. A name that is no month ("-13-2026",
+    "-09-0000") is skipped rather than failing the listing."""
+    links: dict[date, list[str]] = {}
+    for path, month, year in found:
         try:
-            links[month_date(year, month, "EBEM")] = _SITE + path
+            urls = links.setdefault(month_date(year, month, "EBEM"), [])
         except ExtractorError:
             continue
+        if _SITE + path not in urls:
+            urls.append(_SITE + path)
     return links
 
 
-def _latest(page: str, pattern: re.Pattern[str], what: str) -> str:
-    links = _links(page, pattern)
+def _gas_cards(page: str) -> dict[date, list[str]]:
+    return _by_month(
+        (path, month, year)
+        for path, what, month, year in _CARD_RE.findall(page)
+        if "gas" in what.lower().replace("@", "a")
+    )
+
+
+def _latest(links: dict[date, list[str]], what: str) -> list[str]:
     if not links:
         raise ExtractorError(f"EBEM: no {what} linked on {_LISTING_URL}")
     return links[max(links)]
@@ -160,26 +181,47 @@ async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -
     """The newest card on the listing, read for ``contract_id``."""
     require_contract(_CONTRACTS_BY_ID, contract_id, "EBEM")
     _region(region)
-    url = _latest(await fetch_text(session, _LISTING_URL), _CARD_RE, "gas card")
-    return await _read(session, contract_id, region, url)
+    urls = _latest(_gas_cards(await fetch_text(session, _LISTING_URL)), "gas card")
+    return await _read(session, contract_id, region, urls)
 
 
 async def _read(
-    session: aiohttp.ClientSession, contract_id: str, region: str, url: str
+    session: aiohttp.ClientSession, contract_id: str, region: str, urls: list[str]
 ) -> SupplierSnapshot:
-    return parse_snapshot(
-        contract_id, region, await fetch_pdf_text_layout(session, url), source_url=url
-    )
+    """The product's card among one month's gas cards. Two that could be it
+    are refused rather than one picked."""
+    contract = _CONTRACTS_BY_ID[contract_id]
+    cards = [(url, await fetch_pdf_text_layout(session, url)) for url in urls]
+    if len(cards) > 1:
+        count = len(cards)
+        cards = [(url, text) for url, text in cards if _household_card(text, contract)]
+        if len(cards) != 1:
+            raise ExtractorError(
+                f"EBEM: {len(cards)} of the {count} gas cards of the month are"
+                f" {contract.title}'s for households, expected one"
+            )
+    url, text = cards[0]
+    return parse_snapshot(contract_id, region, text, source_url=url)
+
+
+def _household_card(text: str, contract: _ContractDef) -> bool:
+    """Whether a card has the product's block, priced at a household's rate."""
+    try:
+        block, _network = _split(text, contract)
+    except ExtractorError:
+        return False
+    rate = printed_vat_rate(block, _VAT_RE)
+    return rate is not None and rate < _BUSINESS_VAT
 
 
 async def _read_month(
     session: aiohttp.ClientSession, contract_id: str, region: str, year_month: date
 ) -> SupplierSnapshot | None:
     page = await fetch_text(session, _LISTING_URL)
-    url = _links(page, _CARD_RE).get(date(year_month.year, year_month.month, 1))
-    if url is None:
+    urls = _gas_cards(page).get(date(year_month.year, year_month.month, 1))
+    if urls is None:
         return None
-    return await _read(session, contract_id, region, url)
+    return await _read(session, contract_id, region, urls)
 
 
 async def fetch_for_month(
@@ -211,6 +253,10 @@ def parse_snapshot(
     vat_rate = printed_vat_rate(block, _VAT_RE)
     if vat_rate is None:
         raise ExtractorError("EBEM: VAT rate not found")
+    if vat_rate >= _BUSINESS_VAT:
+        raise ExtractorError(
+            f"EBEM: {contract.title} card is priced at {vat_rate:.0%} VAT, a business's"
+        )
     return SupplierSnapshot(
         supplier="ebem",
         contract=contract_id,
@@ -264,6 +310,8 @@ def _card_month(block: str, contract: _ContractDef) -> date:
 
 
 _VAT_RE = re.compile(r"INCL\.\s*BTW\s*(\d+)\s*%")
+# What a business pays on gas; a household pays 6%.
+_BUSINESS_VAT = 0.21
 # "0,105 ZTP +0,675 7,1661 c€/kWh 7,5961 c€/kWh 7,2070 c€/kWh 7,6394 c€/kWh":
 # the formula, then the price excluding and including VAT at the previous
 # month's index, then both at the VNR estimate. G@S+ prints its second figure
@@ -397,7 +445,9 @@ def parse_parameters(text: str) -> IndexTable:
     Page 4 prints it to the right of the TTF101 table, one line per month
     for both: "juni 93,05595 31,32900 juni 34,08 35,66 44,70". Its values
     follow the month name's second occurrence, one per year heading, with a
-    run of dots for a month not over yet.
+    run of dots, or nothing (December 2025's document), for a month not over
+    yet. Such a month is one of the last year, so what is missing is missing
+    at the end, and no later month holds more figures than an earlier one.
     """
     heading = _INDEX_HEADING_RE.search(text)
     years = _YEARS_RE.search(text, heading.start()) if heading is not None else None
@@ -405,6 +455,7 @@ def parse_parameters(text: str) -> IndexTable:
         raise ExtractorError("EBEM: Argus ZTP-RLP table not found")
     headings = years.group(1).split()
     values: dict[str, float] = {}
+    most = len(headings)
     for line in text[years.end() :].splitlines():
         words = line.split()
         month = MONTH_NAMES.get(words[0]) if words else None
@@ -413,11 +464,17 @@ def parse_parameters(text: str) -> IndexTable:
                 break
             continue
         cells = words[words.index(words[0], 1) + 1 :] if words.count(words[0]) == 2 else []
-        if len(cells) != len(headings):
+        filled = [cell for cell in cells if not _EMPTY_RE.fullmatch(cell)]
+        if (
+            not cells
+            or len(cells) > len(headings)
+            or cells[: len(filled)] != filled
+            or len(filled) > most
+        ):
             raise ExtractorError(f"EBEM: unexpected Argus ZTP-RLP row {line!r}")
-        for year, cell in zip(headings, cells, strict=True):
-            if not _EMPTY_RE.fullmatch(cell):
-                values[f"{year}-{month:02d}"] = to_float(cell)
+        most = len(filled)
+        for year, cell in zip(headings, filled, strict=False):
+            values[f"{year}-{month:02d}"] = to_float(cell)
     if not values:
         raise ExtractorError("EBEM: Argus ZTP-RLP table is empty")
     return {_INDEX: values}
@@ -425,8 +482,9 @@ def parse_parameters(text: str) -> IndexTable:
 
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """EBEM's published ZTP-RLP0 values, from its newest parameters document."""
-    url = _latest(await fetch_text(session, _LISTING_URL), _PARAMETERS_RE, "parameters document")
-    return parse_parameters(await fetch_pdf_text_layout(session, url))
+    page = await fetch_text(session, _LISTING_URL)
+    urls = _latest(_by_month(_PARAMETERS_RE.findall(page)), "parameters document")
+    return parse_parameters(await fetch_pdf_text_layout(session, urls[-1]))
 
 
 EXTRACTOR = SupplierExtractor(

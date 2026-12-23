@@ -11,6 +11,17 @@ Module: `custom_components/be_gas_prices/providers/ebem.py`. Tests:
   `/media/<hash>/ebem_tariefkaart-gas-MM-YYYY.pdf`.
 - `fetch` takes the newest month the listing links. One PDF holds both
   products, so a sweep reading both parses it once through the text memo.
+- From 1 January 2027 there is a card per product, and one for households and
+  one for small businesses, as the law of 12 July 2026 asks (EBEM's notice,
+  seen on 22 December 2026). Their names were not known then, so every
+  document of the month named `ebem_tariefkaart-<words>-MM-YYYY.pdf` with
+  "gas" or "g@s" in the words is read, and the one that heads its block with
+  the product and prints a household's VAT rate is taken. None, or two, is
+  refused, and so is a card at 21% VAT. To check against the first January
+  cards.
+- The same notice says customers signed before 2027 keep their formula, which
+  EBEM may no longer publish month by month. The formulas were unchanged for
+  the time being.
 - No probe: the listing answers with `Cache-Control: private` and neither
   Last-Modified nor ETag.
 
@@ -84,7 +95,9 @@ Module: `custom_components/be_gas_prices/providers/ebem.py`. Tests:
   anchor). Page 4 prints it to the right of TTF101, one line
   per month for both ("juni 93,05595 31,32900 juni 34,08 35,66 44,70"); the
   values follow the month's second occurrence, one per year heading, dots
-  for a month not over. pypdf scatters this table, so it is read with the
+  for a month not over, or no cell at all in December 2025's document: a row
+  short of cells is short of the last years', and is refused when a later
+  month has more figures than it. pypdf scatters this table, so it is read with the
   layout text too.
 - Reliable: for every card from January 2025 to September 2026 its
   "vorige maand" figure equals the document's previous month (December 2024
@@ -154,5 +167,11 @@ Module: `custom_components/be_gas_prices/providers/ebem.py`. Tests:
 - `test_dso_table`: the Antwerpen row in full, "17.59", Kempen's 2,12.
 - `test_levies_as_printed`, `test_december_2025_card_and_its_split_figure`.
 - `test_parameters_document`, `test_parameters_agree_with_the_cards`.
+- `test_a_card_per_product_and_customer_is_told_by_what_it_prints`,
+  `test_a_month_without_one_household_card_of_the_product_is_refused`,
+  `test_a_lone_small_business_card_is_refused`: the split cards of 2027,
+  under made-up names.
+- `test_a_month_not_over_may_have_no_cell_at_all`,
+  `test_a_row_short_of_a_figure_a_later_month_has_is_refused`.
 - `fetch`, `fetch_for_month` (link, month refusal, pre-2025 names,
   transient raise) and `fetch_index`, with the fetch helpers mocked.

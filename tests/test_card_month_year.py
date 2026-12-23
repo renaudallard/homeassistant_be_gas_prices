@@ -78,7 +78,7 @@ def test_an_ebem_link_that_is_no_month_is_skipped() -> None:
         f'<a href="/media/x/ebem_tariefkaart-gas-{name}.pdf">'
         for name in ("09-0000", "13-2026", "09-2026")
     )
-    assert list(ebem._links(page, ebem._CARD_RE)) == [date(2026, 9, 1)]
+    assert list(ebem._gas_cards(page)) == [date(2026, 9, 1)]
 
 
 def test_an_index_footnote_that_is_no_month_states_no_value() -> None:

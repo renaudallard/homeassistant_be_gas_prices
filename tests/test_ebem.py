@@ -27,7 +27,9 @@
 
 from __future__ import annotations
 
+import re
 import time
+from collections.abc import Iterable
 from datetime import date
 from unittest.mock import AsyncMock, patch
 
@@ -297,6 +299,22 @@ def test_october_parameters_document_corrects_the_heading() -> None:
     assert values["2026-08"] == pytest.approx(61.82)
 
 
+def test_a_month_not_over_may_have_no_cell_at_all() -> None:
+    """December 2025's document left the running year's cell blank where
+    later ones print dots."""
+    text = fixture_text("ebem", PARAMETERS, "layout")
+    assert re.search(r" \.{3,}$", text, re.MULTILINE)
+    blank = re.sub(r" \.{3,}$", "", text, flags=re.MULTILINE)
+    assert ebem.parse_parameters(blank) == ebem.parse_parameters(text)
+
+
+def test_a_row_short_of_a_figure_a_later_month_has_is_refused() -> None:
+    text = fixture_text("ebem", PARAMETERS, "layout")
+    assert text.count(" 44,70\n") == 1
+    with pytest.raises(ExtractorError, match="unexpected Argus ZTP-RLP row"):
+        ebem.parse_parameters(text.replace(" 44,70\n", "\n"))
+
+
 def test_parameters_agree_with_the_cards() -> None:
     """Each card's "vorige maand" figure is the parameters' previous month."""
     values = ebem.parse_parameters(fixture_text("ebem", PARAMETERS, "layout"))["ZTP-RLP0"]
@@ -331,9 +349,107 @@ def test_a_listing_name_whose_month_is_no_month_is_skipped() -> None:
         '<a href="/media/x/ebem_tariefkaart-gas-13-2026.pdf">x</a>'
         '<a href="/media/x/ebem_tariefkaart-gas-00-2026.pdf">x</a>'
     )
-    assert ebem._latest(page, ebem._CARD_RE, "gas card") == (
+    assert ebem._latest(ebem._gas_cards(page), "gas card") == [
         "https://www.ebem.be/media/y3vfcgeh/ebem_tariefkaart-gas-09-2026.pdf"
+    ]
+
+
+# The announced cards of January 2027, one per product and per kind of
+# customer. Their names are made up: EBEM had not given them.
+_SPLIT_NAMES = {
+    "gas-variabel-huishoudelijk": ("Aardgas Variabel", 6),
+    "gas-variabel-kleinzakelijk": ("Aardgas Variabel", 21),
+    "g@s-plus-huishoudelijk": ("G@S+", 6),
+    "g@s-plus-kleinzakelijk": ("G@S+", 21),
+}
+
+
+def _split_card(title: str, rate: int) -> str:
+    """September's card cut down to one product at one VAT rate."""
+    text = _card(SEPTEMBER)
+    blocks = text[text.index("TARIEFKAART EBEM Aardgas") : text.index("Nettarieven aardgas")]
+    first, second = blocks.split("TARIEFKAART EBEM G@S+")
+    block = first if title == "Aardgas Variabel" else "TARIEFKAART EBEM G@S+" + second
+    block = block.replace("INCL. BTW 6%", f"INCL. BTW {rate}%")
+    return block + text[text.index("Nettarieven aardgas") :]
+
+
+def _split_listing(names: Iterable[str]) -> str:
+    links = "".join(
+        f'<a href="/media/{number}/ebem_tariefkaart-{name}-10-2026.pdf">x</a>'
+        for number, name in enumerate(names)
     )
+    electricity = '<a href="/media/e/ebem_tariefkaart-elek-huishoudelijk-11-2026.pdf">x</a>'
+    return fixture_page("ebem", "tarieven.html") + links + electricity
+
+
+async def _split_pdf(_session: object, url: str) -> str:
+    name = url.rpartition("/ebem_tariefkaart-")[2].removesuffix("-10-2026.pdf")
+    return _split_card(*_SPLIT_NAMES[name])
+
+
+@pytest.mark.parametrize(
+    ("contract", "name"),
+    [
+        ("ebem_variable", "gas-variabel-huishoudelijk"),
+        ("ebem_gas_plus", "g@s-plus-huishoudelijk"),
+    ],
+)
+@pytest.mark.parametrize("turn", range(4))
+async def test_a_card_per_product_and_customer_is_told_by_what_it_prints(
+    contract: str, name: str, turn: int
+) -> None:
+    """In whatever order the listing links them, each product is read off
+    its own household card."""
+    names = [*_SPLIT_NAMES][turn:] + [*_SPLIT_NAMES][:turn]
+    with (
+        patch.object(ebem, "fetch_text", AsyncMock(return_value=_split_listing(names))),
+        patch.object(ebem, "fetch_pdf_text_layout", _split_pdf),
+    ):
+        snap = await ebem.fetch(AsyncMock(), contract, REGION_FLANDERS)
+    assert f"/ebem_tariefkaart-{name}-" in snap.source_url
+    assert snap.taxes.card_vat_rate == pytest.approx(0.06)
+    expected = ebem.parse_snapshot(contract, REGION_FLANDERS, _card(SEPTEMBER))
+    assert (snap.energy, snap.dsos) == (expected.energy, expected.dsos)
+
+
+@pytest.mark.parametrize(
+    ("names", "found"),
+    [
+        (["gas-variabel-kleinzakelijk", "g@s-plus-huishoudelijk"], "0 of the 2"),
+        (["gas-variabel-huishoudelijk"] * 2, "2 of the 2"),
+    ],
+)
+async def test_a_month_without_one_household_card_of_the_product_is_refused(
+    names: list[str], found: str
+) -> None:
+    with (
+        patch.object(ebem, "fetch_text", AsyncMock(return_value=_split_listing(names))),
+        patch.object(ebem, "fetch_pdf_text_layout", _split_pdf),
+        pytest.raises(ExtractorError, match=found),
+    ):
+        await ebem.fetch(AsyncMock(), "ebem_variable", REGION_FLANDERS)
+
+
+async def test_a_lone_small_business_card_is_refused() -> None:
+    listing = _split_listing(["gas-variabel-kleinzakelijk"])
+    with (
+        patch.object(ebem, "fetch_text", AsyncMock(return_value=listing)),
+        patch.object(ebem, "fetch_pdf_text_layout", _split_pdf),
+        pytest.raises(ExtractorError, match="21% VAT, a business's"),
+    ):
+        await ebem.fetch(AsyncMock(), "ebem_variable", REGION_FLANDERS)
+
+
+async def test_a_card_that_does_not_answer_is_not_a_card_missing() -> None:
+    """Which card it was cannot be told, so the month is asked again."""
+    down = AsyncMock(side_effect=ExtractorError("HTTP 503 fetching x"))
+    with (
+        patch.object(ebem, "fetch_text", AsyncMock(return_value=_split_listing(_SPLIT_NAMES))),
+        patch.object(ebem, "fetch_pdf_text_layout", down),
+        pytest.raises(ExtractorError, match="503"),
+    ):
+        await ebem.fetch(AsyncMock(), "ebem_variable", REGION_FLANDERS)
 
 
 async def test_fetch_for_month_resolves_the_card_of_that_month() -> None:
