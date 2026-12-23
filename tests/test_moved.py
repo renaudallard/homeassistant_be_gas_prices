@@ -189,6 +189,22 @@ async def test_engie_is_read_under_the_code_its_prices_page_gives(
     assert code in snap.source_url
 
 
+@pytest.mark.parametrize(
+    ("contract", "code"),
+    [
+        ("engie_direct_online", "G_DIRECT_ONLINE_R_GREY_C_I_24_W_F"),
+        ("engie_basic_online", "G_BASIC_ONLINE_R_GREY_C_I_36_W_F"),
+    ],
+)
+async def test_an_engie_code_of_two_words_is_found(
+    monkeypatch: pytest.MonkeyPatch, contract: str, code: str
+) -> None:
+    """Under a new term on the prices page, as Empty House's was."""
+    _pages(monkeypatch, {"/fr/energie/": f'<a href="?document={code}&x">{code}</a>'})
+    found = await _moved._engie(None, contract, REGION_WALLONIA, NOVEMBER_3.date())  # type: ignore[arg-type]
+    assert [(code in url, exact) for url, _where, exact in found] == [(True, True)]
+
+
 @pytest.mark.parametrize("old", ["web page", "older card"])
 async def test_dots_is_read_where_its_product_page_links_it(
     monkeypatch: pytest.MonkeyPatch, old: str

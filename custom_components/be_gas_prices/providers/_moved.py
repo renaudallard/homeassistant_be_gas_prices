@@ -106,12 +106,13 @@ _HREF_RE = re.compile(r"""(?:href|src)\s*=\s*["']([^"'<>]+)["']""", re.IGNORECAS
 _ELEGANT_LISTED_RE = re.compile(r"/Current/([^\"'<>/]+?)_Residential\.pdf")
 
 # Engie's residential prices pages, which name every document code the
-# document API serves, "G_EMPTYHOUSE_R_GREY_C_I_36_V_F".
+# document API serves, "G_EMPTYHOUSE_R_GREY_C_I_36_V_F" or
+# "G_DIRECT_ONLINE_R_GREY_C_I_12_V_F".
 _ENGIE_PAGES = (
     "https://www.engie.be/fr/energie/electricite-gaz/prix-conditions/",
     "https://www.engie.be/nl/energie/elektriciteit-gas/prijzen-voorwaarden/",
 )
-_ENGIE_CODE_RE = re.compile(r"\bG_([A-Z0-9]+)_R_GREY_C_([A-Z])_(\d{2})_([VWB])_F\b")
+_ENGIE_CODE_RE = re.compile(r"\bG_([A-Z0-9_]{1,40})_R_GREY_C_([A-Z])_(\d{2})_([VWB])_F\b")
 
 # Dots's product page, at its new address first; the old one redirects.
 _DOTS_PAGES = ("/nl/tariefkaarten/dots-connect-gas-digital", "/dots-connect-gas-digital")
