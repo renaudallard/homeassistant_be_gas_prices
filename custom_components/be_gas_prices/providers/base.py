@@ -261,6 +261,13 @@ class CardNotListedError(ExtractorError):
     """
 
 
+def no_card_listed(message: str, others: object) -> ExtractorError:
+    """The error for a product its supplier's listing links no card of: a
+    card missing while the listing links ``others`` of the supplier's gas
+    cards, a listing no longer read where it links none."""
+    return CardNotListedError(message) if others else ExtractorError(message)
+
+
 class CardNotReadableError(ExtractorError):
     """The card downloaded fine but carries no text layer to read.
 

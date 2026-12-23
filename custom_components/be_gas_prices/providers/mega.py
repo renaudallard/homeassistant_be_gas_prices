@@ -133,6 +133,7 @@ from .base import (
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    no_card_listed,
     stand_in_name,
 )
 
@@ -281,7 +282,9 @@ def card_url(listing: str, contract_id: str, region: str) -> str:
             return sibling.replace(f"-NG-B2C-{other}-", f"-NG-B2C-{code}-", 1)
     if contract.last_card:
         return archive_url(_last_card_url(contract, code), dt_util.now().date())
-    raise ExtractorError(f"Mega {contract_id}: no {code} card on the listing")
+    raise no_card_listed(
+        f"Mega {contract_id}: no {code} card on the listing", _CARD_BASE in listing
+    )
 
 
 # Every product whose listing element links a residential gas card; the SME

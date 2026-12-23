@@ -138,6 +138,7 @@ from .base import (
     SupplierSnapshot,
     TaxOverlay,
     add_stand_in,
+    no_card_listed,
 )
 
 _CONTRACTS_URL = "https://www.energie.be/api/v1/data/contracts"
@@ -196,18 +197,22 @@ async def _current_card_url(session: aiohttp.ClientSession, contract: _ContractD
         await fetch_text(session, _CONTRACTS_URL, limit=_JSON_LIMIT), "contracts endpoint"
     )
     rows = payload.get("contracts")
+    others = False
     for row in rows if isinstance(rows, list) else ():
-        if not isinstance(row, dict) or row.get("tariffType") != contract.tariff_type:
-            continue
-        gas = row.get("contractTypeNgRes")
+        gas = row.get("contractTypeNgRes") if isinstance(row, dict) else None
         url = (
             _card_link(gas.get("gasDocument") or gas.get("tariffDocument"))
             if isinstance(gas, dict)
             else None
         )
-        if url is not None:
+        if url is None:
+            continue
+        if row.get("tariffType") == contract.tariff_type:
             return url
-    raise ExtractorError(f"energie.be: no {contract.tariff_type} gas card in the contracts list")
+        others = True
+    raise no_card_listed(
+        f"energie.be: no {contract.tariff_type} gas card in the contracts list", others
+    )
 
 
 async def _archive_card_url(

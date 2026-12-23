@@ -122,6 +122,7 @@ from .base import (
     SupplierSnapshot,
     TaxOverlay,
     add_stand_in,
+    no_card_listed,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -294,7 +295,8 @@ async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -
     )
     assets = _assets(rows, contract)
     if not assets:
-        raise ExtractorError(f"Frank Energie: no card found for {contract.label}")
+        others = any(_assets(rows, other) for other in _CONTRACTS)
+        raise no_card_listed(f"Frank Energie: no card found for {contract.label}", others)
     # Frank uploads a month's cards in the last days of the month before,
     # and until that month begins the running one's card is in force.
     months = {asset.month for asset in assets}

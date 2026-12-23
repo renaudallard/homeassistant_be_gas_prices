@@ -73,7 +73,7 @@ from ._parse import require_contract
 from ._pdf import fetch_pdf_text, fetch_text, is_transient_fetch_error
 from ._rates import Contract
 from ._validity import earliest_priced_month, future_month, month_card
-from .base import ExtractorError, IndexTable, SupplierExtractor, SupplierSnapshot
+from .base import ExtractorError, IndexTable, SupplierExtractor, SupplierSnapshot, no_card_listed
 
 _HOST = "https://www.belvus.be"
 _LISTING_URL = f"{_HOST}/historische-tariefkaarten"
@@ -172,7 +172,8 @@ async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -
     contract = _contract(contract_id, region)
     months = await _listed(session, contract)
     if not months:
-        raise ExtractorError(f"Belvus: no {contract.file} gas card listed")
+        others = [await _listed(session, other) for other in _CONTRACTS if other is not contract]
+        raise no_card_listed(f"Belvus: no {contract.file} gas card listed", any(others))
     return await _read(session, contract, months[0])
 
 

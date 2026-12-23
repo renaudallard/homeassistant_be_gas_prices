@@ -101,6 +101,7 @@ from .base import (
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    no_card_listed,
 )
 
 _LISTING_URL = "https://sparki.be/elektriciteit-gas/tariefkaarten/"
@@ -162,9 +163,13 @@ def _contract(contract_id: str, region: str) -> _ContractDef:
 async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -> SupplierSnapshot:
     """The newest card the listing links for the product and region."""
     contract = _contract(contract_id, region)
-    cards = listed_cards(await fetch_text(session, _LISTING_URL), contract, region)
+    page = await fetch_text(session, _LISTING_URL)
+    cards = listed_cards(page, contract, region)
     if not cards:
-        raise ExtractorError(f"Sparki: no {contract.file} {_LANGUAGE[region]} gas card listed")
+        others = any(listed_cards(page, other, area) for other in _CONTRACTS for area in _LANGUAGE)
+        raise no_card_listed(
+            f"Sparki: no {contract.file} {_LANGUAGE[region]} gas card listed", others
+        )
     return await _read(session, contract_id, region, cards[0][1])
 
 

@@ -150,6 +150,7 @@ from .base import (
     SupplierSnapshot,
     TaxOverlay,
     add_stand_in,
+    no_card_listed,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -223,7 +224,9 @@ def card_url(listing: str, contract_id: str) -> str:
     token = require_contract(_CONTRACTS_BY_ID, contract_id, "Eneco").token
     match = re.search(rf"{re.escape(_BASE_URL)}/BC_032_\d{{6}}_NL_ENECO_GAS_{token}\.pdf", listing)
     if match is None:
-        raise ExtractorError(f"Eneco: the listing links no GAS_{token} card")
+        raise no_card_listed(
+            f"Eneco: the listing links no GAS_{token} card", _LISTED_RE.search(listing)
+        )
     return match.group(0)
 
 

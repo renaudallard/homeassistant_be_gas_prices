@@ -191,12 +191,14 @@ from ._pdf import (
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
 from ._validity import card_or_none, day_card, end_of_month, made_by
 from .base import (
+    CardNotListedError,
     DsoOverlay,
     ExtractorError,
     IndexTable,
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    no_card_listed,
 )
 
 _INDEX_PAGE_URL = f"{_SITE}/nl-be/indexatieparameters"
@@ -327,7 +329,10 @@ def _linked_card(html: str, contract: _ContractDef, token: str, page: str) -> tu
         if 1 <= int(month) <= 12 and on_site(url, site):
             found[date(2000 + int(year), int(month), 1)] = url
     if not found:
-        raise ExtractorError(f"EnergyVision: no {contract.code} {token} card linked from {page}")
+        others = re.search(r'"[^"\s]{1,300}/EV-\d{4}-', html)
+        raise no_card_listed(
+            f"EnergyVision: no {contract.code} {token} card linked from {page}", others
+        )
     month = max(found)
     return found[month], month
 
@@ -455,7 +460,8 @@ async def _current_upload(
                 break
             shown = found[-1]
         return shown
-    raise ExtractorError(
+    # Every name asked for answered that it holds no file.
+    raise CardNotListedError(
         f"EnergyVision: no {contract.code} {card.token} card for {first:%Y-%m} or the month before"
     )
 

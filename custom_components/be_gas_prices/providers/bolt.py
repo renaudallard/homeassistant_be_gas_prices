@@ -156,6 +156,7 @@ from .base import (
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    no_card_listed,
     stand_in_name,
 )
 
@@ -283,7 +284,8 @@ async def _current_url(session: aiohttp.ClientSession, contract: _ContractDef, r
         return _card_url(contract, max(linked)[2])
     if (ahead := _cdn_card(listing, contract, region)) is not None:
         raise CardNotListedError(f"Bolt: the {contract.slug} gas card is linked from {ahead[1]}")
-    raise ExtractorError(f"Bolt: the listing links no {contract.slug} gas card")
+    others = _CDN_RE.search(listing) or _FILES_RE.search(listing)
+    raise no_card_listed(f"Bolt: the listing links no {contract.slug} gas card", others)
 
 
 def _check_region(region: str) -> None:
