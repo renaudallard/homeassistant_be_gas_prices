@@ -289,9 +289,10 @@ month by month (so a sheet read after the history was drawn, or
 changed, redraws it; left out where no contract takes one), and the tier the
 measured volume falls in (so a year that crosses into another tier redraws its
 hours on it; the excise blend within a tier, a few hundredths of a cent, does
-not). It is stamped in the Store, and skipped where Home Assistant runs no
+not). It is stamped in the Store once the recorder has written the rows, so a
+stop or a reload before that draws them again, and skipped where Home Assistant runs no
 recorder. A price sensor the recorder never compiles, disabled or excluded
-from it, gets no rows (`backfill._compiled`, the check the cost history
+from it, gets no rows (`gas_meter.compiled`, the check the cost history
 makes), from the service either, and a clear leaves what it holds alone.
 
 ## Last year's months settling
@@ -353,7 +354,7 @@ It waits for a tick that read the meter and knows the cost (setup's own tick
 holds the figure without its bills), for the sensor to be registered, and for
 the recorder to have compiled some of the sensor's own statistics, which it
 does within five minutes. A sensor the recorder never compiles, disabled or
-excluded from it, is not written at all (`backfill._compiled`): no tick
+excluded from it, is not written at all (`gas_meter.compiled`): no tick
 would find those statistics.
 
 The rows are joined to what the recorder compiled from the live sensor: they

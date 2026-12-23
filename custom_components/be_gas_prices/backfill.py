@@ -163,7 +163,8 @@ async def backfill_prices(
     current contract took over at the last recorded switch, to the newest
     hour the recorder has compiled, or to ``end`` when that is earlier.
 
-    Returns the rows written per statistic id, none without a recorder.
+    Returns the rows per statistic id once the recorder has written them,
+    none without a recorder.
     A sensor the recorder does not compile, disabled or excluded from it, is
     left out.
     ``clear`` deletes the sensors' statistics first, whole, since the
@@ -255,6 +256,9 @@ async def backfill_prices(
             ),
             rows[key],
         )
+    # Back only once they are written: the callers keep a mark of what they
+    # drew, and rows still queued when Home Assistant stops are lost.
+    await get_instance(hass).async_block_till_done()
     return counts
 
 

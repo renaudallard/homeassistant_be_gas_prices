@@ -56,7 +56,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
 from custom_components.be_gas_prices import backfill, gas_meter, providers
-from custom_components.be_gas_prices.backfill import backfill_prices
+from custom_components.be_gas_prices.backfill import backfill_once_a_year, backfill_prices
 from custom_components.be_gas_prices.const import (
     CONF_ANNUAL_CONSUMPTION_KWH,
     CONF_CARD_ARCHIVE,
@@ -689,6 +689,38 @@ async def test_the_price_history_is_written_hour_by_hour(
     assert [row["mean"] for row in stats[kwh]] == [pytest.approx(price)] * 10
     assert [row["mean"] for row in stats[m3]] == [pytest.approx(price * 11.5)] * 10
     assert stats[kwh][0]["start"] == start.timestamp()
+
+
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+async def test_the_price_history_is_stamped_once_the_recorder_has_written_it(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """What the recorder still has queued is lost when Home Assistant stops:
+    a run cut short there leaves no stamp, and the next one draws again."""
+    await _zone(hass)
+    entry = await _setup_entry(hass)
+    coordinator = entry.runtime_data
+    instance = get_instance(hass)
+    waiting = asyncio.Event()
+
+    async def busy() -> None:
+        waiting.set()
+        await asyncio.Event().wait()
+
+    with (
+        patch.object(coordinator, "window_start", return_value=date(2026, 9, 15)),
+        patch.object(instance, "async_block_till_done", busy),
+    ):
+        run = hass.async_create_task(backfill_once_a_year(hass, coordinator))
+        await asyncio.wait_for(waiting.wait(), 10)
+        assert coordinator.backfill_stamp is None
+        run.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await run
+    assert coordinator.backfill_stamp is None
+    with patch.object(coordinator, "window_start", return_value=date(2026, 9, 15)):
+        await backfill_once_a_year(hass, coordinator)
+    assert coordinator.backfill_stamp is not None
 
 
 @pytest.mark.parametrize("why", ["disabled", "excluded"])
