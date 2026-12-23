@@ -302,8 +302,8 @@ def check_bill(
     """Every line of a bill as the Eneco integration's last bill sensor
     shows it (``attributes``), held against ``rates_for``; None for a
     sensor showing no bill. Each month is asked for once. A line starting
-    before ``since``, the day the contract priced here took over at a
-    switch, was billed under an earlier contract and is not compared."""
+    before ``since``, the day the contract priced here began or took over at
+    a switch, was billed under an earlier contract and is not compared."""
     lines = attributes.get("lines")
     if not isinstance(lines, list) or not lines:
         return None

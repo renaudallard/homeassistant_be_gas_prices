@@ -537,7 +537,7 @@
         },
         "start_date": {
           "name": "Date de début",
-          "description": "Par défaut le début de la fenêtre de l'année. Jamais avant le dernier changement de contrat enregistré, ni avant le 1er janvier de l'année dernière, ni dans le futur. Un mois antérieur à la fenêtre n'est écrit que si sa propre carte tarifaire est trouvée."
+          "description": "Par défaut le début de la fenêtre de l'année. Jamais avant le dernier changement de contrat enregistré ou une date de début du contrat jusqu'au 1er janvier de cette année, ni avant le 1er janvier de l'année dernière, ni dans le futur. Un mois antérieur à la fenêtre n'est écrit que si sa propre carte tarifaire est trouvée."
         },
         "clear": {
           "name": "Effacer d'abord",
@@ -555,7 +555,7 @@
         },
         "start": {
           "name": "Date de début",
-          "description": "Le premier jour facturé. Pas avant le 1er janvier d'il y a deux ans, ni avant le dernier changement de contrat enregistré."
+          "description": "Le premier jour facturé. Pas avant le 1er janvier d'il y a deux ans, ni avant la date de début du contrat ou le dernier changement de contrat enregistré."
         },
         "end": {
           "name": "Date de fin",
@@ -573,7 +573,7 @@
         },
         "start": {
           "name": "Premier mois",
-          "description": "Un jour du premier mois. Pas avant le 1er janvier d'il y a deux ans, ni avant le dernier changement de contrat enregistré."
+          "description": "Un jour du premier mois. Pas avant le 1er janvier d'il y a deux ans, ni avant la date de début du contrat ou le dernier changement de contrat enregistré."
         },
         "end": {
           "name": "Dernier mois",

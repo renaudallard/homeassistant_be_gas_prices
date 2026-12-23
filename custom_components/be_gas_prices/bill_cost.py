@@ -31,8 +31,8 @@ its own card with the energy leg the contract is billed on, at the volume
 the last tick priced the tier and the excise slices on. A month without a
 card of its own is billed on the last month's, or on the card in hand.
 
-Only the current contract is priced: a window reaching back before the last
-recorded switch is refused rather than billed on the wrong supplier.
+Only the current contract is priced: a window reaching back before its start
+date or the last recorded switch is refused rather than billed on the wrong supplier.
 """
 
 from __future__ import annotations

@@ -537,7 +537,7 @@
         },
         "start_date": {
           "name": "Startdatum",
-          "description": "Standardmäßig der Beginn des Fensters dieses Jahres. Nie vor dem zuletzt erfassten Vertragswechsel und nicht vor dem 1. Januar des Vorjahres oder in der Zukunft. Ein Monat vor dem Fenster wird nur geschrieben, wenn seine eigene Tarifkarte gefunden wird."
+          "description": "Standardmäßig der Beginn des Fensters dieses Jahres. Nie vor dem zuletzt erfassten Vertragswechsel oder einem Vertragsbeginn bis zum 1. Januar dieses Jahres und nicht vor dem 1. Januar des Vorjahres oder in der Zukunft. Ein Monat vor dem Fenster wird nur geschrieben, wenn seine eigene Tarifkarte gefunden wird."
         },
         "clear": {
           "name": "Zuerst löschen",
@@ -555,7 +555,7 @@
         },
         "start": {
           "name": "Startdatum",
-          "description": "Der erste abgerechnete Tag. Nicht vor dem 1. Januar vor zwei Jahren und nicht vor dem zuletzt erfassten Vertragswechsel."
+          "description": "Der erste abgerechnete Tag. Nicht vor dem 1. Januar vor zwei Jahren und nicht vor dem Vertragsbeginn oder dem zuletzt erfassten Vertragswechsel."
         },
         "end": {
           "name": "Enddatum",
@@ -573,7 +573,7 @@
         },
         "start": {
           "name": "Erster Monat",
-          "description": "Ein Tag im ersten Monat. Nicht vor dem 1. Januar vor zwei Jahren und nicht vor dem zuletzt erfassten Vertragswechsel."
+          "description": "Ein Tag im ersten Monat. Nicht vor dem 1. Januar vor zwei Jahren und nicht vor dem Vertragsbeginn oder dem zuletzt erfassten Vertragswechsel."
         },
         "end": {
           "name": "Letzter Monat",

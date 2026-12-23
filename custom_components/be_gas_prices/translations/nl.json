@@ -537,7 +537,7 @@
         },
         "start_date": {
           "name": "Startdatum",
-          "description": "Standaard het begin van het venster van dit jaar. Nooit vóór de laatst vastgelegde contractwissel, noch vóór 1 januari van vorig jaar, noch in de toekomst. Een maand vóór het venster wordt alleen geschreven als de eigen tariefkaart ervan te vinden is."
+          "description": "Standaard het begin van het venster van dit jaar. Nooit vóór de laatst vastgelegde contractwissel of een startdatum van het contract tot en met 1 januari van dit jaar, noch vóór 1 januari van vorig jaar, noch in de toekomst. Een maand vóór het venster wordt alleen geschreven als de eigen tariefkaart ervan te vinden is."
         },
         "clear": {
           "name": "Eerst wissen",
@@ -555,7 +555,7 @@
         },
         "start": {
           "name": "Startdatum",
-          "description": "De eerste gefactureerde dag. Niet vroeger dan 1 januari twee jaar terug, noch dan de laatst vastgelegde contractwissel."
+          "description": "De eerste gefactureerde dag. Niet vroeger dan 1 januari twee jaar terug, noch dan de startdatum van het contract of de laatst vastgelegde contractwissel."
         },
         "end": {
           "name": "Einddatum",
@@ -573,7 +573,7 @@
         },
         "start": {
           "name": "Eerste maand",
-          "description": "Een dag in de eerste maand. Niet vroeger dan 1 januari twee jaar terug, noch dan de laatst vastgelegde contractwissel."
+          "description": "Een dag in de eerste maand. Niet vroeger dan 1 januari twee jaar terug, noch dan de startdatum van het contract of de laatst vastgelegde contractwissel."
         },
         "end": {
           "name": "Laatste maand",

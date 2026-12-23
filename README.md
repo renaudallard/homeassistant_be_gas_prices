@@ -508,9 +508,9 @@ year, before VAT), and a status:
 - `not_compared`, with the reason: a label not matched, a flat amount, a
   month whose card is not held or whose energy price is not final yet, the
   energy and the yearly fee while the card your contract was signed on,
-  which they are billed off, could not be read, a line starting before a
-  switch recorded with *Record a change of contract this year*, billed
-  under the earlier contract, or a line over months priced here at
+  which they are billed off, could not be read, a line starting before the
+  contract start date or a switch recorded with *Record a change of contract
+  this year*, billed under the earlier contract, or a line over months priced here at
   different rates, such as a network term across 1 January or an excise
   line across a quarter. Those are never averaged.
 

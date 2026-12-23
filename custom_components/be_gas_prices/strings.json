@@ -537,7 +537,7 @@
         },
         "start_date": {
           "name": "Start date",
-          "description": "Defaults to the start of the year's window. Never before the last recorded change of contract, nor before 1 January of last year, nor in the future. A month before the window is written only where its own card can be found."
+          "description": "Defaults to the start of the year's window. Never before the last recorded change of contract or a contract start date up to 1 January of this year, nor before 1 January of last year, nor in the future. A month before the window is written only where its own card can be found."
         },
         "clear": {
           "name": "Clear first",
@@ -555,7 +555,7 @@
         },
         "start": {
           "name": "Start date",
-          "description": "The first day billed. No earlier than 1 January two years back, nor than the last recorded change of contract."
+          "description": "The first day billed. No earlier than 1 January two years back, nor than the contract start date or the last recorded change of contract."
         },
         "end": {
           "name": "End date",
@@ -573,7 +573,7 @@
         },
         "start": {
           "name": "First month",
-          "description": "A day in the first month. No earlier than 1 January two years back, nor than the last recorded change of contract."
+          "description": "A day in the first month. No earlier than 1 January two years back, nor than the contract start date or the last recorded change of contract."
         },
         "end": {
           "name": "Last month",
