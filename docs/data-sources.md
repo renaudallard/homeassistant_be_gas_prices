@@ -344,11 +344,12 @@ CWaPE's per-postcode table, `OVERRIDES` in the script corrects the entry,
 each with its evidence in a comment (Voeren has no gas network although
 Synergrid names Fluvius Limburg; Andenne is RESA, not ORES; eighteen Walloon
 postcodes Synergrid leaves without gas are ORES, and so is SHAPE, where ORES
-counts some 550 residential gas access points). Run it once a year: DSOs
+counts some 550 residential gas access points; Melen, Louveigné and Marchin
+are RESA). Run it once a year: DSOs
 merge and communes move between them.
 
 `postcodes.resolve` gives the region and the postcode's DSOs, and the setup
-flow offers only those. A postcode with no designated gas DSO (260 of them,
+flow offers only those. A postcode with no designated gas DSO (257 of them,
 nearly all in Wallonia) is refused with `no_gas_network`; clearing the
 postcode lets the household pick region and DSO itself.
 

@@ -52,6 +52,8 @@ from custom_components.be_gas_prices.postcodes import PostcodeMatch, resolve
         ("9000", PostcodeMatch(REGION_FLANDERS, (DSO_FLUVIUS_IMEWO,))),
         ("5000", PostcodeMatch(REGION_WALLONIA, (DSO_ORES,))),
         ("4000", PostcodeMatch(REGION_WALLONIA, (DSO_RESA,))),
+        # Melen, where Synergrid gives no gas and CWaPE designates RESA.
+        ("4633", PostcodeMatch(REGION_WALLONIA, (DSO_RESA,))),
         # Zwijndrecht left Fluvius Antwerpen on 1 January 2026.
         ("2070", PostcodeMatch(REGION_FLANDERS, (DSO_FLUVIUS_MIDDEN_VLAANDEREN,))),
         # Baarle-Hertog: Zondereigen is Fluvius Kempen, the rest Enexis, a

@@ -156,6 +156,13 @@ OVERRIDES: dict[str, tuple[str, ...]] = {
     # designates RESA for gas in all ten localities (AIEG for electricity),
     # and ORES counts no gas access point in 5300.
     "5300": ("resa",),
+    # Synergrid gives no gas in Melen, Louveigné and Marchin. CWaPE designates
+    # RESA for gas in the first two, whose pipes RESA's own map shows there.
+    # It names none for Marchin, but RESA counts 21 active gas access points
+    # there (open data on odwb.be, resa-gaz-001, 2021 to 2025).
+    "4141": ("resa",),
+    "4570": ("resa",),
+    "4633": ("resa",),
     # Autelbas. Synergrid files it under 6700 and 6704 only, so bpost's 6706
     # gets no answer. CWaPE designates ORES, but ORES counts no gas access
     # point there, which elsewhere Synergrid shows as no gas.
