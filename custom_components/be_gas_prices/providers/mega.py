@@ -133,6 +133,7 @@ from .base import (
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    stand_in_name,
 )
 
 _LISTING_URL = "https://www.mega.be/fr/energie/cartes-tarifaires"
@@ -492,7 +493,9 @@ _INDEX_DEFINITION_RE = re.compile(
     r"moyenne arithmétique des cotations journalières Day Ahead et Weekend "
     r"(ZTP|TTF) \(EGSI\) durant le mois de fourniture"
 )
-_INDEX_NAMES: dict[str, str] = {"ZTP": "ZTP mensuel", "TTF": "TTF1"}
+ZTP_EGSI = "ZTP mensuel"
+TTF_EGSI = "TTF1"
+_INDEX_NAMES: dict[str, str] = {"ZTP": ZTP_EGSI, "TTF": TTF_EGSI}
 # "Les derniers prix constates ... pour le mois de aout 2026 (...) sont les
 # suivants (c EUR/kWh) : Compteur mono-horaire : 8.28." The label wraps at
 # its hyphen.
@@ -716,6 +719,13 @@ def parse_index_page(page: str) -> IndexTable:
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """Mega's published gas index values."""
     return parse_index_page(await fetch_text(session, _INDEX_URL))
+
+
+async def lent_index(session: aiohttp.ClientSession, series: str, index: str) -> IndexTable:
+    """Mega's values of ``series``, the monthly mean of EEX's day-ahead and
+    weekend EGSI prices, as the stand-in of ``index``, which a supplier whose
+    formula names that mean publishes no value of (``stand_in_name``)."""
+    return {stand_in_name(index): (await fetch_index(session))[series]}
 
 
 EXTRACTOR = SupplierExtractor(

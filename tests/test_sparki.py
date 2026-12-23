@@ -35,6 +35,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from freezegun import freeze_time
 
+from custom_components.be_gas_prices.bill import IndexValue, index_for
 from custom_components.be_gas_prices.const import (
     DSO_FLUVIUS_ANTWERPEN,
     DSO_FLUVIUS_ZENNE_DIJLE,
@@ -48,9 +49,13 @@ from custom_components.be_gas_prices.const import (
     TIER_T2,
     TIER_T3,
 )
-from custom_components.be_gas_prices.providers import sparki
-from custom_components.be_gas_prices.providers._rates import VariableRates
-from custom_components.be_gas_prices.providers.base import CardNotReadableError, ExtractorError
+from custom_components.be_gas_prices.providers import mega, sparki
+from custom_components.be_gas_prices.providers._rates import IndexedRates
+from custom_components.be_gas_prices.providers.base import (
+    CardNotReadableError,
+    ExtractorError,
+    stand_in_name,
+)
 from tests import approx, fixture_page, fixture_text
 
 SS_NL = "Sparki_Tariefkaart_september_Particulier_SelfService_Gas_NL.pdf"
@@ -69,14 +74,18 @@ def _card(name: str) -> str:
     return fixture_text("sparki", name, "layout")
 
 
-def test_price_is_kept_as_printed() -> None:
-    """ "21,20 7,79 Geschatte maandprijs": the formula names an undefined
-    TTF, so the card's price is the energy leg and the formula is only kept."""
+def test_the_formula_is_read_with_the_price_printed() -> None:
+    """ "21,20 7,79 Geschatte maandprijs", and the formula the month is
+    billed on, VAT inclusive as printed."""
     snap = sparki.parse_snapshot("sparki_self_service", REGION_FLANDERS, _card(SS_NL), "url")
-    assert snap.energy == VariableRates(
+    assert snap.energy == IndexedRates(
+        factor=approx(0.00105 * 1.06),
+        base=approx(0.008 * 1.06),
+        index="TTF EGSI EEX DA",
         price=approx(0.0779),
         yearly_fixed_fee=approx(21.20),
         formula="((0,105*TTF)+0,8)*1,06",
+        settled=False,
     )
     assert snap.publication_label == "2026-09"
     assert snap.valid_until == date(2026, 9, 30)
@@ -153,10 +162,14 @@ def test_october_cards_reworded(contract: str, region: str, name: str, fee: floa
     """October 2026: "Tariefkaart gas oktober 2026", the product "Self
     service", and a formula that names its index with spaces in it."""
     snap = sparki.parse_snapshot(contract, region, _card(name), "url")
-    assert snap.energy == VariableRates(
+    assert snap.energy == IndexedRates(
+        factor=approx(0.00105 * 1.06),
+        base=approx(0.008 * 1.06),
+        index="TTF EGSI EEX DA",
         price=approx(0.0854),
         yearly_fixed_fee=approx(fee),
         formula="((0,105* TTF EGSI EEX DA)+0,8)*1,06",
+        settled=False,
     )
     assert snap.publication_label == "2026-10"
 
@@ -170,9 +183,44 @@ def test_printed_price_is_the_formula_at_the_vnr_estimate() -> None:
     assert match is not None
     vnr = float(match.group(1).replace(",", ".")) * 10.0
     assert vnr == pytest.approx(62.4)
-    price = sparki.parse_snapshot("sparki_self_service", REGION_FLANDERS, text, "url").energy.price
+    energy = sparki.parse_snapshot("sparki_self_service", REGION_FLANDERS, text, "url").energy
+    assert isinstance(energy, IndexedRates)
     # ((0,105*TTF)+0,8)*1,06 in c EUR/kWh, TTF in EUR/MWh.
-    assert price * 100.0 == pytest.approx((0.105 * vnr + 0.8) * 1.06, abs=0.005)
+    assert energy.price * 100.0 == pytest.approx((0.105 * vnr + 0.8) * 1.06, abs=0.005)
+    assert energy.at(vnr) == pytest.approx(energy.price, abs=5e-5)
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        # Another VAT rate than the card states, another index, another shape.
+        "((0,105*TTF)+0,8)*1,21",
+        "((0,105*TTF103)+0,8)*1,06",
+        "((1,05*TTF in c€/kWh)+0,8)*1,06",
+        "(0,105*TTF)+0,8",
+    ],
+)
+def test_a_formula_worded_otherwise_is_refused(formula: str) -> None:
+    text = _card(SS_NL)
+    assert text.count("((0,105*TTF)+0,8)*1,06") == 1
+    with pytest.raises(ExtractorError, match="formula"):
+        sparki.parse_snapshot(
+            "sparki_self_service",
+            REGION_FLANDERS,
+            text.replace("((0,105*TTF)+0,8)*1,06", formula),
+            "url",
+        )
+
+
+async def test_the_index_is_mega_s_egsi_mean_and_stays_provisional() -> None:
+    """Sparki publishes none, so no month is ever its own value."""
+    page = fixture_page("mega", "indexation-de-nos-produits-variables.html")
+    with patch.object(mega, "fetch_text", AsyncMock(return_value=page)):
+        table = await sparki.fetch_index(AsyncMock())
+    august = mega.parse_index_page(page)["TTF1"]["2026-08"]
+    assert table.keys() == {stand_in_name("TTF EGSI EEX DA")}
+    value = index_for(table, "TTF EGSI EEX DA", "2026-08")
+    assert value == IndexValue(august, "2026-08", stand_in=True)
 
 
 def test_at_your_service_differs_by_its_fee() -> None:
@@ -244,10 +292,14 @@ def test_winterdeal_card(region: str, name: str) -> None:
     service Offre d’hiver" on the French one, whose region sentence breaks
     the line inside "particuliers en Wallonie"."""
     snap = sparki.parse_snapshot(WINTERDEAL, region, _card(name), "url")
-    assert snap.energy == VariableRates(
+    assert snap.energy == IndexedRates(
+        factor=approx(0.00101 * 1.06),
+        base=approx(0.0045 * 1.06),
+        index="TTF EGSI EEX DA",
         price=approx(0.089),
         yearly_fixed_fee=approx(10.0),
         formula="((0,101* TTF EGSI EEX DA)+0,45)*1,06",
+        settled=False,
     )
     assert snap.publication_label == "2026-12"
     if region == REGION_WALLONIA:
@@ -463,5 +515,5 @@ def test_extractor() -> None:
         "sparki_at_your_service",
     ]
     assert extractor.regions() == frozenset({REGION_FLANDERS, REGION_WALLONIA})
-    assert all(c.kind == "variable" for c in extractor.contracts)
-    assert extractor.fetch_index is None
+    assert all(c.kind == "indexed" for c in extractor.contracts)
+    assert extractor.fetch_index is sparki.fetch_index

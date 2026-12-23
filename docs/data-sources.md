@@ -19,7 +19,9 @@ every month both gave from December 2024 to September 2026, stands in for
 the months energie.be has not published yet, provisional until it has
 (`stand_in_name`, [energie.be](providers/energiebe.md)). OCTA+'s ZTP RLP M
 does the same for [Frank](providers/frank.md), within 0,02 EUR/MWh of it in
-23 of the 25 months both gave.
+23 of the 25 months both gave. Ecofix, Sparki and Dots publish no index at
+all and their cards print a yearly forecast: they are priced on Mega's monthly
+means of the EGSI prices their formulas name, provisional for good.
 
 ## Calorific values (Atrias)
 

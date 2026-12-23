@@ -35,20 +35,22 @@ of its own. No archive of past cards was found. The "Dots Internal" card is
 reserved for Dots's own staff and needs Dots's approval, so it is not a
 product a household can choose and is not read.
 
-The energy price is VariableRates, not IndexedRates, because the card does
-not say which index it is on. The formula line reads "Gas 1,05 * M ZTP rek.
-gem. EGSI EEX + 0,9" (c EUR/kWh), which reads as the monthly arithmetic
-mean of EEX's ZTP spot index (EGSI), under a price column headed "M-1 *".
-The footnote to that
+The formula line reads "Gas 1,05 * M ZTP rek. gem. EGSI EEX + 0,9" (c
+EUR/kWh, index included), the monthly arithmetic mean of EEX's ZTP spot
+index (EGSI), under a price column headed "M-1 *". It is excluding VAT and
+the price beside it including: at the regulators' twelve-month ZTP estimate
+the grossed formula gives the prices of September to December 2026 (7,873,
+8,651, 10,881 and 9,71) to 0,01 c€/kWh. So that price is a forecast, no
+month's. Yet the card defines its index two other ways: the footnote to that
 star defines the M-1 price as the mean of the "EEX Gas Futures Month Base
 ZTP" settlement prices in the month before delivery, a month-ahead price,
 and the next paragraph defines "ZTP rekendig gemiddelde" as the mean of
 day-ahead ZTP prices weighted by metered consumption, while the same
 footnote says the prices are "exclusief volumeweging". Dots publishes no
-index values either. The printed price is kept as the card gives it,
-VAT inclusive by the card's own statement, and the formula with it, which
-marks every month priced on it provisional: the card calls its prices
-"indicatieve", and the bill follows the formula.
+index values either. The formula is priced at the index it names, as Mega
+publishes it (``mega.lent_index``), and every month priced on it is
+provisional: the card calls its prices "indicatieve", and the bill follows
+the formula.
 
 Some cells of the September 2026 distribution table are wrong: Limburg's
 mid tier prints its small tier's 2,240 c EUR/kWh where Engie and Sparki
@@ -67,6 +69,7 @@ from datetime import date
 import aiohttp
 
 from ..const import REGION_FLANDERS
+from . import mega
 from ._network import (
     FLUVIUS_LABELS,
     METERING,
@@ -83,10 +86,16 @@ from ._network import (
     require_region,
 )
 from ._parse import require_contract, stated_unit, to_float
-from ._pdf import MONTH_NAMES, NL_MONTHS, fetch_pdf_text, printed_vat_rate
-from ._rates import Contract, VariableRates
+from ._pdf import MONTH_NAMES, NL_MONTHS, fetch_pdf_text, printed_vat_rate, shown_text
+from ._rates import Contract, IndexedRates
 from ._validity import end_of_month
-from .base import ExtractorError, SupplierExtractor, SupplierSnapshot, TaxOverlay
+from .base import (
+    ExtractorError,
+    IndexTable,
+    SupplierExtractor,
+    SupplierSnapshot,
+    TaxOverlay,
+)
 
 _HOST = "https://www.dotsenergy.be"
 _CARD_URL = f"{_HOST}/api/tariefkaarten/dots-connect-gas-digital"
@@ -137,6 +146,9 @@ _PRICE_RE = re.compile(
 _PRICE_UNIT_RE = re.compile(r"Energiekost\s*\(in\s+([^()\n]*)\)")
 _PRICE_UNIT = "c€/kWh"
 _PRICE_UNIT_REACH = 300
+# The formula's figures. The index is in c€/kWh in it, as the price is.
+_FIGURES_RE = re.compile(r"(\d+(?:,\d+)?)\s*\*\s*M ZTP rek\. gem\. EGSI EEX\s*\+\s*(\d+(?:,\d+)?)")
+_INDEX = "M ZTP EGSI"
 _FEE_RE = re.compile(r"€\s*(\d+(?:,\d+)?)\s*/maand/EAN")
 # pypdf breaks some tax figures around their comma ("0, 10577", "1 ,093").
 _FIGURE = r"\s+(\d+ ?, ?\d+)"
@@ -161,9 +173,9 @@ def _card_month(text: str) -> date:
     return date(int(match.group(2)), month, 1)
 
 
-def _energy(text: str) -> VariableRates:
-    """The M-1 price and the monthly fee: "Gas 1,05 * M ZTP rek. gem. EGSI EEX
-    + 0,9 7,873" and "€5,3/maand/EAN"."""
+def _energy(text: str, vat: float) -> IndexedRates:
+    """The formula, its price at the forecast and the monthly fee: "Gas 1,05 *
+    M ZTP rek. gem. EGSI EEX + 0,9 7,873" and "€5,3/maand/EAN"."""
     price = _PRICE_RE.search(text)
     fee = _FEE_RE.search(text)
     if price is None or fee is None:
@@ -171,10 +183,18 @@ def _energy(text: str) -> VariableRates:
     unit = stated_unit(text, _PRICE_UNIT_RE, price.span(2), before=_PRICE_UNIT_REACH)
     if unit != _PRICE_UNIT:
         raise ExtractorError(f"Dots Energy: price unit {unit!r}, expected {_PRICE_UNIT!r}")
-    return VariableRates(
+    figures = _FIGURES_RE.fullmatch(price.group(1))
+    if figures is None:
+        raise ExtractorError(f"Dots Energy: formula {shown_text(price.group(1))!r} not understood")
+    return IndexedRates(
+        # c EUR/kWh on an index in c EUR/kWh, for one in EUR/MWh here.
+        factor=to_float(figures.group(1)) / 1000.0 * vat,
+        base=to_float(figures.group(2)) / 100.0 * vat,
+        index=_INDEX,
         price=to_float(price.group(2)) / 100.0,
         yearly_fixed_fee=to_float(fee.group(1)) * 12.0,
         formula=price.group(1),
+        settled=False,
     )
 
 
@@ -209,13 +229,18 @@ def parse_snapshot(contract_id: str, region: str, text: str, source_url: str) ->
     return SupplierSnapshot(
         supplier="dots",
         contract=contract_id,
-        energy=_energy(text),
+        energy=_energy(text, 1.0 + vat_rate),
         dsos=dsos,
         taxes=_taxes(text, vat_rate, card_month),
         source_url=source_url,
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
     )
+
+
+async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
+    """Mega's EGSI ZTP means, Dots publishing none."""
+    return await mega.lent_index(session, mega.ZTP_EGSI, _INDEX)
 
 
 EXTRACTOR = SupplierExtractor(
@@ -225,10 +250,11 @@ EXTRACTOR = SupplierExtractor(
         Contract(
             id=_CONTRACT_ID,
             label=_CONTRACTS[_CONTRACT_ID],
-            kind="variable",
+            kind="indexed",
             regions=frozenset({REGION_FLANDERS}),
         ),
     ),
     fetch=fetch,
+    fetch_index=fetch_index,
     sweep_cost_s=0.5,
 )

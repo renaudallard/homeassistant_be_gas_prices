@@ -506,7 +506,10 @@ def _index_checks(
     )
     for index, period in named:
         label = f"{ex.id}: index {index}"
-        series = table.get(index)
+        borrowed = table.get(stand_in_name(index)) or {}
+        # A supplier that publishes no value of its index (Ecofix, Sparki,
+        # Dots) is billed on another's alone, which is then the one checked.
+        series = table.get(index) or borrowed
         if not series:
             yield Check(
                 label,
@@ -537,7 +540,6 @@ def _index_checks(
         if _lag(today, month) > allowed:
             detail = f"the newest value is for {newest}, more than {allowed} months before {today}"
             known = _KNOWN_INDEX_DELAYS.get((ex.id, index))
-            borrowed = table.get(stand_in_name(index)) or {}
             stood_in = max(borrowed) if borrowed else ""
             stood_month = label_month(stood_in) if stood_in else None
             if known is not None and today < known[0]:
@@ -546,9 +548,8 @@ def _index_checks(
                 yield Check(
                     label,
                     "notice",
-                    f"{detail}; the months after it are billed on the same index as another "
-                    f"supplier publishes it, up to {stood_in} ({borrowed[stood_in]:g} EUR/MWh), "
-                    "marked provisional",
+                    f"{detail}; the months after it are billed on the index's stand-in, up to "
+                    f"{stood_in} ({borrowed[stood_in]:g} EUR/MWh), marked provisional",
                 )
             else:
                 yield Check(label, "fail", detail)
@@ -557,7 +558,8 @@ def _index_checks(
         if off:
             yield Check(label, "fail", off)
             continue
-        yield Check(label, "ok", f"{newest}: {series[newest]:g} EUR/MWh")
+        source = "" if series is not borrowed else ", as another supplier publishes it"
+        yield Check(label, "ok", f"{newest}: {series[newest]:g} EUR/MWh{source}")
 
 
 def _months_back(month: tuple[int, int], count: int) -> list[str]:

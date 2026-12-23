@@ -40,17 +40,16 @@ SelfService, AtYourService or, from November 2026, SelfServiceWinterdeal, a
 one-year contract on a formula of its own, "Self service Winterdeal" on the
 Dutch card and "Self service Offre d’hiver" on the French one.
 
-The energy price is VariableRates, not IndexedRates. The formula
-"((0,105*TTF)+0,8)*1,06" (c EUR/kWh, VAT inclusive) never says which TTF it
-means: neither the card, the general conditions (which defer to the card)
-nor the site name the assessment, the averaging or the month (from October
-2026 the card names "TTF EGSI EEX DA", an EEX index), and Sparki publishes no
-index values. The printed "Geschatte maandprijs" is not a
-month's settled value either. The NL card says it is based on the VNR
-methodology and prints the value used, "6,24 c€/kWh": 62,4 EUR/MWh gives the
-printed 7,79, and is the figure the Energy Together cards' twelve-month VNR
-estimate implies for the same month. So the card's price is kept as printed
-and the formula with it, which marks every month priced on it provisional.
+The formula, "((0,105* TTF EGSI EEX DA)+0,8)*1,06" (c EUR/kWh, VAT
+inclusive, the index in EUR/MWh), names EEX's day-ahead TTF index from
+October 2026 on and only "TTF" before; neither the card, the general
+conditions (which defer to the card) nor the site say how it is averaged, and
+Sparki publishes no values. The printed "Geschatte maandprijs" is no month's
+price: the NL card says it is based on the VNR methodology and prints the
+value used, "6,24 c€/kWh", 62,4 EUR/MWh, a twelve-month estimate. So the
+formula is priced at the closest index published, the mean of the delivery
+month's EGSI TTF prices as Mega gives it (``mega.lent_index``), and every
+month priced on it is provisional.
 
 The NL card also says "Onbalanskosten en transportkosten voor gas zijn in de
 prijs inbegrepen" while its network table prints the Fluxys transport rate;
@@ -66,6 +65,7 @@ from datetime import date
 import aiohttp
 
 from ..const import DSO_RESA, REGION_FLANDERS, REGION_WALLONIA
+from . import mega
 from ._network import (
     FLUVIUS_LABELS,
     METERING,
@@ -92,9 +92,16 @@ from ._pdf import (
     printed_vat_rate,
     shown_text,
 )
-from ._rates import Contract, VariableRates
+from ._rates import Contract, IndexedRates
 from ._validity import end_of_month, future_month, month_card
-from .base import DsoOverlay, ExtractorError, SupplierExtractor, SupplierSnapshot, TaxOverlay
+from .base import (
+    DsoOverlay,
+    ExtractorError,
+    IndexTable,
+    SupplierExtractor,
+    SupplierSnapshot,
+    TaxOverlay,
+)
 
 _LISTING_URL = "https://sparki.be/elektriciteit-gas/tariefkaarten/"
 
@@ -250,10 +257,17 @@ _UNITS = ("€/jaar c€/kWh", "€/an c€/kWh")
 # took time growing with the square of the line.
 _FORMULA_START_RE = re.compile(r"formule\s+")
 _FORMULA_RE = re.compile(r"(\S(?>.*?TTF).*?)\.(?:\s|$)")
+# Its figures, up to the VAT it is grossed by. The index in c€/kWh would be
+# another formula, so any other wording is refused.
+_FIGURES_RE = re.compile(
+    r"\(\((\d+,\d+)\s*\*\s*TTF(?: EGSI EEX DA)?\)\s*\+\s*(\d+,\d+)\)\s*\*\s*(1,\d+)"
+)
+_INDEX = "TTF EGSI EEX DA"
 
 
-def _energy(text: str) -> VariableRates:
-    """The fee and the estimated monthly price: "21,20 7,79 Geschatte maandprijs"."""
+def _energy(text: str, vat_rate: float) -> IndexedRates:
+    """The formula, with the fee and the estimated monthly price: "21,20 7,79
+    Geschatte maandprijs"."""
     price = _PRICE_RE.search(text)
     formula = search_once_per_line(text, _FORMULA_START_RE, _FORMULA_RE)
     if price is None or formula is None:
@@ -263,10 +277,20 @@ def _energy(text: str) -> VariableRates:
             f"Sparki: fee and price are headed {shown_text(price.group(1))!r}, "
             f"expected {_UNITS[0]!r}"
         )
-    return VariableRates(
+    figures = _FIGURES_RE.fullmatch(formula.group(1))
+    if figures is None:
+        raise ExtractorError(f"Sparki: formula {shown_text(formula.group(1))!r} not understood")
+    vat = to_float(figures.group(3))
+    if abs(vat - 1.0 - vat_rate) > 1e-9:
+        raise ExtractorError(f"Sparki: formula grossed by {vat}, the card by {vat_rate:.0%}")
+    return IndexedRates(
+        factor=to_float(figures.group(1)) / 100.0 * vat,
+        base=to_float(figures.group(2)) / 100.0 * vat,
+        index=_INDEX,
         price=to_float(price.group(3)) / 100.0,
         yearly_fixed_fee=to_float(price.group(2)),
         formula=formula.group(1),
+        settled=False,
     )
 
 
@@ -352,13 +376,18 @@ def parse_snapshot(contract_id: str, region: str, text: str, source_url: str) ->
     return SupplierSnapshot(
         supplier="sparki",
         contract=contract_id,
-        energy=_energy(text),
+        energy=_energy(text, vat_rate),
         dsos=_dsos(text, region),
         taxes=_taxes(text, region, vat_rate, card_month),
         source_url=source_url,
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
     )
+
+
+async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
+    """Mega's EGSI TTF means, Sparki publishing none."""
+    return await mega.lent_index(session, mega.TTF_EGSI, _INDEX)
 
 
 EXTRACTOR = SupplierExtractor(
@@ -368,12 +397,13 @@ EXTRACTOR = SupplierExtractor(
         Contract(
             id=c.contract_id,
             label=c.label,
-            kind="variable",
+            kind="indexed",
             regions=frozenset(_LANGUAGE),
         )
         for c in _CONTRACTS
     ),
     fetch=fetch,
     fetch_for_month=fetch_for_month,
+    fetch_index=fetch_index,
     sweep_cost_s=2.0,
 )

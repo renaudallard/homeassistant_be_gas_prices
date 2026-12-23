@@ -41,12 +41,12 @@ Module: `custom_components/be_gas_prices/providers/sparki.py`. Tests:
   for with the card's line breaks read as spaces: the French Winterdeal
   card breaks the line between "particuliers en" and "Wallonie".
 
-## Why VariableRates
+## The index
 
-The formula "((0,105*TTF)+0,8)*1,06" (c€/kWh, VAT inclusive) never says which
-TTF it means, and Sparki publishes no index values. Checked on 29 September
-2026 (from October 2026 the card names it "TTF EGSI EEX DA", an EEX index
-whose values Sparki still does not publish):
+The formula "((0,105*TTF)+0,8)*1,06" (c€/kWh, VAT inclusive, the index in
+EUR/MWh) named no TTF until September 2026 and names "TTF EGSI EEX DA", EEX's
+day-ahead index, since October. Sparki publishes no values of it and does not
+say how it is averaged. Checked on 29 September 2026:
 
 - the card defines nothing beyond the formula;
 - the B2C general conditions
@@ -62,9 +62,15 @@ says "Weergegeven prijs gebaseerd op de VNR methodologie 6,24 c€/kWh":
 (0,105 x 62,4 + 0,8) x 1,06 = 7,79, the printed price, and 62,4 EUR/MWh is
 the value the Energy Together cards' "*" twelve-month VNR estimate implies
 for September (HOA Nova: 7,74 = (62,4 + 15) / 10). TTF only reproduces the
-price in EUR/MWh. So the energy leg is `VariableRates(price, fee, formula)`,
-the price as printed. It is an estimate the bill's formula replaces, so every
-month priced on it is provisional, and its comparison rows carry the ~ mark.
+price in EUR/MWh. The estimate is far from the month: October 2026's cards
+print 8,54 at 69,1 EUR/MWh, where October closed at 85,8.
+
+So the formula is priced at the closest index published, the mean of the
+delivery month's EGSI TTF prices, which Mega gives as its TTF1:
+`fetch_index` returns Mega's values as a stand-in (`mega.lent_index`), for
+the cards that say "TTF" too. Sparki publishes nothing to replace them with,
+so every month stays provisional and its comparison rows carry the ~ mark. A
+month with no value up to it is priced at the card's estimate.
 
 ## How each figure is read (pdfplumber layout text)
 
@@ -84,8 +90,9 @@ extract on a Raspberry Pi, 2 to 3,4 s live with the listing).
   a price restated in €/MWh would read ten times itself, a fee restated a
   month a twelfth.
 - Formula: "berekend volgens de formule ((0,105*TTF)+0,8)*1,06.", from
-  October 2026 "((0,105* TTF EGSI EEX DA)+0,8)*1,06." (kept for diagnostics,
-  and the mark of an estimate).
+  October 2026 "((0,105* TTF EGSI EEX DA)+0,8)*1,06.". Its two figures, up to
+  the VAT factor, which has to be the rate the card states; any other wording
+  is refused.
 - VAT: "inclusief 6% BTW" / "TVA 6% comprise" into `card_vat_rate`.
 - Taxes, c€/kWh: "Bijdrage op de Energie (c€/kWh) 0,10577" / "Cotisation sur
   l’énergie (c€/kWh) 0,10577", "Verbruik tussen 0 & 12.000 kWh 0,87338" /

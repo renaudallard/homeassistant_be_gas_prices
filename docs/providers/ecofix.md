@@ -94,11 +94,20 @@ The text is the engine's pdfplumber-shaped reading (the fixtures
 
 TTF-RLP-M: "het rekenkundig gemiddelde van de dagelijkse Day Ahead- en Weekend
 TTF-prijzen (EGSI) tijdens de maand van levering, zoals gepubliceerd op de
-website van EEX". Ecofix's tariff page links no index values, and EEX's terms
-forbid reuse, so there is no `fetch_index`: every month is priced at the
-"Maandprijs" its card prints and marked provisional. A contract signed on an
-earlier card, or with typed figures, is priced on its own formula at the
-index the month's card was taken back to (`bill.contract_leg`).
+website van EEX". The name says RLP-weighted, the definition a plain mean.
+Ecofix's tariff page links no index values. The "Maandprijs" its card prints
+is no month's price: taken back through the formula it gives 62,38 EUR/MWh in
+September 2026, 61,73 in October, 89,19 in November and 78,64 in December,
+the regulators' twelve-month estimate in all but October, where the months
+closed at 75,5, 85,8 and 89,0.
+
+Mega publishes the mean the card describes as its TTF1, so `fetch_index`
+returns Mega's values as the stand-in of TTF-RLP-M (`mega.lent_index`), and
+every month is priced on the formula at them. Ecofix publishes nothing to
+replace them with, so its months stay provisional for good. A month with no
+value up to it is priced at the "Maandprijs". RLP-weighted publications
+(OCTA+'s TTF RLP M, 88,06 for October) would differ by up to 2,2 EUR/MWh,
+0,24 c€/kWh.
 
 The two products are priced on one index value, which neither card names.
 Taken back through each formula, the printed prices give 62,38 and 62,37
@@ -133,4 +142,5 @@ them to it, which a misread digit of a base would break by several EUR/MWh.
   contract are refused.
 - The published September cards are page images to the reader here.
 - `fetch` reads the Dutch card for Wallonia, the probe is the Last-Modified,
-  and there is neither an index table nor an archive of Ecofix's own.
+  the index is Mega's as a stand-in, and there is no archive of Ecofix's
+  own.

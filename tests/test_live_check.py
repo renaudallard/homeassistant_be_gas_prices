@@ -1665,6 +1665,28 @@ def test_an_index_a_stand_in_covers_is_a_notice() -> None:
     assert check.status == "fail"
 
 
+def test_an_index_only_another_supplier_publishes_is_checked_on_its_values() -> None:
+    """Ecofix, Sparki and Dots publish none: the stand-in is held to a recent
+    month and to the scale of the cards' prices like a publication."""
+    extractor = _extractor("acme")
+    card = lc.Card(extractor, "x_var", "flanders", _snapshot("acme", energy=_indexed("M")))
+
+    def checked(values: dict[str, float]) -> lc.Check:
+        table = {"M stand-in": values}
+        (check,) = [
+            c
+            for c in lc._index_checks(extractor, table, [card], date(2026, 11, 11))
+            if c.label == "acme: index M"
+        ]
+        return check
+
+    fine = checked({"2026-09": 75.3, "2026-10": 88.05})
+    assert fine.status == "ok"
+    assert fine.detail == "2026-10: 88.05 EUR/MWh, as another supplier publishes it"
+    assert checked({"2026-08": 61.7}).status == "fail"
+    assert checked({"2026-07": 53.0, "2026-10": 88.05}).status == "fail"
+
+
 def test_an_index_known_to_run_late_is_a_notice_until_its_allowance_lapses(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -32,6 +32,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from custom_components.be_gas_prices.bill import IndexValue, index_for
 from custom_components.be_gas_prices.const import (
     DSO_FLUVIUS_KEMPEN,
     DSO_ORES,
@@ -44,13 +45,14 @@ from custom_components.be_gas_prices.const import (
     TIER_T2,
     TIER_T3,
 )
-from custom_components.be_gas_prices.providers import ecofix
+from custom_components.be_gas_prices.providers import ecofix, mega
 from custom_components.be_gas_prices.providers._pdf_render import extract_pdf_text_layout
 from custom_components.be_gas_prices.providers._rates import IndexedRates
 from custom_components.be_gas_prices.providers.base import (
     CardNotReadableError,
     ExtractorError,
     SupplierSnapshot,
+    stand_in_name,
 )
 from tests import FIXTURES, fixture_page, fixture_text
 
@@ -266,7 +268,18 @@ async def test_probe_is_the_card_last_modified() -> None:
     assert head.await_count == 1
 
 
-def test_no_index_table_and_no_archive_of_its_own() -> None:
-    assert ecofix.EXTRACTOR.fetch_index is None
+async def test_the_index_is_mega_s_egsi_mean_and_stays_provisional() -> None:
+    """The mean of EEX's TTF prices Ecofix's card describes."""
+    page = fixture_page("mega", "indexation-de-nos-produits-variables.html")
+    with patch.object(mega, "fetch_text", AsyncMock(return_value=page)):
+        table = await ecofix.fetch_index(AsyncMock())
+    august = mega.parse_index_page(page)["TTF1"]["2026-08"]
+    assert ecofix.EXTRACTOR.fetch_index is ecofix.fetch_index
+    assert table.keys() == {stand_in_name("TTF-RLP-M")}
+    value = index_for(table, "TTF-RLP-M", "2026-08")
+    assert value == IndexValue(august, "2026-08", stand_in=True)
+
+
+def test_no_archive_of_its_own() -> None:
     assert ecofix.EXTRACTOR.fetch_for_month is None
     assert {c.id for c in ecofix.EXTRACTOR.contracts} == {"ecofix_flexy", "ecofix_flexy_online"}

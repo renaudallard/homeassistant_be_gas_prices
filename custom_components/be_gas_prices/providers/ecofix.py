@@ -46,9 +46,10 @@ URL names.
 
 The formula indexes on TTF-RLP-M, the arithmetic mean of the delivery
 month's day-ahead and weekend TTF assessments (EGSI) as EEX publishes them.
-Ecofix publishes no values of its own, and EEX's terms forbid reuse, so there
-is no index table: every month is priced at the "Maandprijs" its card prints,
-and marked provisional.
+Ecofix publishes no values of its own, and the "Maandprijs" its card prints
+is worked out at an estimate rather than at the month's. Mega publishes the
+mean Ecofix describes, and its values price the formula, always provisional
+(``mega.lent_index``); a month with none is priced at the "Maandprijs".
 """
 
 from __future__ import annotations
@@ -60,6 +61,7 @@ from datetime import date
 import aiohttp
 
 from ..const import REGION_FLANDERS, REGION_WALLONIA
+from . import mega
 from ._network import (
     FLUVIUS_LABELS,
     METERING,
@@ -86,7 +88,14 @@ from ._pdf import (
 )
 from ._rates import Contract, IndexedRates
 from ._validity import end_of_month
-from .base import DsoOverlay, ExtractorError, SupplierExtractor, SupplierSnapshot, TaxOverlay
+from .base import (
+    DsoOverlay,
+    ExtractorError,
+    IndexTable,
+    SupplierExtractor,
+    SupplierSnapshot,
+    TaxOverlay,
+)
 
 _BASE_URL = "https://portal.ecofixgp.be/docs/prices/current"
 _REGIONS = frozenset({REGION_FLANDERS, REGION_WALLONIA})
@@ -276,6 +285,11 @@ def _excise(text: str) -> tuple[tuple[float | None, float], ...]:
     )
 
 
+async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
+    """Mega's EGSI TTF means, Ecofix publishing none."""
+    return await mega.lent_index(session, mega.TTF_EGSI, _INDEX)
+
+
 EXTRACTOR = SupplierExtractor(
     id="ecofix",
     label="Ecofix",
@@ -285,5 +299,6 @@ EXTRACTOR = SupplierExtractor(
     ),
     fetch=fetch,
     probe=probe,
+    fetch_index=fetch_index,
     images_only=True,
 )

@@ -33,6 +33,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from custom_components.be_gas_prices.bill import IndexValue, index_for
 from custom_components.be_gas_prices.const import (
     DSO_FLUVIUS_ANTWERPEN,
     DSO_FLUVIUS_HALLE_VILVOORDE,
@@ -46,10 +47,14 @@ from custom_components.be_gas_prices.const import (
     TIER_T2,
     TIER_T3,
 )
-from custom_components.be_gas_prices.providers import dots
-from custom_components.be_gas_prices.providers._rates import VariableRates
-from custom_components.be_gas_prices.providers.base import ExtractorError, SupplierSnapshot
-from tests import approx, fixture_text
+from custom_components.be_gas_prices.providers import dots, mega
+from custom_components.be_gas_prices.providers._rates import IndexedRates
+from custom_components.be_gas_prices.providers.base import (
+    ExtractorError,
+    SupplierSnapshot,
+    stand_in_name,
+)
+from tests import approx, fixture_page, fixture_text
 
 CARD = "Tariefkaart NG Dots Connect - Digital 09_2026.pdf"
 NOVEMBER = "Tariefkaart NG Dots Connect - Digital 11_2026.pdf"
@@ -68,15 +73,18 @@ def test_a_card_from_august_2026_without_the_contribution_is_read() -> None:
     assert snap.taxes.energy_contribution == 0.0
 
 
-def test_price_is_kept_as_printed() -> None:
+def test_the_formula_is_read_with_the_price_printed() -> None:
     """ "Gas 1,05 * M ZTP rek. gem. EGSI EEX + 0,9 7,873" and
-    "€5,3/maand/EAN": the card defines its index two ways, so the M-1 price
-    is the energy leg and the formula is only kept."""
+    "€5,3/maand/EAN": the formula excludes VAT and the price includes it."""
     snap = _parse()
-    assert snap.energy == VariableRates(
+    assert snap.energy == IndexedRates(
+        factor=approx(0.00105 * 1.06),
+        base=approx(0.009 * 1.06),
+        index="M ZTP EGSI",
         price=approx(0.07873),
         yearly_fixed_fee=approx(63.6),
         formula="1,05 * M ZTP rek. gem. EGSI EEX + 0,9",
+        settled=False,
     )
     assert snap.publication_label == "2026-09"
     assert snap.valid_until is not None
@@ -190,11 +198,9 @@ def test_the_november_2026_card_is_read() -> None:
     snap = dots.parse_snapshot(
         "dots_connect_digital", REGION_FLANDERS, fixture_text("dots", NOVEMBER), "url"
     )
-    assert snap.energy == VariableRates(
-        price=approx(0.10881),
-        yearly_fixed_fee=approx(63.6),
-        formula="1,05 * M ZTP rek. gem. EGSI EEX + 0,9",
-    )
+    assert isinstance(snap.energy, IndexedRates)
+    assert snap.energy.price == approx(0.10881)
+    assert snap.energy.yearly_fixed_fee == approx(63.6)
     assert snap.publication_label == "2026-11"
     assert set(snap.dsos) == FLUVIUS_KEYS
 
@@ -228,14 +234,50 @@ async def test_fetch_reads_the_card_at_its_address() -> None:
     assert snap.publication_label == "2026-11"
 
 
-def test_extractor_has_no_archive_or_index() -> None:
+@pytest.mark.parametrize(
+    ("card", "estimate"),
+    # The regulators' ZTP estimate of the month, EUR/MWh, as EBEM's parameters
+    # documents print it: 62,21 in September 2026, 89,19 in November.
+    [(CARD, 62.21), (NOVEMBER, 89.19)],
+)
+def test_the_printed_price_is_the_grossed_formula_at_the_estimate(
+    card: str, estimate: float
+) -> None:
+    """What says the formula excludes VAT, and that its price is a forecast
+    rather than a month's."""
+    energy = dots.parse_snapshot(
+        "dots_connect_digital", REGION_FLANDERS, fixture_text("dots", card), "url"
+    ).energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.at(estimate) == pytest.approx(energy.price, abs=1e-4)
+
+
+def test_a_formula_on_another_index_is_refused() -> None:
+    text = fixture_text("dots", NOVEMBER)
+    assert text.count("M ZTP rek. gem. EGSI EEX") == 1
+    changed = text.replace("M ZTP rek. gem. EGSI EEX", "M ZTP101 EEX")
+    with pytest.raises(ExtractorError, match="not understood"):
+        dots.parse_snapshot("dots_connect_digital", REGION_FLANDERS, changed, "url")
+
+
+async def test_the_index_is_mega_s_egsi_mean_and_stays_provisional() -> None:
+    page = fixture_page("mega", "indexation-de-nos-produits-variables.html")
+    with patch.object(mega, "fetch_text", AsyncMock(return_value=page)):
+        table = await dots.fetch_index(AsyncMock())
+    august = mega.parse_index_page(page)["ZTP mensuel"]["2026-08"]
+    assert table.keys() == {stand_in_name("M ZTP EGSI")}
+    value = index_for(table, "M ZTP EGSI", "2026-08")
+    assert value == IndexValue(august, "2026-08", stand_in=True)
+
+
+def test_extractor_has_no_archive() -> None:
     extractor = dots.EXTRACTOR
     assert extractor.id == "dots"
     assert [c.id for c in extractor.contracts] == ["dots_connect_digital"]
-    assert extractor.contracts[0].kind == "variable"
+    assert extractor.contracts[0].kind == "indexed"
     assert extractor.regions() == frozenset({REGION_FLANDERS})
     assert extractor.fetch_for_month is None
-    assert extractor.fetch_index is None
+    assert extractor.fetch_index is dots.fetch_index
 
 
 def test_a_month_spelled_with_a_unicode_look_alike_is_no_month() -> None:

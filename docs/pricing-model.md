@@ -65,8 +65,8 @@ the household's caliber cannot price it, like a card missing its DSO.
 | Leg | Price of month M |
 | --- | --- |
 | `FixedRates` | its price |
-| `VariableRates` | the card's printed price; provisional where the card sets it by a formula on an index the supplier publishes no value of (Dots, Sparki), since the bill follows the formula |
-| `IndexedRates` | `factor x index(M) + base` once the supplier has published the index for M; before that, at the latest value it has published (the month is then *provisional*), or at a stand-in its table carries for the months its own publication has not reached, the same index as another supplier publishes it or the supplier's own monthly means of an index it settles by the quarter (`stand_in_name`; energie.be's TTF_RLP from Trevion's, Luminus's TTF DAHW from its TTF DAH M), provisional too, as is Bolt's own value for the month just closed on the first two days of the next, while it can still move; with no value published up to M, the card's printed figure, or a signed or typed formula at the index that figure was set at |
+| `VariableRates` | the card's printed price; provisional where the row keeps a formula beside it (Dots and Sparki in archive rows an earlier release wrote), since the bill follows the formula |
+| `IndexedRates` | `factor x index(M) + base` once the supplier has published the index for M; before that, at the latest value it has published (the month is then *provisional*), or at a stand-in its table carries for the months its own publication has not reached, the same index as another supplier publishes it or the supplier's own monthly means of an index it settles by the quarter (`stand_in_name`; energie.be's TTF_RLP from Trevion's, Luminus's TTF DAHW from its TTF DAH M; the index of Ecofix, Sparki and Dots, which publish none, from Mega's means of the EGSI prices they name), provisional too, as is Bolt's own value for the month just closed on the first two days of the next, while it can still move; with no value published up to M, the card's printed figure, or a signed or typed formula at the index that figure was set at |
 
 An index is the supplier's own: Engie's ZTPDAM (ICIS Heren), OCTA+'s
 ZTP RLP M, TotalEnergies's TTF_M_RLP each come from that supplier's
@@ -101,7 +101,7 @@ January 2024 too) and an EnergyVision card from before February 2026
 2023, which indexed per quarter on TTFDAW-RLP. It prices a contract signed on it, and its own
 month is billed on another card. Figures the household typed from its
 contract (`manual_rate.py`) are laid over that leg. Where the supplier has
-published no index value up to month M (Ecofix publishes none, and Trevion's and
+published no index value up to month M (Trevion's and
 Belvus's begin with the value last year's January card names), the card of
 month M prints only its own price: the index that price was set at is read
 back off it, and the signed or typed formula is priced at that index.

@@ -45,11 +45,17 @@ Module: `custom_components/be_gas_prices/providers/dots.py`. Tests:
   reserved for Smart-E-Grid BV customers. The parser refuses a card that is
   not "Dots: Gas Connect - Digital".
 
-## Why VariableRates
+## The index
 
 The formula line is "Gas 1,05 * M ZTP rek. gem. EGSI EEX + 0,9 7,873" under
-the column "M-1 *", in c€/kWh. The card defines its index two contradictory
-ways:
+the column "M-1 *", in c€/kWh, the index included. The formula excludes VAT
+and the price beside it includes it: at the regulators' twelve-month ZTP
+estimate, which EBEM's documents give, the grossed formula comes to 7,878,
+8,654, 10,881 and 9,702 for September to December 2026, where the cards print
+7,873, 8,651, 10,881 and 9,71. The price is therefore a forecast, not a
+month's: October closed at 85,6 EUR/MWh, not 69,2.
+
+The card defines its index in contradictory ways:
 
 - the "*" footnote: "Prijs M-1 vertegenwoordigt het maandelijks rekenkundig
   gemiddelde “settlement price” van de notering "EEX Gas Futures Month Base
@@ -63,22 +69,21 @@ ways:
 - while the formula's own name reads as the arithmetic mean of EEX's ZTP
   spot index (EGSI).
 
-Dots publishes no index values (nothing on its pages or sitemap). Nor does
-the 7,873 reproduce from a published ZTP figure: at Engie's ZTP101 for
-September (61,768 EUR/MWh) the formula gives 7,829 with VAT or 7,386
-without; 7,873 needs 62,17 EUR/MWh if it includes VAT, 66,41 if not. So the
-energy leg is `VariableRates(price=0,07873, yearly_fixed_fee=63,60,
-formula)`, the price as printed and VAT inclusive by the card's "Alle prijzen
-zijn inclusief 6% BTW (indien van toepassing)". The card calls it
-"indicatieve" and the bill follows the formula, so every month priced on it
-is provisional, and its comparison rows carry the ~ mark.
+Dots publishes no index values (nothing on its pages or sitemap). The formula
+is priced at the index it names itself, the monthly mean of EGSI ZTP, which
+Mega publishes as "ZTP mensuel": `fetch_index` returns Mega's values as a
+stand-in (`mega.lent_index`). Dots publishes nothing to replace them with and
+the card calls its prices "indicatieve", so every month stays provisional and
+its comparison rows carry the ~ mark. For November 2026 the readings are
+close: 89,59 for that mean, 89,21 weighted (OCTA+), 86,55 or 87,75 as a
+month-ahead price (Engie's ZTP101 for November and December).
 
 ## How each figure is read (pypdf text)
 
 - Month: "Tariefkaart september 2026".
 - Energy: the "Gas ... ZTP ... + 0,9 7,873" line (formula up to its adder,
   then the price, on the same line: a price wrapped off it refuses the card
-  rather than reading the adder); fee "€5,3/maand/EAN" x 12.
+  rather than reading the adder); a formula naming another index is refused; fee "€5,3/maand/EAN" x 12.
 - Unit of the price: the heading of its block, "Energiekost (in c€/kWh)",
   two lines above the formula's and looked for within 300 characters ahead
   of the price (it starts 121 ahead on the cards of September to November
