@@ -1497,6 +1497,8 @@ async def _replay_row(
     cards: _Cards,
     kept_pdf: Callable[[str], Awaitable[bytes]],
     summary: _Summary,
+    *,
+    as_stored: bool = False,
 ) -> None:
     """Parse one stored row again from the texts it names, offline, and
     rewrite it when the parse came out differently. A card whose text other
@@ -1504,7 +1506,11 @@ async def _replay_row(
     bytes. The caller pins the clock to the row's capture day.
 
     A row whose parse gives no card of its month is removed or kept as
-    :func:`_why_kept` says; a withdrawn contract's is always kept.
+    :func:`_why_kept` says; a withdrawn contract's is always kept. Where its
+    texts were made afresh by other readers, the parser is first asked of
+    the stored ones, ``as_stored``: a release of a reader that lays a card
+    out in another way says nothing of the reading held, and the 27 November
+    2026 release of pypdf alone would have taken 479 of Mega's 653 rows.
     """
     out = cards.archive
     supplier, contract, region = path.parts[-4:-1]
@@ -1548,7 +1554,7 @@ async def _replay_row(
         else:
             stale = source.get("readers") != readers
         try:
-            if stale and renderer is not None:
+            if stale and renderer is not None and ("ocr" in source or not as_stored):
                 payload = await kept_pdf(source["pdf"])
                 text = await cards.render(source["variant"], source["url"], payload, renderer)
                 rendered.add((source["variant"], source["pdf"]))
@@ -1576,6 +1582,16 @@ async def _replay_row(
             cards.readers[key] = source.get("readers", "")
     cards.calls.clear()
     _forget_named_fees()
+
+    async def settle(why: str) -> None:
+        kept = _why_kept(row, memo, cards, withdrawn)
+        reread = {(s["variant"], s["pdf"]) for s in sources if "pdf" in s and "ocr" not in s}
+        if kept is None and rendered & reread:
+            summary.unreplayable.append(f"{label}: not read by the readers installed: {why}")
+            await _replay_row(path, registry, cards, kept_pdf, summary, as_stored=True)
+            return
+        _settle_refusal(path, label, why, kept, _read_by_ocr(cards, memo), summary)
+
     read_cards = [s["url"] for s in sources if "pdf" in s]
     offline: Any = _Offline(read_cards)
     # EnergyVision's document index holds the row's own cards, not the one
@@ -1610,8 +1626,7 @@ async def _replay_row(
                 # session: the row stays as it was.
                 summary.unreplayable.append(f"{label}: {type(err).__name__}: {err}")
             else:
-                kept = _why_kept(row, memo, cards, withdrawn)
-                _settle_refusal(path, label, str(err), kept, _read_by_ocr(cards, memo), summary)
+                await settle(str(err))
             return
         except Exception as err:  # reported, and the row stays as it was
             summary.unreplayable.append(f"{label}: {type(err).__name__}: {err}")
@@ -1620,9 +1635,7 @@ async def _replay_row(
         _card_month(snapshot, seen_on),
         _seen_in_force(snapshot, seen_on),
     ):
-        kept = _why_kept(row, memo, cards, withdrawn)
-        why = "the parse no longer gives this month's card"
-        _settle_refusal(path, label, why, kept, _read_by_ocr(cards, memo), summary)
+        await settle("the parse no longer gives this month's card")
         return
     fresh = _row(
         snapshot, _sources_of(memo, cards, _month_id(seen_on.year, seen_on.month)), seen_on, via

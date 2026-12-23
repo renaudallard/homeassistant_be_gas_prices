@@ -1411,6 +1411,54 @@ async def test_a_row_the_parser_now_refuses_is_removed(
     assert not summary.ocr_failed
 
 
+@pytest.mark.parametrize("parser_refuses", [False, True])
+async def test_a_reader_that_lays_a_card_out_otherwise_removes_no_row(
+    tmp_path: Path, web: _Session, monkeypatch: pytest.MonkeyPatch, parser_refuses: bool
+) -> None:
+    """pypdf 7.2.0 joined the texts of a line, and no Mega card parsed: the
+    row held was read right, so the parser is asked of the text it was read
+    from. Refused there too, the row goes."""
+    out, pdfs = tmp_path / "gas", tmp_path / "pdfs"
+
+    def readers(line: str) -> None:
+        for module in (ac, card_texts):
+            monkeypatch.setattr(module, "readers_line", lambda: line)
+
+    readers("pypdf==7.1.0")
+    await ac.archive(out, extractors=[_Acme().extractor()], now=NOW, sleep=_no_sleep, pdf_dir=pdfs)
+    before = (out / ROW / "2026-09.json").read_bytes()
+    web.pages[CARD_URL] = _card("2026-10", "0.10")
+
+    def joined(payload: bytes) -> str:
+        return payload.decode("ascii").replace("0.08", "")
+
+    class _Stricter(_Acme):
+        async def fetch(self, session: Any, contract: str, region: str) -> SupplierSnapshot:
+            snapshot = await super().fetch(session, contract, region)
+            if snapshot.publication_label == "2026-09":
+                raise ExtractorError("Acme: this card prints the network table of 2025")
+            return snapshot
+
+    monkeypatch.setitem(ac._RENDERERS, "plain", joined)
+    readers("pypdf==7.2.0")
+    acme = _Stricter() if parser_refuses else _Acme()
+    summary = await ac.archive(
+        out,
+        extractors=[acme.extractor()],
+        now=datetime(2026, 10, 2, 6, tzinfo=UTC),
+        sleep=_no_sleep,
+        pdf_dir=pdfs,
+    )
+    (line,) = summary.unreplayable
+    assert line.startswith("acme/acme_fix/wallonia/2026-09: not read by the readers installed: ")
+    if parser_refuses:
+        assert not (out / ROW / "2026-09.json").exists()
+        assert len(summary.refused) == 1
+        return
+    assert summary.refused == []
+    assert json.loads((out / ROW / "2026-09.json").read_text()) == json.loads(before)
+
+
 class _Renamed(_Acme):
     """A supplier whose resolver was taught the new name of its card, as
     Elegant's was on 3 November 2026: it asks the listing for a name the

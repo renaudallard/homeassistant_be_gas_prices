@@ -714,7 +714,11 @@ held, and the replay removed three good rows of a closed month, which only
 the walk's log said, found ten days later. `--removed-rows FILE` lists the
 rows the replay removed, each with the reason, and the workflow files them
 under `archive-cards-removed`
-(`test_the_rows_the_replay_removed_are_filed_by_the_ocr_job`). A row that
+(`test_the_rows_the_replay_removed_are_filed_by_the_ocr_job`). A row whose
+card the installed readers lay out in a way the parser refuses is parsed
+again from the text it was read from: accepted there it stays, listed with
+those not replayable, since only the reader changed
+(`test_a_reader_that_lays_a_card_out_otherwise_removes_no_row`). A row that
 asks for something it never read is left as it was too, and so is the row
 of a contract no longer sold in its region, whose region the parser refuses
 outright. `--unreplayable FILE` lists those rows the replay could not
