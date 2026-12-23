@@ -776,3 +776,14 @@ async def test_flow_cards_of_2024_are_asked_under_the_shorter_term() -> None:
     assert energy.factor == pytest.approx(0.001 * 1.06)
     assert energy.base == pytest.approx(0.01427 * 1.06)
     assert set(december.dsos) == {DSO_ORES, DSO_RESA}
+
+
+@pytest.mark.parametrize("page", ["", "<html>Checking your browser</html>", None])
+def test_an_index_page_without_its_unit_heading_is_refused(page: str | None) -> None:
+    """A page that is not the table's, or the heading reworded."""
+    if page is None:
+        served = fixture_page("engie", "parametres-indexation-gaz.html")
+        page = served.replace("ZTP DAM en", "ZTPDAM en")
+        assert page != served
+    with pytest.raises(ExtractorError, match="indexation table in €/MWh not found"):
+        engie.parse_index_page(page)

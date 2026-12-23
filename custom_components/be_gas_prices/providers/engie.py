@@ -623,6 +623,8 @@ def _sections_in_mwh(page: str) -> list[str]:
     """The parts of ``page`` that follow a heading in €/MWh, each up to the
     next heading."""
     heads = list(_TABLE_UNIT_RE.finditer(page))
+    if not heads:
+        return []
     ends = [head.start() for head in heads[1:]] + [len(page)]
     return [
         page[head.end() : end]
