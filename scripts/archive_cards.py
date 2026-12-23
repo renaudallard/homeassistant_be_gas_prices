@@ -1541,6 +1541,8 @@ async def _replay_row(
     readers = readers_line()
     engine = engine_version()
     rendered: set[tuple[str, str]] = set()
+    # The stored texts of an ``as_stored`` parse, by variant and card.
+    given: dict[tuple[str, str], str] = {}
     for source in sources:
         text_path = out / source["text"]
         if not text_path.exists():
@@ -1560,6 +1562,8 @@ async def _replay_row(
                 rendered.add((source["variant"], source["pdf"]))
             else:
                 text = await _unfold_embedded_cards(read_text(text_path), kept_pdf)
+                if as_stored and "pdf" in source:
+                    given[(source["variant"], source["pdf"])] = text
         except Exception as err:  # a card not read back is a row not replayed
             summary.download_failed |= is_transient(err)
             summary.unreplayable.append(f"{label}: {type(err).__name__}: {err}")
@@ -1592,13 +1596,26 @@ async def _replay_row(
             return
         _settle_refusal(path, label, why, kept, _read_by_ocr(cards, memo), summary)
 
+    async def render(
+        variant: str, url: str, payload: bytes, renderer: Callable[[bytes], str]
+    ) -> str:
+        # A provider handed its card inside an answer (OCTA+'s archive) asks
+        # the hook for the text, not the memo.
+        digest = hashlib.sha256(payload).hexdigest()
+        text = given.get((variant, digest))
+        if text is None:
+            return await cards.render(variant, url, payload, renderer)
+        cards.digests[url] = digest
+        cards.calls.append((variant, url, digest, text))
+        return text
+
     read_cards = [s["url"] for s in sources if "pdf" in s]
     offline: Any = _Offline(read_cards)
     # EnergyVision's document index holds the row's own cards, not the one
     # held from the live walk: the row is priced on what it was read from.
     with (
         memoise_text_fetches(memo),
-        render_through(cards.render),
+        render_through(render),
         energyvision_index.files_given(read_cards),
     ):
         try:

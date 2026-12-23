@@ -1459,6 +1459,47 @@ async def test_a_reader_that_lays_a_card_out_otherwise_removes_no_row(
     assert json.loads((out / ROW / "2026-09.json").read_text()) == json.loads(before)
 
 
+async def test_a_card_embedded_in_an_answer_keeps_its_row_through_a_reader_change(
+    tmp_path: Path, web: _Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """OCTA+'s archive hands its card over inside JSON, so the parse asks
+    the render hook for the text, which made it afresh."""
+    out, pdfs = tmp_path / "gas", tmp_path / "pdfs"
+    # Long enough to be folded out of the stored answer, as a card is.
+    card = _card("2026-09", "0.08") + b" " * 600
+    web.pages[CARD_URL] = json.dumps({"sheet": base64.b64encode(card).decode()}).encode()
+
+    class _Sheet(_Acme):
+        async def fetch(self, session: Any, contract: str, region: str) -> SupplierSnapshot:
+            sheet = base64.b64decode(json.loads(await _pdf.fetch_text(session, CARD_URL))["sheet"])
+            text = await _pdf.render_pdf("plain", CARD_URL, sheet, self.render)
+            return _parse(text, self.factor, contract)
+
+    def readers(line: str) -> None:
+        for module in (ac, card_texts):
+            monkeypatch.setattr(module, "readers_line", lambda: line)
+
+    readers("pypdf==7.1.0")
+    await ac.archive(out, extractors=[_Sheet().extractor()], now=NOW, sleep=_no_sleep, pdf_dir=pdfs)
+    before = json.loads((out / ROW / "2026-09.json").read_text())
+    readers("pypdf==7.2.0")
+    monkeypatch.setitem(
+        ac._RENDERERS, "plain", lambda payload: payload.decode("ascii").replace("0.08", "")
+    )
+    summary = await ac.archive(
+        out,
+        only=frozenset({"nobody"}),
+        extractors=[_Sheet().extractor()],
+        now=datetime(2026, 10, 2, 6, tzinfo=UTC),
+        sleep=_no_sleep,
+        pdf_dir=pdfs,
+    )
+    assert summary.refused == []
+    assert len(summary.unreplayable) == 1
+    # The row still names the reader of the text it holds.
+    assert json.loads((out / ROW / "2026-09.json").read_text()) == before
+
+
 class _Renamed(_Acme):
     """A supplier whose resolver was taught the new name of its card, as
     Elegant's was on 3 November 2026: it asks the listing for a name the
