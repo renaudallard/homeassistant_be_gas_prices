@@ -331,17 +331,27 @@ jobs:
             echo "as another month's. Each line is the row and the reason:"
             echo
             echo '```'
-            tr '\r' ' ' < tmp/ocr/removed.txt | sed 's/^/- /'
+            # A hundred lines keep the body under GitHub's limit on an issue.
+            tr '\r' ' ' < tmp/ocr/removed.txt | head -n 100 | sed 's/^/- /'
             echo '```'
+            total=$(wc -l < tmp/ocr/removed.txt)
+            [ "$total" -le 100 ] || echo "And $((total - 100)) more, in the walk's log."
           } > removed_body.md
           # The rows, not the reasons.
           cut -d ':' -f 1 tmp/ocr/removed.txt | sort -u > removed_fingerprint.txt
-          bash scripts/file_ci_issue.sh \
-            --label archive-cards-removed \
-            --title "[archive-cards] the replay removed rows" \
-            --body removed_body.md \
-            --fingerprint removed_fingerprint.txt \
-            --workflow .github/workflows/archive_cards.yml
+          # Asked again after an error of GitHub's: the rows are gone from the
+          # archive by now, so no later run lists them.
+          for attempt in 1 2 3; do
+            [ "$attempt" = 1 ] || sleep $((attempt * 10))
+            cp removed_body.md body.md
+            bash scripts/file_ci_issue.sh \
+              --label archive-cards-removed \
+              --title "[archive-cards] the replay removed rows" \
+              --body body.md \
+              --fingerprint removed_fingerprint.txt \
+              --workflow .github/workflows/archive_cards.yml && exit 0
+          done
+          exit 1
 
       - name: Report rows the replay could not replay
         # Such a row stays as it was read, so a parser fix never reaches it

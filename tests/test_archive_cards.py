@@ -2884,6 +2884,20 @@ def test_the_rows_the_replay_removed_are_filed_by_the_ocr_job(tmp_path: Path) ->
     assert (work / "filed_fingerprint.txt").read_text() == (
         "elegant/flex/flanders/2026-10\nelegant/flex/wallonia/2026-10\n"
     )
+    # GitHub fails twice, and would refuse a body of 800 rows.
+    rows = "".join(f"mega/flex/wallonia/{n}: Mega: no price\n" for n in range(800))
+    (work / "tmp" / "ocr" / "removed.txt").write_text(rows)
+    (work / "scripts" / "file_ci_issue.sh").write_text(
+        'echo x >> tries.txt; [ "$(wc -l < tries.txt)" = 3 ] || exit 1\n'
+        'while [ $# -gt 0 ]; do case "$1" in --body) cp "$2" filed_body.md ;; esac; shift; done\n'
+    )
+    run = "sleep() { :; }; " + report["run"]
+    subprocess.run(["bash", "-e", "-c", run], cwd=work, check=True)
+    body = (work / "filed_body.md").read_text()
+    assert body.count("mega/flex") == 100
+    assert "And 700 more, in the walk's log." in body
+    # A fourth failure is not hidden.
+    assert subprocess.run(["bash", "-e", "-c", run], cwd=work, check=False).returncode == 1
     # Nothing removed, nothing filed.
     (work / "tmp" / "ocr" / "removed.txt").write_text("")
     (work / "filed_label.txt").unlink()
