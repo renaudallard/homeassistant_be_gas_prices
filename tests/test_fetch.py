@@ -107,7 +107,7 @@ async def test_a_charset_off_the_list_is_read_as_utf8(socket_enabled: None, tmp_
 
 def test_a_body_that_names_punycode_decodes_in_well_under_a_second() -> None:
     start = time.monotonic()
-    _PUNYCODE_BOMB.decode(_pdf._charset("punycode"), errors="replace")
+    _PUNYCODE_BOMB.decode(_pdf._charset("text/html; charset=punycode"), errors="replace")
     assert time.monotonic() - start < 0.5
 
 
@@ -129,7 +129,38 @@ def test_a_body_that_names_punycode_decodes_in_well_under_a_second() -> None:
 def test_a_declared_charset_is_read_in_its_codec_when_listed(
     declared: str | None, body: bytes, text: str
 ) -> None:
-    assert body.decode(_pdf._charset(declared), errors="replace") == text
+    header = "text/html" if declared is None else f"text/html; charset={declared}"
+    assert body.decode(_pdf._charset(header), errors="replace") == text
+
+
+@pytest.mark.parametrize(
+    ("header", "codec"),
+    [
+        ('text/html;charset="ISO-8859-1"', "iso8859-1"),
+        ("text/html; Charset = utf-8; x=1", "utf-8"),
+        ("", "utf-8"),
+        # aiohttp's own reading raised on these two.
+        ("text/html; charset=latin-1; x*", "iso8859-1"),
+        ("text/html; charset=utf\0-8", "utf-8"),
+        # And took seconds on these.
+        ("text/html" + ";" * 8000, "utf-8"),
+        ("text/html" + "; charset " * 8000, "utf-8"),
+    ],
+)
+def test_a_content_type_is_read_whatever_it_holds(header: str, codec: str) -> None:
+    started = time.process_time()
+    assert _pdf._charset(header) == codec
+    assert time.process_time() - started < 0.1
+
+
+async def test_a_content_type_aiohttp_cannot_read_does_not_raise(
+    socket_enabled: None, tmp_path: Path
+) -> None:
+    async def page(request: web.Request) -> web.Response:
+        return web.Response(body=b"text", headers={"Content-Type": "text/html; charset=utf-8; x*"})
+
+    async with https_site(_app(page), tmp_path) as site:
+        assert await fetch_text(site.session, site.url("/")) == "text"
 
 
 async def _streamed(request: web.Request) -> web.StreamResponse:

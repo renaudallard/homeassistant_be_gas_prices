@@ -121,7 +121,9 @@ decode errors, and none quotes the body.
 `read_text_capped` decodes a text in the charset it declares only when that
 is UTF-8, Latin-1, Windows-1252 or ASCII, and as UTF-8 otherwise: the decode
 runs on the event loop, and a codec such as punycode takes seconds on a few
-hundred kB.
+hundred kB. The charset is read off the header's first 256 characters here
+and not through `resp.charset`, which raises on some headers and takes
+seconds on others.
 
 What a card's address served, a PDF, an object store's error document or a
 web page, is told on the event loop as well, from the payload's first

@@ -32,7 +32,7 @@ import logging
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, ClassVar
 from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
 
@@ -994,7 +994,7 @@ class _Body:
 class _Listing:
     status = 200
     content_length = None
-    charset = None
+    headers: ClassVar[dict[str, str]] = {}
     history = ()
     content = _Body()
 

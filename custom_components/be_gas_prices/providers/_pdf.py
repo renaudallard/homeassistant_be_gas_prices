@@ -289,11 +289,21 @@ async def read_capped(resp: aiohttp.ClientResponse, url: str, limit: int | None 
 _CHARSETS = frozenset({"utf-8", "iso8859-1", "cp1252", "ascii"})
 
 
-def _charset(declared: str | None) -> str:
-    """The codec a body that declares ``declared`` is decoded in."""
+# Where a Content-Type names its charset. aiohttp's own reading of the header
+# raises an IndexError on a parameter ending in "*", and takes seconds on
+# thousands of semicolons.
+_CHARSET_RE = re.compile(r";\s*charset\s*=\s*[\"']?([\w.:-]{1,40})", re.IGNORECASE)
+_MAX_CONTENT_TYPE = 256
+
+
+def _charset(content_type: str) -> str:
+    """The codec a body sent as ``content_type`` is decoded in."""
+    declared = _CHARSET_RE.search(content_type[:_MAX_CONTENT_TYPE])
+    if declared is None:
+        return "utf-8"
     try:
-        name = codecs.lookup(declared or "utf-8").name
-    except LookupError:
+        name = codecs.lookup(declared.group(1)).name
+    except (LookupError, ValueError):
         # A charset Python does not know, such as "utf8mb4".
         return "utf-8"
     return name if name in _CHARSETS else "utf-8"
@@ -309,7 +319,7 @@ async def read_text_capped(resp: aiohttp.ClientResponse, url: str, limit: int | 
     rather than raised as a UnicodeDecodeError.
     """
     payload = await read_capped(resp, url, MAX_TEXT_BYTES if limit is None else limit)
-    return payload.decode(_charset(resp.charset), errors="replace")
+    return payload.decode(_charset(resp.headers.get("Content-Type", "")), errors="replace")
 
 
 # Redirects followed in a row at most. On 6 November 2026 none of the 200

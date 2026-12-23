@@ -112,7 +112,6 @@ class _Body:
 
 class _Response:
     content_length = None
-    charset = None
     history = ()
 
     def __init__(self, body: bytes, status: int = 200) -> None:

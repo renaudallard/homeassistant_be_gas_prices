@@ -166,7 +166,6 @@ class _Response:
     def __init__(self, body: bytes, status: int = 200) -> None:
         self.status = status
         self.content_length = None
-        self.charset = None
         self.history = ()
         self.url = None
         self.headers: dict[str, str] = {}
