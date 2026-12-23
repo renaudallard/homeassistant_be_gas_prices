@@ -391,11 +391,16 @@ _COLUMNS = (T1_FIXED, T1_PROP, T2_FIXED, T2_PROP, T3_FIXED, T3_PROP, METERING, T
 # The 2025 cards print Antwerpen's T2 fixed term as "75 ,60", which would
 # split into two cells.
 _SPLIT_DECIMAL_RE = re.compile(r"(\d) ,(\d)")
+# The 2026 cards print Imewo's T1 proportional term, 2,627, over two lines:
+# the 7 stands under the cell, at its left edge, and comes out of the text
+# as a line of its own below the row.
+_WRAPPED_DIGIT_RE = re.compile(r"^(Fluvius Imewo \d+,\d+ \d+,\d\d)( [\d., ]+)\n(\d)$", re.MULTILINE)
 
 
 def _dsos(network: str) -> dict[str, DsoOverlay]:
+    network = _SPLIT_DECIMAL_RE.sub(r"\1,\2", network)
     dsos = read_dsos(
-        _SPLIT_DECIMAL_RE.sub(r"\1,\2", network),
+        _WRAPPED_DIGIT_RE.sub(r"\1\3\2", network),
         FLUVIUS_LABELS,
         _COLUMNS,
         supplier="EBEM",

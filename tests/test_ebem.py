@@ -38,6 +38,7 @@ import pytest
 from custom_components.be_gas_prices.const import (
     DSO_FLUVIUS_ANTWERPEN,
     DSO_FLUVIUS_HALLE_VILVOORDE,
+    DSO_FLUVIUS_IMEWO,
     DSO_FLUVIUS_KEMPEN,
     FLUVIUS_KEYS,
     REGION_BRUSSELS,
@@ -219,11 +220,29 @@ def test_dso_table() -> None:
     assert snap.dsos[DSO_FLUVIUS_HALLE_VILVOORDE].tiers[TIER_T1].fixed_per_year == (
         pytest.approx(17.59)
     )
+    # "Fluvius Imewo 18,61 2,62 98,81 ..." with a 7 under the 2,62: 2,627.
+    imewo = snap.dsos[DSO_FLUVIUS_IMEWO]
+    assert imewo.tiers[TIER_T1].proportional == pytest.approx(0.02627)
+    assert imewo.tiers[TIER_T1].fixed_per_year == pytest.approx(18.61)
+    assert imewo.tiers[TIER_T2].fixed_per_year == pytest.approx(98.81)
     # "Fluvius Kempen 16,17 2,12 ...": read as printed, although every other
     # supplier and Fluvius itself print 2,27 (2,27489).
     kempen = snap.dsos[DSO_FLUVIUS_KEMPEN]
     assert kempen.tiers[TIER_T1].proportional == pytest.approx(0.0212)
     assert kempen.tiers[TIER_T1].fixed_per_year == pytest.approx(16.17)
+
+
+def test_a_figure_printed_whole_takes_no_digit_from_below() -> None:
+    """December 2025's 2,45 has nothing under it, and a 2,627 on one line
+    is read as it stands."""
+    december = ebem.parse_snapshot("ebem_variable", REGION_FLANDERS, _card(DECEMBER_2025))
+    imewo = december.dsos[DSO_FLUVIUS_IMEWO]
+    assert imewo.tiers[TIER_T1].proportional == pytest.approx(0.0245)
+    text = _card(SEPTEMBER)
+    assert text.count("Fluvius Imewo 18,61 2,62 98,81") == 1
+    whole = text.replace("Fluvius Imewo 18,61 2,62 98,81", "Fluvius Imewo 18,61 2,627 98,81")
+    snap = ebem.parse_snapshot("ebem_variable", REGION_FLANDERS, whole)
+    assert snap.dsos[DSO_FLUVIUS_IMEWO].tiers[TIER_T1].proportional == pytest.approx(0.02627)
 
 
 def test_levies_as_printed() -> None:
