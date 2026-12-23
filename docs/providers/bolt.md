@@ -3,6 +3,9 @@
 Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
 `tests/test_bolt.py`, fixtures in `tests/fixtures/bolt/`.
 
+The cards say gas is supplied only with Bolt's electricity contract
+("uniquement si vous souscrivez aussi à l'électricité chez Bolt").
+
 ## Where the cards are
 
 - Since 18 December 2026 the listing https://www.boltenergie.be/fr/listes-des-prix

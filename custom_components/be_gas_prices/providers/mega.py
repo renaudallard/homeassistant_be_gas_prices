@@ -75,9 +75,9 @@ listing and the product pages on 30 October 2026, in every region. A
 household on one is priced on its last card, October's, and its past months
 are built off that card's name, since the listing no longer links one.
 
-Zen Fixed left the listing with the November 2026 cards, in every region,
-while the fixed-price page still sells it and the CDN serves its November
-card. Its card is built off the last listed card's name, moved to this month.
+Zen Fixed was off the listing in the first days of November 2026, in every
+region, while the fixed-price page still sold it and the CDN served its card.
+A card so dropped is built off the last listed one's name, moved to this month.
 """
 
 from __future__ import annotations
@@ -268,7 +268,7 @@ def card_url(listing: str, contract_id: str, region: str) -> str:
     and a card of another region fails ``require_region``.
 
     A product no region links any more takes its ``last_card``, moved to
-    this month, as Zen Fixed does since the November 2026 listing dropped
+    this month, as Zen Fixed did when the first November 2026 listing dropped
     it. A card Mega did not publish under that name fails on the CDN's stub.
     """
     contract = require_contract(_CONTRACTS_BY_ID, contract_id, "Mega")

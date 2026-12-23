@@ -216,7 +216,9 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
 
 ## Known quirks and card errors
 
-- Energy contribution: the August and September 2026 cards print 0,1058
+- The fixed cards bill the fee per contract year begun, Basic Online by the
+  day with six months at least. It is accrued by the day.
+- Energy contribution: the cards since August 2026 print 0,1058
   c€/kWh on the first excise slice and 0,00 on the second; June and July
   printed 0,1058 on both. The law zeroed it from 1 August 2026. The card is
   read as printed (the first slice's figure) and `_resolve` applies the

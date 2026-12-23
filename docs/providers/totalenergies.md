@@ -285,7 +285,8 @@ regulated figures in force and the other suppliers' cards.
   c€/kWh with no end where the card prints 0,01
   (`_resolve.resolve_connection_fee`). Transport and the distribution terms
   are billed as printed.
-- The energy contribution is still printed at 0,11 c€/kWh. It has been 0
+- The energy contribution was printed at 0,11 c€/kWh up to the October 2026
+  cards, and is 0,00 since November's. It has been 0
   since 2026-08-01, and was 0,105767 before that. The law override bills
   0,105767 up to July 2026 and zero for delivery months from August 2026.
 - Fluvius Kempen's T1 fixed term is 16,16 €/year. The Fluvius tariff sheet
@@ -300,7 +301,8 @@ regulated figures in force and the other suppliers' cards.
 - The formula text says "le prix de l'électricité sera déterminé", a wording
   left over from the electricity card.
 - The Walloon heading reads "Gaz en Région de Région wallonne".
-- Every card carries an ETS2 clause from 1 January 2027 (a cost per MWh at
+- Every card carries an ETS2 clause from 1 January 2028, or 2027 on the cards
+  up to September 2026 and some of October and November (a cost per MWh at
   an emission factor and quota price not yet set). It is not priced.
 - The Walloon cards of October to December 2025 add the trucked-gas
   supplement CWaPE sets for RESA ("supplément pour gaz porté", 0,0058066
@@ -336,7 +338,7 @@ pin:
 - the DSO tables: RESA and ORES in full, the Fluvius Kempen row in full
   (16,16 included) with its 18,92 metering, and the Sibelga row with its
   24,96 metering;
-- the levies as printed: excise bands, contribution 0,11, connection fee
+- the levies as printed: excise bands, contribution (0,11 on a September card), connection fee
   0,01, and the nine Brussels OSP amounts;
 - refusals: another product's card, another region's card, Impact outside
   Wallonia, an unknown contract, the February 2026 electricity card served

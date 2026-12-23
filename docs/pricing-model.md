@@ -203,8 +203,9 @@ the card was printed for:
   another fee.
 
 The energy contribution and the Walloon connection fee have no end: the
-card is read as printed only before them, January 2025 and July 2003, which
-no bill reaches. Only residential cards are touched. The figures excluding
+card is read as printed only before them, January 2025 and July 2003. Until
+the end of 2026 `bill_cost` still takes days of 2024: a month of it priced on
+a later card that prints no contribution leaves it out. Only residential cards are touched. The figures excluding
 VAT are put on the rate the card states for its customers (`card_vat_rate`)
 when it is one Belgium levies (6, 12 or 21 %), else on the month's
 residential rate from the card archive's VAT table (`vat_rates.py`, 6 % in

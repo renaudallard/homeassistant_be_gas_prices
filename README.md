@@ -834,6 +834,14 @@ sensor are redacted, so the file can be attached to an issue as it is.
 - **Welcome credits are not deducted.** Mega's first-year ristourne, OCTA+'s
   credit note after a year, Luminus's new-customer discounts and Frank's
   cashbacks are not read, so the running cost is the bill before them.
+- **A contract left early may owe more of the supplier's fee.** The fee is
+  accrued by the day. Most cards bill at least six months of it, or a whole
+  year (Mega and OCTA+'s fixed cards for each contract year begun), to a
+  household that leaves before then, which is not added.
+- **A Bolt gas contract needs Bolt's electricity too**, as its card says. The
+  comparison ranks it like any other.
+- **In the first days of January** a contract whose January card is not out
+  is compared on its December card, last year's network tariffs included.
 - **Baarle-Hertog outside Zondereigen** is on the Dutch network of Enexis,
   which is not priced. Its postcode resolves to Fluvius Kempen, which serves
   Zondereigen, and the setup warns about the rest.

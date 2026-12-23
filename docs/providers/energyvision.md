@@ -310,7 +310,7 @@ refused below; the months before are read for their energy leg only.
 ## Card errors, read as printed
 
 - Walloon connection fee from the September 2026 cards on, both products,
-  still printed in October: **0,07500 €cent/kWh, ten times the regulated
+  still printed in December: **0,07500 €cent/kWh, ten times the regulated
   0,0075** (CWaPE). Engie's card prints 0,00750, the supplier survey found
   0,0075 on Bolt, Mega, OCTA+, Luminus, Eneco and Ecofix too, and
   EnergyVision's own Walloon cards printed 0,00750 from November 2025 to
@@ -319,7 +319,7 @@ refused below; the months before are read for their energy leg only.
   at 0,00075: the card prints the electricity rate. It is read as printed
   and billed at the law's 0,000075 EUR/kWh for the months `const.py` knows
   the law for (`_resolve.resolve_connection_fee`).
-- Walloon GS1JVG from August 2026, still printed in October: **"Accise
+- Walloon GS1JVG from August 2026, still printed in December: **"Accise
   spéciale 4,876 €cent/kWh"**, the residential electricity excise since 1
   August 2026, in place of the gas bands. It is not read: the card holds no
   gas excise, the law override in `_resolve.py` bills the gas rate, and a

@@ -244,6 +244,9 @@ energy leg a contract signed on it is priced on (Smart Fixed of November
   uninterrupted months (fourteen on Zen Fixed), capped at 848 EUR, some
   cards only with direct debit or with a direct-debit supplement. Prepaid
   grants none. It is not part of the tariff and is not read.
+- The fee is owed for every contract year begun, however long the supply
+  lasted. It is accrued by the day.
+- CO2 compensation is an option at 0,15 c€/kWh excluding VAT, not priced.
 
 ## Tests
 

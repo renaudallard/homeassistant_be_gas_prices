@@ -53,8 +53,8 @@ excluding and including VAT, and again at a VNR estimate. The first is the
 figure at a known index and is what is read.
 
 The realised values are in EBEM's own parameters document, linked from the
-same page (``ebem_parameters_indexen-MM-YYYY.pdf``), page 4, column "Argus
-ZTP-RLP" ("Argus ZTP-RPL" until September 2026). Every month from December
+same page (``ebem_parameters_indexen-MM-YYYY.pdf``), page 4, column
+"ZTP-RLP0" ("ZTP-RPL" until September 2026). Every month from December
 2024 to August 2026 it holds is the figure the following card names as the
 previous month's.
 
@@ -435,17 +435,17 @@ def _energy_contribution(network: str, card_month: date) -> float:
 
 # ---- index values ------------------------------------------------------------
 
-# "Argus ZTP-RPL" until the September 2026 document, "Argus ZTP-RLP" from
-# October. The bare "ZTP-RLP" is no anchor: it is in the text above the
+# "ZTP-RPL" until the September 2026 document, "ZTP-RLP0" from October, after
+# the "Argus" of the TTF101 table beside it. The bare "ZTP-RLP" is no anchor: it is in the text above the
 # table and would lead to the simulator's estimates.
 _INDEX_HEADING_RE = re.compile(r"Argus ZTP-R(?:PL|LP)\b")
-# "maand 2022 2023 maand 2024 2025 2026": the Argus table is the second one.
+# "maand 2022 2023 maand 2024 2025 2026": the ZTP-RLP0 table is the second one.
 _YEARS_RE = re.compile(r"^maand (?:\d{4} )+maand ((?:\d{4} ?)+)$", re.MULTILINE)
 _EMPTY_RE = re.compile(r"\.{3,}")
 
 
 def parse_parameters(text: str) -> IndexTable:
-    """The Argus ZTP-RLP table of EBEM's parameters document, in EUR/MWh.
+    """The ZTP-RLP0 table of EBEM's parameters document, in EUR/MWh.
 
     Page 4 prints it to the right of the TTF101 table, one line per month
     for both: "juni 93,05595 31,32900 juni 34,08 35,66 44,70". Its values

@@ -179,7 +179,7 @@ printing it: those months are months with no card.
 ## Known quirks and card errors
 
 - The misassigned labels and the 2025 table, above.
-- Every card from February 2025 to September 2026 prints the same tax block:
+- Every card from February 2025 to December 2026 prints the same tax block:
   excise 0,8724 / 0,9457 c€/kWh and contribution 0,1057. The law override
   replaces them from January 2025. 0,8724 is the law's 8,23 EUR/MWh
   with VAT, but 0,9457 matches none of the 2026 rates above 12 000 kWh

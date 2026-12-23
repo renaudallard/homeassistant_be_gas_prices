@@ -134,6 +134,11 @@ Two kinds of variable product:
   assessments, known only once the month is over. The printed price is the
   formula at the last known value ("Août 2026: 61,5370 €/MWh").
 
+A month cut by a start or a reading is billed at the mean of the days
+supplied; here it takes the month's index. Engie may change the price of the
+open-ended contracts and of the Brussels ones every year (the card's note
+10).
+
 `fetch_index` reads Engie's gas indexation page
 (`/fr/energie/electricite-gaz/prix-conditions/parametres-indexation/parametres-indexation-gaz`):
 one HTML row per month, newest first, with TTF103, TTF101, ZTP101, ZIGDAM

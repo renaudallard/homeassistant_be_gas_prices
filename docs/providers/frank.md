@@ -161,7 +161,7 @@ Module: `custom_components/be_gas_prices/providers/frank.py`. Tests:
   both gave to October 2026 the two are within 0,02 EUR/MWh but for April
   and May 2025 (35,0 and 35,2 at Frank, 35,27 and 33,75 at OCTA+). OCTA+ out
   of reach leaves Frank's own values.
-- August 2026: Frank 61,9, EBEM's Argus ZTP-RPL 61,82, Engie's ZTPDAM
+- August 2026: Frank 61,9, EBEM's ZTP-RLP0 61,82, Engie's ZTPDAM
   61,537.
 
 ## Archive

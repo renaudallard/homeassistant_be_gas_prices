@@ -43,9 +43,10 @@ Module: `custom_components/be_gas_prices/providers/luminus.py`. Tests:
 - The energy leg differs by region (September 2026, Wallonia against
   Flanders: Comfy 9,60/9,37, ComfyFlex base 2,0204/1,8004), so the configured
   region's card is read.
-- Comfy and Comfy+ are fixed for the first 12 months of delivery ("Luminus
-  s'engage à ne pas augmenter les prix ... pendant les 12 premiers mois"),
-  open-ended after. MaxxFix and BasicFix are two-year fixed contracts.
+- Comfy and Comfy+ are one-year contracts renewed by the year since the
+  October 2026 cards ("Durée du contrat : 1 an", "automatiquement prolongé de
+  périodes successives d'un an"). Up to September they were open-ended, fixed
+  for the first 12 months of delivery. MaxxFix and BasicFix are two-year fixed contracts.
 
 ## How each figure is read (pypdf text)
 

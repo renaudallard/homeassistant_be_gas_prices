@@ -419,7 +419,9 @@ How the cross-check decides:
   FPS Finance's tariff`, `federal: energy contribution, the law against FPS
   Finance's tariff`, a notice when no month is given by both): the tariff
   is billed first, so the fleet would only show a misread of the law once
-  the tariff stops listing a month. A month whose fleet mostly prints
+  the tariff stops listing a month. A quarterly notice that moves the rate off
+  the law's yearly step makes the two differ by right: read the notice before
+  changing anything. A month whose fleet mostly prints
   another figure than the one billed fails as `federal: excise ... against
   the law`, `federal: energy contribution ... against the law` (zero from
   August 2026) or `wallonia: connection fee ... against the law`. So does a
