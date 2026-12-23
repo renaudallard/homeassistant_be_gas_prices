@@ -596,6 +596,10 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
             # after its own tick lands, whether this tick or the listener
             # asks.
             return
+        if self._filling() and not self._cards_landed:
+            # The signing card among those still read prices the household's
+            # own row, and the tick that prices them ranks.
+            return
         if self.daily_ranking is not None and self.daily_ranking.day == today:
             return
         if self._ranking_task is not None and not self._ranking_task.done():

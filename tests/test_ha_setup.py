@@ -5331,3 +5331,50 @@ async def test_a_long_parser_message_is_cut_where_last_error_keeps_it(
     title = "![x](https://evil.example/p.png)" * 2000
     coordinator._fetch_failed(f"Frank Energie: card title {title!r}", transient=False)
     assert len(coordinator.last_error) < 600
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_the_daily_ranking_waits_for_the_signing_card(
+    hass: HomeAssistant, fetch: AsyncMock
+) -> None:
+    """A ranking made while the card the contract was signed on is still
+    read quoted the household on this month's, and stood until the next day."""
+    now = replace(fetch.return_value, energy=FixedRates(price=0.07, yearly_fixed_fee=50.0))
+    signed = replace(now, energy=FixedRates(price=0.10, yearly_fixed_fee=50.0))
+    fetch.return_value = now
+    gate = asyncio.Event()
+
+    async def row(_session: Any, _supplier: str, _contract: str, _region: str, month: str) -> Any:
+        if month == "2025-11":
+            await gate.wait()
+            return signed
+        return now
+
+    owns: list[float] = []
+
+    async def ranked(*_args: Any, own: Any, **_kwargs: Any) -> Any:
+        owns.append(own.card.energy.price)
+        return ([Quote("luminus", "x", "Cheap", 1000.0, 0.08, 100.0, True, False)], 0)
+
+    data = {
+        **DATA,
+        CONF_CARD_ARCHIVE: True,
+        CONF_DAILY_COMPARE: True,
+        CONF_CONTRACT_START_DATE: "2025-11-10",
+    }
+    with (
+        patch("custom_components.be_gas_prices.month_cards.fetch_archived_card", row),
+        patch("custom_components.be_gas_prices.coordinator.rank", ranked),
+        patch("custom_components.be_gas_prices.coordinator.ranking_minute", return_value=0),
+    ):
+        entry = MockConfigEntry(domain=DOMAIN, title="Engie Flow", data=data)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        coordinator = entry.runtime_data
+        await coordinator.async_reprice(lambda: True)
+        coordinator.maybe_rank(date(2026, 9, 15))
+        await hass.async_block_till_done()
+        assert owns == []
+        gate.set()
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert owns == [pytest.approx(0.10)]

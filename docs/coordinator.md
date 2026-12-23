@@ -160,7 +160,9 @@ cards (`issues.sync_issues`).
    `UpdateFailed`.
 7. **The daily ranking** (`maybe_rank`), when the entry asks for it, once a
    day at a minute derived from the entry id, in the background, never
-   before the meter read setup starts after its own tick has landed. A time
+   before the meter read setup starts after its own tick has landed, nor
+   before the first tick's month cards have, the signing card that prices
+   the household's own row among them. A time
    listener starts it at that minute; a tick after it catches a day the
    minute was missed on. A stored ranking made for another contract, or
    under other settings, is not restored, so a change of contract or of the
