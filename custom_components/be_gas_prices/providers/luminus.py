@@ -144,6 +144,7 @@ from .base import (
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    add_stand_in,
 )
 
 _API_URL = "https://www.luminus.be/api-next/get-pricelist/"
@@ -790,12 +791,19 @@ def _period_months(label: str) -> list[int] | None:
 
 
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
-    """Luminus's published gas index values."""
+    """Luminus's published gas index values, the running quarter's months at
+    their own means until the quarter is over."""
     url = parse_index_page(await fetch_text(session, _INDEX_PAGE_URL))
     text = await fetch_pdf_rendered(
         session, url, variant="luminus-index", timeout=30, render=index_table_text
     )
-    return parse_index_text(text)
+    table = parse_index_text(text)
+    # "Pour les périodes auxquelles ces valeurs ne sont pas encore connues au
+    # moment du décompte, Luminus appliquera les valeurs moyennes mensuelles".
+    # Over the 11 quarters from 2024 to the third of 2026 the months' means,
+    # weighted by their days, give the quarter's to 0,001 EUR/MWh.
+    add_stand_in(table, "TTF DAHW", table["TTF DAH M"])
+    return table
 
 
 EXTRACTOR = SupplierExtractor(

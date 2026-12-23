@@ -68,9 +68,11 @@ this integration prices like any other.
   only known once the month is over. Each month is priced on the value the
   supplier itself publishes, not on another publisher's figure for "the
   same" market, and a month whose value is not out yet is priced at the
-  latest one and marked provisional. The one exception is energie.be, whose
-  index Trevion publishes too, to the same figures: a month energie.be has
-  not published yet takes Trevion's value and stays provisional.
+  latest one and marked provisional. Two exceptions, provisional as well:
+  energie.be, whose index Trevion publishes too, to the same figures, takes
+  Trevion's value for a month it has not published yet; and a contract on a
+  quarterly index (Luminus ComfyFlex, Eneco Flex signed before April 2023)
+  takes each month's own mean until its quarter is over.
 - **The tier and the excise the way the bill applies them**: the distribution
   tier (up to 5 000, 150 000 or 1 000 000 kWh a year) prices every kWh of the
   year, and the federal excise is billed per slice of the annual volume.

@@ -66,7 +66,7 @@ the household's caliber cannot price it, like a card missing its DSO.
 | --- | --- |
 | `FixedRates` | its price |
 | `VariableRates` | the card's printed price; provisional where the card sets it by a formula on an index the supplier publishes no value of (Dots, Sparki), since the bill follows the formula |
-| `IndexedRates` | `factor x index(M) + base` once the supplier has published the index for M; before that, at the latest value it has published (the month is then *provisional*), or at a stand-in its table carries for the months its own publication has not reached, the same index as another supplier publishes it (`stand_in_name`; energie.be's TTF_RLP from Trevion's), provisional too, as is Bolt's own value for the month just closed on the first two days of the next, while it can still move; with no value published up to M, the card's printed figure, or a signed or typed formula at the index that figure was set at |
+| `IndexedRates` | `factor x index(M) + base` once the supplier has published the index for M; before that, at the latest value it has published (the month is then *provisional*), or at a stand-in its table carries for the months its own publication has not reached, the same index as another supplier publishes it or the supplier's own monthly means of an index it settles by the quarter (`stand_in_name`; energie.be's TTF_RLP from Trevion's, Luminus's TTF DAHW from its TTF DAH M), provisional too, as is Bolt's own value for the month just closed on the first two days of the next, while it can still move; with no value published up to M, the card's printed figure, or a signed or typed formula at the index that figure was set at |
 
 An index is the supplier's own: Engie's ZTPDAM (ICIS Heren), OCTA+'s
 ZTP RLP M, TotalEnergies's TTF_M_RLP each come from that supplier's
@@ -112,8 +112,9 @@ the month before, which most cards print their price at; failing both, at
 the card's printed figure (or the formula at the index read back off it).
 A settled leg takes the month quoted only, since its card is set at that
 month's own value. A leg on an index published per quarter (Eneco's
-TTFDAW-RLP, Luminus's TTF DAHW) takes the quarter quoted or, unsettled,
-the quarter before, each value standing for every month of its quarter.
+TTFDAW-RLP, Luminus's TTF DAHW) takes the quarter quoted, at the newest of
+its months the monthly means give while it runs, or, unsettled, the quarter
+before, each value standing for every month of its quarter.
 An older value is never used: suppliers publish on their own schedules,
 so it would put each row on a different month. The household's own
 contract signed on another index than its card's (an Eneco Flex contract

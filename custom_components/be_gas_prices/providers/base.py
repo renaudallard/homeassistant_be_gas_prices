@@ -44,7 +44,7 @@ which live in ``const.py`` with the months they are known to cover.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
 
@@ -160,10 +160,20 @@ def stand_in_name(index: str) -> str:
     """The series a table carries beside ``index`` for the months the
     supplier's own publication has not settled: the same index as another
     supplier publishes it, for the months after the supplier's own newest
-    value (energie.be's TTF_RLP from Trevion's), or the supplier's own
-    value while it can still move (Bolt's month just closed, on the first
-    days of the next). A month priced on it stays provisional."""
+    value (energie.be's TTF_RLP from Trevion's), the supplier's own monthly
+    means of an index it settles by the quarter (Luminus's TTF DAHW), or the
+    supplier's own value while it can still move (Bolt's month just closed,
+    on the first days of the next). A month priced on it stays provisional."""
     return f"{index}{_STAND_IN}"
+
+
+def add_stand_in(table: IndexTable, index: str, values: Mapping[str, float]) -> None:
+    """File ``values`` as the stand-in of ``index`` (:func:`stand_in_name`),
+    for the months after the newest one ``table`` has of it."""
+    newest = max(table.get(index) or {}, default="")
+    later = {month: value for month, value in values.items() if month > newest}
+    if later:
+        table[stand_in_name(index)] = later
 
 
 def is_stand_in(name: str) -> bool:

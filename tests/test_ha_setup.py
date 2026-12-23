@@ -4031,7 +4031,7 @@ async def test_a_contract_on_the_october_2022_card_is_priced_on_it_years_on(
     """Eneco bills a Flex contract signed on its October 2022 card on that
     card's formula however long it has run, at the quarter's TTFDAW-RLP:
     2025 and 2026 are priced on it, and November 2026, whose quarter is not
-    out yet, at the third quarter's value."""
+    out yet, at October's own mean."""
     cdn = "https://cdn.eneco.be/downloads/nl/general/tk"
     signed_name = "BC_032_012210_NL_ENECO_GAS_FLEX.pdf"
     current_name = "BC_032_012611_NL_ENECO_GAS_FLEX.pdf"
@@ -4068,8 +4068,8 @@ async def test_a_contract_on_the_october_2022_card_is_priced_on_it_years_on(
     signed = coordinator._signing_card()
     assert signed is not None
     assert signed.publication_label == "2022-10"
-    # "(0,1 X TTFDAW-RLP + 1,07) X 1,06" at Q3 2025, Q2 2026 and Q3 2026.
-    for month, value in (("2025-08", 32.37), ("2026-05", 45.95), ("2026-11", 65.26)):
+    # "(0,1 X TTFDAW-RLP + 1,07) X 1,06" at Q3 2025, Q2 2026 and October 2026.
+    for month, value in (("2025-08", 32.37), ("2026-05", 45.95), ("2026-11", 88.29)):
         priced = coordinator.month_price(month)
         assert priced is not None
         assert priced[0].energy == pytest.approx((0.1 * value + 1.07) * 1.06 / 100)

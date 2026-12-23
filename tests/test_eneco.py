@@ -39,7 +39,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from freezegun import freeze_time
 
-from custom_components.be_gas_prices.bill import bill_month, contract_leg
+from custom_components.be_gas_prices.bill import IndexValue, bill_month, contract_leg, index_for
 from custom_components.be_gas_prices.compare import IndexCache, quote_contract, quoted_leg
 from custom_components.be_gas_prices.const import (
     CALIBER_Q10,
@@ -62,6 +62,7 @@ from custom_components.be_gas_prices.providers.base import (
     ExtractorError,
     IndexTable,
     SupplierSnapshot,
+    stand_in_name,
 )
 from custom_components.be_gas_prices.running_costs import Household
 from tests import FIXTURES, approx, fixture_page, fixture_text
@@ -868,6 +869,20 @@ async def test_a_contract_on_the_october_2022_card_is_billed_its_quarter(
     assert price == pytest.approx(billed, abs=1e-3)
 
 
+async def test_a_quarter_not_over_is_billed_at_its_months_means() -> None:
+    """TTFDAW-RLP prints a quarter's value once it is over. Until then the
+    months of that quarter take TTFDAW-RLP-M's, the same mean by the month,
+    and stay provisional; every quarter printed keeps its own."""
+    table = await _fetched_index()
+    newest = max(table["TTFDAW-RLP"])
+    lent = {m: v for m, v in table["TTFDAW-RLP-M"].items() if m > newest}
+    assert lent
+    assert table[stand_in_name("TTFDAW-RLP")] == lent
+    month = min(lent)
+    assert index_for(table, "TTFDAW-RLP", month) == IndexValue(lent[month], month, stand_in=True)
+    assert index_for(table, "TTFDAW-RLP", newest) == IndexValue(table["TTFDAW-RLP"][newest], newest)
+
+
 def test_the_october_2022_card_s_fee_is_billed() -> None:
     """52,56 a year, which the bills print as 49,58710 excluding VAT."""
     signed = _parse("eneco_aardgas_flex", REGION_WALLONIA, _FLEX_2210).energy
@@ -891,7 +906,7 @@ async def test_a_contract_on_the_october_2022_card_is_compared_as_it_is_billed(
     card = _parse("eneco_aardgas_flex", REGION_WALLONIA, _FLEX_2611)
     fetched = await _fetched_index()
     quarterly = {key: value for key, value in fetched["TTFDAW-RLP"].items() if key <= newest}
-    table = {**fetched, "TTFDAW-RLP": quarterly}
+    table = {"TTFDAW-RLP": quarterly, "TTFDAW-RLP-M": fetched["TTFDAW-RLP-M"]}
     household = Household(dso=DSO_ORES, caliber=CALIBER_Q10, annual_kwh=17_000.0)
     running = bill_month(
         month=month,

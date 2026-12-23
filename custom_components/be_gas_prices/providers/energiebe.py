@@ -137,7 +137,7 @@ from .base import (
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
-    stand_in_name,
+    add_stand_in,
 )
 
 _CONTRACTS_URL = "https://www.energie.be/api/v1/data/contracts"
@@ -565,7 +565,7 @@ async def _own_index(session: aiohttp.ClientSession) -> IndexTable:
 
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """energie.be's published TTF_RLP values, and Trevion's for the months
-    after energie.be's newest, as a stand-in (``stand_in_name``). Trevion
+    after energie.be's newest, as a stand-in (``add_stand_in``). Trevion
     out of reach leaves energie.be's own values, which is what was read
     before."""
     table = await _own_index(session)
@@ -579,8 +579,7 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
         stand_in = await trevion.published_since(session, after)
     except ExtractorError:
         stand_in = {}
-    if stand_in:
-        table[stand_in_name(_INDEX)] = stand_in
+    add_stand_in(table, _INDEX, stand_in)
     return table
 
 

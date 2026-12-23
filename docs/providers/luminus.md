@@ -121,7 +121,13 @@ Module: `custom_components/be_gas_prices/providers/luminus.py`. Tests:
 - TTF DAHW: mean of the ICIS TTF day-ahead (working days) and weekend
   assessments over the delivery quarter, known at quarter end. `period`
   "quarter"; the card prints its price at the last closed quarter ("valeur de
-  l'indice du 2ième trimestre 2026" on the September card).
+  l'indice du 2ième trimestre 2026" on the September card). The months of a quarter not over yet are
+  priced at their own means, TTF DAH M, provisional until the quarter's is
+  out (`add_stand_in`): the card says "Pour les périodes auxquelles ces
+  valeurs ne sont pas encore connues au moment du décompte, Luminus
+  appliquera les valeurs moyennes mensuelles". Over the 11 quarters from 2024
+  to the third of 2026 the months' means, weighted by their days, give TTF
+  DAHW to 0,001 EUR/MWh.
 - TTF DAH M: the same over the delivery month. TTF DAH RLP M: the same month
   weighted by the RLP load profiles Synergrid publishes. The cards price at
   the previous month ("valeur de l'indice de août 2026").
@@ -228,8 +234,6 @@ September 2026 online cards, both regions:
   arrondis"): at the named index the formula lands up to 0,006 c€/kWh off
   the printed price (Flemish MaxxFlex 7,9446 against 7,95, Flemish
   ComfyFlex+ 7,1642 against 7,17).
-- ComfyFlex says the settlement uses quarterly means where known and monthly
-  means otherwise; the index PDF publishes TTFDAHW by quarter only.
 - DSO figures are rounded to two decimals (Fluvius Antwerpen 2,25641 printed
   2,26), the excise to four (1,09286 printed 1,0929), transport to four
   (0,16536 printed 0,1654).

@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import calendar
 import time
 from collections.abc import Callable
 from datetime import date, datetime
@@ -37,6 +38,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from freezegun import freeze_time
 
+from custom_components.be_gas_prices.bill import IndexValue, index_for
 from custom_components.be_gas_prices.const import (
     DSO_FLUVIUS_ANTWERPEN,
     DSO_FLUVIUS_KEMPEN,
@@ -586,6 +588,30 @@ async def test_fetch_index_follows_the_page_link() -> None:
         table = await luminus.fetch_index(AsyncMock())
     assert "file-52a69f0e2a8fdd2905723e58474ddc38bd49de04-pdf" in pdf.call_args.args[1]
     assert table["TTF DAH M"]["2026-07"] == pytest.approx(53.206)
+    # The third quarter is not over: July and August are billed at their own
+    # means until TTF DAHW gives the quarter's.
+    assert max(table["TTF DAHW"]) == "2026-06"
+    july = index_for(table, "TTF DAHW", "2026-07")
+    assert july == IndexValue(table["TTF DAH M"]["2026-07"], "2026-07", stand_in=True)
+    june = index_for(table, "TTF DAHW", "2026-06")
+    assert june == IndexValue(table["TTF DAHW"]["2026-06"], "2026-06")
+
+
+def test_a_closed_quarter_is_the_mean_of_its_months() -> None:
+    """What the running quarter's months are billed on in the meantime."""
+    table = luminus.parse_index_text(_index_text())
+    quarters = {m for m in table["TTF DAHW"] if m[5:] in ("01", "04", "07", "10")}
+    compared = 0
+    for first in quarters:
+        year, month = int(first[:4]), int(first[5:])
+        months = [f"{year}-{n:02d}" for n in range(month, month + 3)]
+        if not all(m in table["TTF DAH M"] for m in months):
+            continue
+        days = [calendar.monthrange(year, n)[1] for n in range(month, month + 3)]
+        mean = sum(table["TTF DAH M"][m] * d for m, d in zip(months, days, strict=True))
+        assert mean / sum(days) == pytest.approx(table["TTF DAHW"][first], abs=0.002)
+        compared += 1
+    assert compared >= 8
 
 
 async def test_fetch_builds_the_regional_url() -> None:

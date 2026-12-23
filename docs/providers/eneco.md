@@ -121,8 +121,10 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
   the last closed month, footnoted "(08/2026: €61,6374/MWh)".
 - TTFDAW-RLP: the same mean over the delivery quarter, printed on each
   month of the quarter once it is over. The quarterly Flex cards before
-  April 2023 index on it, and a contract signed on one is billed on it, a
-  quarter not out yet at the latest quarter published.
+  April 2023 index on it, and a contract signed on one is billed on it. The
+  months of a quarter not out yet take TTFDAW-RLP-M's, provisional
+  (`add_stand_in`): over 14 quarters the mean of the months came within 2,6
+  EUR/MWh of the quarter's value, the quarter before up to 19,3 off.
 - `fetch_index` reads
   https://cdn.eneco.be/downloads/nl/b2c/acq/indexatieparameters-aardgas.pdf
   and the months it has dropped from
