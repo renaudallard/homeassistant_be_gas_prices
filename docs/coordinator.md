@@ -55,7 +55,11 @@ cards (`issues.sync_issues`).
    card at all, or a stale one, the card archive is asked for its latest row
    (`_adopt_archived_card`). With still no card the tick writes the Store,
    so the next setup retry counts the failures on, and raises
-   `UpdateFailed`, which is what makes a first setup retry. The expert
+   `UpdateFailed`, which is what makes a first setup retry. A card read
+   that cannot price the household fails setup too, and Home Assistant
+   tries again every 80 s: the Store names the release and the settings it
+   was read for (`unpriced_for`), and within the hour a retry prices it
+   again instead of fetching it and the index values anew. The expert
    custom supplier builds its card from the entry instead, and a contract
    the supplier withdrew fetches nothing: the card held, or when none is
    the card of the last month it was sold (`last_month_sold`), from the

@@ -33,7 +33,7 @@ import hashlib
 import json
 import logging
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
@@ -80,7 +80,9 @@ class _StoreMixin:
     _fetched_at: datetime | None
     _gcv: dict[str, float]
     _held: dict[str, Any] | None
+    _index_fetched_at: datetime | None
     _index_table: IndexTable | None
+    _just_read: bool
     _months: MonthCardCache
     _periods: PeriodBilling
     _release: str | None
@@ -98,6 +100,7 @@ class _StoreMixin:
     price_history_day: date | None
     price_history_since: date | None
     price_history_settings: str
+    _pricing_error: str
     _stored_for: dict[str, Any]
     extractor: SupplierExtractor
     hass: HomeAssistant
@@ -132,19 +135,28 @@ class _StoreMixin:
         except (SnapshotDecodeError, KeyError, TypeError, ValueError):
             snapshot = None
             fetched_at = None
+        # A setup that failed because the card does not price the household is
+        # tried again every 80 s, for as long as the supplier serves that
+        # card: it is asked again once an hour, as by a loaded entry.
+        just_read = (
+            fetched_at is not None
+            and blob.get("unpriced_for") == [self._release, self._stored_for["settings"]]
+            and timedelta(0) <= dt_util.utcnow() - fetched_at < timedelta(hours=1)
+        )
         # Only a card for this contract that prices this household's DSO: a
         # move to another region keeps the supplier and the contract, and a
         # card of the old region would stand in for the new one's.
         restored = (
             snapshot is not None
             and (snapshot.supplier, snapshot.contract) == (self.extractor.id, self.contract)
-            and str(self._data.get(CONF_DSO)) in snapshot.dsos
+            and (just_read or str(self._data.get(CONF_DSO)) in snapshot.dsos)
         )
         if restored:
             self._snapshot = snapshot
             self._fetched_at = fetched_at
             self._card_source = "cache"
-            self._stand_in = True
+            self._just_read = just_read
+            self._stand_in = not just_read
             # The archive's OCR reading, as the store says: stored as such
             # again whatever the next check finds, and waited on like one.
             self.card_read_by_ocr = blob.get("read_by_ocr") is True
@@ -187,6 +199,8 @@ class _StoreMixin:
                 for name, values in table.items()
                 if isinstance(values, dict)
             }
+            if self._just_read:
+                self._index_fetched_at = fetched_at
         excise_law.restore(blob.get("excise_law"))
         excise_law.restore_protected(blob.get("excise_law_protected"))
         excise_law.restore_contribution(blob.get("excise_law_contribution"))
@@ -239,6 +253,10 @@ class _StoreMixin:
             "unreadable": self.card_unreadable,
             "missing": self.card_missing,
             "failures_for": self._stored_for["card"],
+            # The settings and the release a card just read could not price.
+            "unpriced_for": [self._release, self._stored_for["settings"]]
+            if self._pricing_error and not self._stand_in
+            else None,
             "index": self._index_table,
             "index_supplier": self.extractor.id,
             "gcv": {"station": self._stored_for["station"], "values": self._gcv},

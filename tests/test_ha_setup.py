@@ -3383,8 +3383,8 @@ async def test_a_good_fetch_that_cannot_price_resets_the_stored_count(
     hass_storage: dict[str, Any],
 ) -> None:
     """A fetch fails, the next one reads the card but setup cannot price
-    the household on it, and the one after fails again: a single failure
-    since the last good fetch."""
+    the household on it, and the one an hour after fails again: a single
+    failure since the last good fetch."""
     err = ExtractorError("Engie: variable price block or formula not found")
     fetch.side_effect = [err, fetch.return_value, err]
     # Sibelga is not on a Walloon card: a card read does not price it.
@@ -3393,7 +3393,7 @@ async def test_a_good_fetch_that_cannot_price_resets_the_stored_count(
     entry.add_to_hass(hass)
     assert not await hass.config_entries.async_setup(entry.entry_id)
     for _ in range(3):
-        freezer.tick(timedelta(minutes=10))
+        freezer.tick(timedelta(minutes=30))
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
     assert fetch.await_count == 3
@@ -5486,3 +5486,46 @@ async def test_a_station_corrected_during_setup_reads_its_own_values(
         await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
     assert set(entry.runtime_data._gcv.values()) == {11.5}
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+@pytest.mark.parametrize("missing", ["tier", "dso"])
+async def test_a_card_that_does_not_price_the_household_is_read_once_an_hour(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory, missing: str
+) -> None:
+    """Home Assistant sets such an entry up again every 80 s, and each time
+    the card was downloaded again. An edit is tried on a card read anew, and
+    the hourly read finds the supplier's correction."""
+    card = fetch.return_value
+    ores = card.dsos[DSO_ORES]
+    others = {key: dso for key, dso in card.dsos.items() if key != DSO_ORES}
+    if missing == "tier":
+        tiers = {key: tier for key, tier in ores.tiers.items() if key != "t2"}
+        others[DSO_ORES] = replace(ores, tiers=tiers)
+    fetch.return_value = replace(card, dsos=others)
+    entry = MockConfigEntry(domain=DOMAIN, title="Engie Flow", data=DATA)
+    entry.add_to_hass(hass)
+
+    async def retry(minutes: int) -> None:
+        for _ in range(minutes * 60 // 80):
+            freezer.tick(timedelta(seconds=80))
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done()
+
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    await retry(40)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert fetch.await_count == 1
+    hass.config_entries.async_update_entry(
+        entry, data={**DATA, CONF_ANNUAL_CONSUMPTION_KWH: 18_000.0}
+    )
+    await hass.config_entries.async_reload(entry.entry_id)
+    assert fetch.await_count == 2
+    fetch.return_value = card
+    await retry(40)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert fetch.await_count == 2
+    await retry(25)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.state is ConfigEntryState.LOADED
+    assert fetch.await_count == 3

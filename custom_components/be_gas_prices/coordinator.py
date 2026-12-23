@@ -179,6 +179,9 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
         # Due at once, unlike a card read for the month, here or by the
         # card archive, which is due when it changes or ages.
         self._stand_in = False
+        # The store's card was read within the hour and could not price the
+        # household: priced again as it is, for setup's tick.
+        self._just_read = False
         self._force_refresh = False
         self._reread_last_card = False
         self._failures = 0

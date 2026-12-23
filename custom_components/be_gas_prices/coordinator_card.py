@@ -98,6 +98,7 @@ class _CardMixin:
     _force_asked: int
     _force_made: int
     _force_refresh: bool
+    _just_read: bool
     _reread_last_card: bool
     _months: MonthCardCache
     _probe_key: str | None
@@ -207,6 +208,9 @@ class _CardMixin:
                 if self._snapshot is not None
                 else f"{self.extractor.label} withdrew this contract and no card of it is held"
             )
+            return
+        if self._just_read and not self._force_refresh:
+            self._just_read = False
             return
         due, key = await self._card_is_due()
         if not due:
