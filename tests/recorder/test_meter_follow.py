@@ -243,3 +243,25 @@ async def test_nothing_is_said_of_a_meter_before_home_assistant_has_started(
     hass.set_state(CoreState.starting)
     assert gas_meter.no_statistics_cause(hass, METER, recorded=True) == ""
     assert gas_meter.no_statistics_cause(hass, METER) == ""
+
+
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+async def test_a_restart_keeps_the_choice_to_ignore_the_meter_card(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """Nothing is said of the meter while Home Assistant starts, and the
+    card deleted there came back without the choice."""
+    await _zone(hass)
+    entry = await _setup_entry(hass)
+    await entry.runtime_data.async_reprice(lambda: True)
+    issues = ir.async_get(hass)
+    key = f"meter_unit_{entry.entry_id}"
+    ir.async_ignore_issue(hass, DOMAIN, key, True)
+    hass.set_state(CoreState.starting)
+    await entry.runtime_data.async_reprice(lambda: True)
+    issue = issues.async_get_issue(DOMAIN, key)
+    assert issue is not None and issue.dismissed_version
+    hass.set_state(CoreState.running)
+    await entry.runtime_data.async_reprice(lambda: True)
+    issue = issues.async_get_issue(DOMAIN, key)
+    assert issue is not None and issue.dismissed_version

@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
@@ -196,9 +196,15 @@ def sync_issues(hass: HomeAssistant, coordinator: GasCoordinator) -> None:
     # The card cannot be read here either way, but while the archive's OCR
     # reading prices the entry, that is what the user needs to know.
     _sync(hass, entry.entry_id, "card_read_by_ocr", coordinator.card_read_by_ocr, base)
-    if not coordinator.meter_reads_pending and coordinator.meter_count is not None:
+    if (
+        not coordinator.meter_reads_pending
+        and coordinator.meter_count is not None
+        and (coordinator.meter_error or hass.state is CoreState.running)
+    ):
         # Setup's own tick reads no meter and says nothing of it, nor does
-        # one still waiting for the energy manager: deleting the card there
+        # one still waiting for the energy manager, and a meter found with
+        # no fault before Home Assistant has started may be one whose
+        # integration is still to come (no_statistics_cause): deleting the card there
         # and creating it again once the meter is read would lose a user's
         # choice to ignore it.
         _sync(
