@@ -541,7 +541,7 @@
         },
         "clear": {
           "name": "Zuerst löschen",
-          "description": "Löscht die Statistiken der Preissensoren vollständig vor dem Schreiben; erfordert einen Eintrag. Die Kosten des Jahres werden neu geschrieben, nicht gelöscht."
+          "description": "Löscht die Statistiken der Preissensoren vollständig vor dem Schreiben; erfordert einen Eintrag. Die eines Sensors mit einer Stunde, die nicht berechnet werden kann, werden nur überschrieben. Die Kosten des Jahres werden neu geschrieben, nicht gelöscht."
         }
       }
     },

@@ -838,6 +838,34 @@ async def test_a_backfill_from_the_future_is_refused_before_any_clear(
     backfill.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "kept", [[], ["sensor.engie_flow_current_price: 24 of its 370 hours could not be priced"]]
+)
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_the_backfill_s_answer_names_what_a_clear_kept(
+    hass: HomeAssistant, fetch: AsyncMock, kept: list[str]
+) -> None:
+    entry = await _setup(hass)
+
+    async def prices(*_args: Any, not_cleared: list[str], **_kwargs: Any) -> dict[str, int]:
+        not_cleared.extend(kept)
+        return {"sensor.engie_flow_current_price": 346}
+
+    with (
+        patch("custom_components.be_gas_prices.backfill_prices", prices),
+        patch("custom_components.be_gas_prices.backfill_cost", AsyncMock(return_value={})),
+    ):
+        answer = await hass.services.async_call(
+            DOMAIN,
+            "backfill_statistics",
+            {"entry_id": entry.entry_id, "clear": True},
+            blocking=True,
+            return_response=True,
+        )
+    rows = {"rows": {"sensor.engie_flow_current_price": 346}}
+    assert answer == (rows | {"not_cleared": kept} if kept else rows)
+
+
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
 async def test_only_an_administrator_can_backfill(
     hass: HomeAssistant, fetch: AsyncMock, hass_read_only_user: Any, hass_admin_user: Any

@@ -541,7 +541,7 @@
         },
         "clear": {
           "name": "Eerst wissen",
-          "description": "Wist de statistieken van de prijssensoren volledig voor het schrijven; vereist een item. De kosten van het jaar worden herschreven, niet gewist."
+          "description": "Wist de statistieken van de prijssensoren volledig voor het schrijven; vereist een item. Die van een sensor met een uur dat niet berekend kan worden, worden alleen overschreven. De kosten van het jaar worden herschreven, niet gewist."
         }
       }
     },

@@ -275,13 +275,16 @@ serves the card of a month over.
   its own card only, fetched for the occasion, and skipped where none is
   found. A start date before 1 January of last year is refused, the index
   values read off cards (Trevion, Belvus) reaching no further back, and so
-  is one in the future, which a clear would otherwise delete the history
-  for.
-  `clear: true` deletes those statistics in full first, since the recorder
-  has no windowed delete, and requires an `entry_id`. The service also
-  rewrites the year's cost over the year's window, whatever the start date,
-  and a clear leaves it alone: deleting it would take the years before with
-  it.
+  is one in the future.
+  `clear: true` deletes a sensor's statistics in full right before its rows
+  are written, and requires an `entry_id`: a run that fails or is stopped
+  before deletes nothing. A sensor with an hour left out, as in a month
+  before the window whose card is not read just now, is only overwritten and
+  named in the answer (`not_cleared`). The last day is written once more at
+  the end, since a clear also takes an hour the recorder compiled on the way.
+  The service also rewrites the year's cost over the year's window, whatever
+  the start date, and a clear leaves it alone: deleting it would take the
+  years before with it.
 
 ## The automatic price history
 

@@ -158,6 +158,7 @@ async def backfill_prices(
     *,
     end: date | None = None,
     clear: bool = False,
+    not_cleared: list[str] | None = None,
 ) -> dict[str, int]:
     """Write the hourly price rows from ``start``, or from the day the
     current contract took over at the last recorded switch, to the newest
@@ -167,9 +168,11 @@ async def backfill_prices(
     none without a recorder.
     A sensor the recorder does not compile, disabled or excluded from it, is
     left out.
-    ``clear`` deletes the sensors' statistics first, whole, since the
-    recorder has no windowed delete: whatever sat before ``start`` is gone
-    too.
+    ``clear`` deletes a sensor's statistics right before its rows are
+    written, whole: whatever sat before ``start`` is gone too. One with an
+    hour left out, as in a month before the window whose card is not read
+    just now, is only overwritten, since nothing would give that hour back,
+    and is named in ``not_cleared``.
     """
     if "recorder" not in hass.config.components:
         return {}
@@ -202,11 +205,8 @@ async def backfill_prices(
         stop = min(stop, dt_util.as_utc(dt_util.start_of_local_day(end)))
     hours = _hours(begin, stop)
     if not hours:
-        # Asked from today in its first hour: nothing to write yet, and a
-        # clear would delete the history for nothing.
+        # Asked from today in its first hour: nothing to write yet.
         return {}
-    if clear:
-        get_instance(hass).async_clear_statistics(list(present.values()))
     window = month_key(coordinator.window_start(dt_util.now().date()))
     early = sorted(
         {m for m in (month_key(dt_util.as_local(h).date()) for h in hours) if m < window}
@@ -245,6 +245,16 @@ async def backfill_prices(
     counts: dict[str, int] = {}
     for key, sid in present.items():
         counts[sid] = len(rows[key])
+        if clear and counts[sid] == len(hours):
+            # Not before everything is priced: a run that fails or is
+            # stopped on the way deletes nothing.
+            get_instance(hass).async_clear_statistics([sid])
+        elif clear:
+            left_out = len(hours) - counts[sid]
+            kept = f"{sid}: {left_out} of its {len(hours)} hours could not be priced"
+            _LOGGER.warning("price history not cleared, %s", kept)
+            if not_cleared is not None:
+                not_cleared.append(kept)
         if not rows[key]:
             continue
         async_import_statistics(
@@ -263,6 +273,10 @@ async def backfill_prices(
     # Back only once they are written: the callers keep a mark of what they
     # drew, and rows still queued when Home Assistant stops are lost.
     await get_instance(hass).async_block_till_done()
+    if clear:
+        # The clear took the hour the recorder may have compiled since the
+        # hours were counted: the last day is written again, over itself.
+        await backfill_prices(hass, coordinator, dt_util.as_local(hours[-1]).date())
     return counts
 
 

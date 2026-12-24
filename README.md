@@ -736,7 +736,7 @@ service: be_gas_prices.backfill_statistics
 data:
   entry_id: 01H...                       # optional; required with clear
   start_date: "2026-01-01"               # optional; 1 January, or the contract start when the year counts from it; never before 1 January of last year
-  clear: false                           # true deletes the price sensors' statistics in full first
+  clear: false                           # true deletes the price sensors' statistics in full before writing them
 
 service: be_gas_prices.bill_cost         # what the meter's gas over closed days cost, priced here
 data:
@@ -753,8 +753,12 @@ data:
 
 `backfill_statistics` also rewrites `current_year_cost`'s statistics over the
 year's window, whatever the start date. `clear` leaves them alone: deleting
-them would take the years before with them. Only an administrator can call
-it, as with Home Assistant's own statistics actions; an automation can too.
+them would take the years before with them. A price sensor with an hour that
+cannot be priced, as in a month before the window whose card is not read just
+now, is not cleared either but only overwritten, since nothing would give that
+hour back, and the answer names it (`not_cleared`). Only an administrator can
+call it, as with Home Assistant's own statistics actions; an automation can
+too.
 The same holds for `refresh`, which fetches from the supplier every time it
 is called; the button is there for everyone else.
 

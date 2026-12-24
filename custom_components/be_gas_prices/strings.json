@@ -541,7 +541,7 @@
         },
         "clear": {
           "name": "Clear first",
-          "description": "Deletes the price sensors' statistics in full before writing; needs an entry. The year's cost is rewritten, not deleted."
+          "description": "Deletes the price sensors' statistics in full before writing; needs an entry. Those of a sensor with an hour that cannot be priced are only overwritten. The year's cost is rewritten, not deleted."
         }
       }
     },

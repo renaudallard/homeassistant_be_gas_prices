@@ -171,21 +171,30 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 translation_placeholders={"earliest": earliest.isoformat()},
             )
         if asked is not None and asked > today:
-            # Nothing to write, and a clear first would delete the history
-            # for nothing.
+            # Nothing to write.
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="start_date_in_future"
             )
         written: dict[str, JsonValueType] = {}
+        not_cleared: list[str] = []
         for coordinator in _loaded_coordinators(hass, entry_id):
             start = asked or coordinator.window_start(today)
             written.update(
-                await backfill_prices(hass, coordinator, start, clear=call.data["clear"])
+                await backfill_prices(
+                    hass,
+                    coordinator,
+                    start,
+                    clear=call.data["clear"],
+                    not_cleared=not_cleared,
+                )
             )
             # The cost is the year's whatever the start, rewritten rather than
             # cleared: a clear would take the years before with it.
             written.update(await backfill_cost(hass, coordinator))
-        return {"rows": written}
+        answer: dict[str, JsonValueType] = {"rows": written}
+        if not_cleared:
+            answer["not_cleared"] = list(not_cleared)
+        return answer
 
     async def _bill_cost(call: ServiceCall) -> ServiceResponse:
         (coordinator,) = _loaded_coordinators(hass, call.data["entry_id"])

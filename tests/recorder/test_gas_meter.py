@@ -78,7 +78,7 @@ from custom_components.be_gas_prices.const import (
 from custom_components.be_gas_prices.coordinator import GasCoordinator
 from custom_components.be_gas_prices.issues import sync_issues
 from custom_components.be_gas_prices.providers import engie
-from custom_components.be_gas_prices.providers.base import SupplierSnapshot
+from custom_components.be_gas_prices.providers.base import ExtractorError, SupplierSnapshot
 from tests import fixture_text
 from tests.harness import (
     MockConfigEntry,
@@ -805,8 +805,7 @@ async def test_a_month_before_the_window_is_priced_on_its_own_card(
 async def test_a_backfill_with_no_hour_to_write_clears_nothing(
     recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
 ) -> None:
-    """Asked from today half an hour into it: no hour is compiled yet, so a
-    clear would delete the history and write nothing back."""
+    """Asked from today half an hour into it: no hour is compiled yet."""
     await _zone(hass)
     entry = await _setup_entry(hass)
     instance = get_instance(hass)
@@ -814,6 +813,89 @@ async def test_a_backfill_with_no_hour_to_write_clears_nothing(
         counts = await backfill_prices(hass, entry.runtime_data, date(2026, 9, 15), clear=True)
     assert counts == {}
     cleared.assert_not_called()
+
+
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+async def test_a_clear_deletes_only_what_is_written_again(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """A backfill that fails on the way keeps the history, which was deleted
+    before anything was priced; so does a sensor it has no row for."""
+    await _zone(hass)
+    entry = await _setup_entry(hass)
+    coordinator = entry.runtime_data
+    kwh, m3 = "sensor.engie_flow_current_price", "sensor.engie_flow_current_price_per_m3"
+    day = date(2026, 9, 14)
+    start = dt_util.as_utc(dt_util.start_of_local_day(day))
+
+    async def held() -> dict[str, int]:
+        await async_wait_recording_done(hass)
+        stats = await get_instance(hass).async_add_executor_job(
+            statistics_during_period, hass, start, None, {kwh, m3}, "hour", None, {"mean"}
+        )
+        return {sid: len(rows) for sid, rows in stats.items()}
+
+    await backfill_prices(hass, coordinator, day)
+    assert await held() == {kwh: 34, m3: 34}
+    with (
+        patch.object(coordinator, "month_price", side_effect=RuntimeError),
+        pytest.raises(RuntimeError),
+    ):
+        await backfill_prices(hass, coordinator, day, clear=True)
+    assert await held() == {kwh: 34, m3: 34}
+    priced = coordinator.month_price("2026-09", own_card=False)
+    assert priced is not None
+    with patch.object(coordinator, "month_price", return_value=(priced[0], None)):
+        await backfill_prices(hass, coordinator, date(2026, 9, 15), clear=True)
+    assert await held() == {kwh: 10, m3: 34}
+
+
+async def _priced_hours(hass: HomeAssistant, day: date) -> int:
+    """How many hours from ``day`` on the recorder holds a price of."""
+    sid = "sensor.engie_flow_current_price"
+    await async_wait_recording_done(hass)
+    start = dt_util.as_utc(dt_util.start_of_local_day(day))
+    stats = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, start, None, {sid}, "hour", None, {"mean"}
+    )
+    return len(stats[sid])
+
+
+@pytest.mark.freeze_time("2026-01-01 10:30:00+01:00")
+async def test_a_sensor_with_an_hour_left_out_is_not_cleared(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """December's card, held when its history was written, is not read when it
+    is cleared: what the recorder held of December was gone for good."""
+    await _zone(hass)
+    december = replace(_card(), publication_label="2025-12", valid_until=date(2025, 12, 31))
+    fetch_for_month = AsyncMock(return_value=december)
+    entry = await _setup_entry(hass, fetch_for_month=fetch_for_month)
+    coordinator = entry.runtime_data
+    kwh, day = "sensor.engie_flow_current_price", date(2025, 12, 31)
+    assert (await backfill_prices(hass, coordinator, day))[kwh] == 34
+    coordinator._months._rows.clear()
+    fetch_for_month.side_effect = ExtractorError("network error fetching engie: timeout")
+    not_cleared: list[str] = []
+    counts = await backfill_prices(hass, coordinator, day, clear=True, not_cleared=not_cleared)
+    assert counts[kwh] == 10
+    assert f"{kwh}: 24 of its 34 hours could not be priced" in not_cleared
+    assert await _priced_hours(hass, day) == 34
+
+
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+async def test_an_hour_compiled_before_the_clear_is_written_again(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """Nine to ten, compiled while the cards were read: the clear deletes the
+    row the recorder wrote for it, and nothing else gives it back."""
+    await _zone(hass)
+    entry = await _setup_entry(hass)
+    day = date(2026, 9, 15)
+    runs = [datetime(2026, 9, 15, hour, 55, tzinfo=UTC) for hour in (6, 7)]
+    with patch.object(backfill, "_newest_statistics_run", side_effect=runs):
+        await backfill_prices(hass, entry.runtime_data, day, clear=True)
+    assert await _priced_hours(hass, day) == 10
 
 
 @pytest.mark.freeze_time("2026-09-15 10:02:00+02:00")
