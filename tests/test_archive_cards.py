@@ -68,6 +68,7 @@ from custom_components.be_gas_prices.providers import (
     _pdf_bound_pypdf,
     _pdf_render,
     frank,
+    mega,
 )
 from custom_components.be_gas_prices.providers._network import excise_bands
 from custom_components.be_gas_prices.providers._rates import Contract, FixedRates
@@ -1912,6 +1913,18 @@ def test_a_replay_answers_a_number_the_walk_moved_past_with_a_404() -> None:
     for outside in (10, 15):
         with pytest.raises(aiohttp.ClientConnectionError):
             offline.get(files.format(outside))
+
+
+async def test_a_replay_comes_to_the_card_a_mega_row_read() -> None:
+    """Mega's cards of a month are asked for by HEAD, the last day first: a
+    row filed on the card of 6 March goes on being read from it, whatever
+    card Mega has for a later day."""
+    card = "https://my.mega.be/resources/tarif/Mega-FR-NG-B2C-WL-{}-Fixed.pdf"
+    read = card.format("032026-Smart0603")
+    offline: Any = ac._Offline([read])
+    current = card.format("092026-Smart0809")
+    assert await mega._last_issue(offline, current, date(2026, 3, 31)) == read
+    assert await mega._last_issue(offline, current, date(2026, 2, 28)) is None
 
 
 _FRANK_JN = Path(__file__).parent / "fixtures" / "archive_replay" / "frank_jn"

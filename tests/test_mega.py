@@ -62,6 +62,25 @@ def _card(name: str) -> str:
     return fixture_text("mega", f"Mega-FR-NG-B2C-{name}.pdf")
 
 
+def _name(url: str) -> str:
+    """A card's name past the "B2C-" of its URL."""
+    return url.removeprefix(f"{_CDN}Mega-FR-NG-B2C-").removesuffix(".pdf")
+
+
+def _cdn(*filed: str, down: str = "") -> AsyncMock:
+    """A HEAD of Mega's CDN: a PDF for the cards ``filed``, the web page it
+    answers any other name with, under HTTP 200 too, and a failure for
+    ``down``."""
+
+    async def head(_session: object, url: str) -> dict[str, str]:
+        name = _name(url)
+        if name == down:
+            raise ExtractorError(f"network error fetching {url}: TimeoutError")
+        return {"Content-Type": "application/pdf" if name in filed else "text/html; charset=utf-8"}
+
+    return AsyncMock(side_effect=head)
+
+
 def _index() -> dict[str, dict[str, float]]:
     return mega.parse_index_page(fixture_page("mega", "indexation-de-nos-produits-variables.html"))
 
@@ -570,7 +589,7 @@ def test_a_card_url_of_many_month_segments_is_read_in_time() -> None:
     url = f"{_CDN}Mega-FR-NG-B2C-WL-092026-" + "-123456-" * 32000 + "/x.pdf"
     started = time.monotonic()
     with pytest.raises(ExtractorError, match="no month in card URL"):
-        mega.archive_url(url, date(2026, 8, 1))
+        mega.issued_urls(url, date(2026, 8, 1))
     assert time.monotonic() - started < 1.0
 
 
@@ -606,6 +625,7 @@ async def test_a_withdrawn_product_is_not_fetched() -> None:
     ("contract", "name"),
     [
         ("mega_prepaid_fixed", "WL-092026-Prepaid0109-Fix"),
+        # No issue date in the name: the month's only one.
         ("mega_offpeak_flex", "WL-092026-Offpeak-Bi-Var"),
     ],
 )
@@ -619,6 +639,7 @@ async def test_a_withdrawn_products_past_month_is_built_off_its_last_card(
     with (
         freeze_time(datetime(2026, 11, 15, 12)),
         patch.object(mega, "fetch_text", listing),
+        patch.object(mega, "head_headers", _cdn(name)),
         patch.object(mega, "fetch_pdf_text", fetched),
     ):
         snap = await mega.fetch_for_month(AsyncMock(), contract, REGION_WALLONIA, date(2026, 9, 1))
@@ -657,22 +678,30 @@ def test_a_product_no_region_lists_without_a_last_card_is_refused() -> None:
 
 
 @pytest.mark.parametrize(
-    ("current", "month", "expected"),
+    ("current", "until", "expected"),
     [
-        # A mid-month reissue: August's card is the one issued on the 1st.
-        ("WL-092026-Cosy0809", date(2026, 8, 1), "WL-082026-Cosy0108"),
-        ("WL-092026-Smart0809-Fixed", date(2026, 8, 1), "WL-082026-Smart0108-Fixed"),
-        ("WL-092026-Offpeak-Bi0109-Fix", date(2026, 7, 1), "WL-072026-Offpeak-Bi0107-Fix"),
-        ("BX-092026-Zen0109-Fixed", date(2025, 12, 1), "BX-122025-Zen0112-Fixed"),
+        (
+            "WL-092026-Cosy0809",
+            date(2026, 8, 3),
+            ["Cosy0308", "Cosy0208", "Cosy0108", "Cosy"],
+        ),
+        ("WL-092026-Smart0809-Fixed", date(2026, 8, 1), ["Smart0108-Fixed", "Smart-Fixed"]),
+        (
+            "WL-092026-Offpeak-Bi0109-Fix",
+            date(2026, 7, 1),
+            ["Offpeak-Bi0107-Fix", "Offpeak-Bi-Fix"],
+        ),
+        # The listing's own month and another year.
+        ("WL-092026-Zen0109-Fixed", date(2026, 9, 1), ["Zen0109-Fixed", "Zen-Fixed"]),
+        ("WL-092026-Zen0109-Fixed", date(2025, 12, 1), ["Zen0112-Fixed", "Zen-Fixed"]),
         # No issue date in the suffix.
-        ("WL-092026-Prepaid", date(2026, 8, 1), "WL-082026-Prepaid"),
-        # The current month is the listing's own latest issue.
-        ("WL-092026-Cosy0809", date(2026, 9, 1), "WL-092026-Cosy0809"),
+        ("WL-092026-Prepaid", date(2026, 8, 31), ["Prepaid"]),
+        ("WL-092026-Offpeak-Bi-Var", date(2026, 8, 31), ["Offpeak-Bi-Var"]),
     ],
 )
-def test_archive_url_moves_both_months(current: str, month: date, expected: str) -> None:
-    url = mega.archive_url(f"{_CDN}Mega-FR-NG-B2C-{current}.pdf", month)
-    assert url == f"{_CDN}Mega-FR-NG-B2C-{expected}.pdf"
+def test_the_names_a_months_cards_can_have(current: str, until: date, expected: list[str]) -> None:
+    urls = mega.issued_urls(f"{_CDN}Mega-FR-NG-B2C-{current}.pdf", until)
+    assert urls == [f"{_CDN}Mega-FR-NG-B2C-WL-{until:%m%Y}-{name}.pdf" for name in expected]
 
 
 async def test_fetch_reads_the_card_the_listing_links() -> None:
@@ -689,10 +718,11 @@ async def test_fetch_reads_the_card_the_listing_links() -> None:
     assert set(snap.dsos) == {DSO_SIBELGA}
 
 
-async def test_fetch_for_month_builds_the_first_issue_of_the_month() -> None:
+async def test_fetch_for_month_reads_the_only_card_of_the_month() -> None:
     with (
         freeze_time(datetime(2026, 9, 15, 12)),
         patch.object(mega, "fetch_text", AsyncMock(return_value=_listing())),
+        patch.object(mega, "head_headers", _cdn("WL-082026-Cosy0108")),
         patch.object(
             mega, "fetch_pdf_text", AsyncMock(return_value=_card("WL-082026-Cosy0108"))
         ) as fetched,
@@ -711,12 +741,103 @@ async def test_fetch_for_month_builds_the_first_issue_of_the_month() -> None:
     assert energy.at(_index()["ZTP mensuel"]["2026-07"]) == pytest.approx(0.0716, abs=5e-5)
 
 
+# April 2026 as Mega's CDN has it: Cosy Flex issued on the 1st and the 8th.
+_APRIL = ("VL-042026-Cosy0104", "VL-042026-Cosy0804")
+
+
+async def _april(day: date | None, head: AsyncMock) -> str | None:
+    """The name of the card of April 2026 read for ``day``, or for the
+    month."""
+    fetched = AsyncMock(return_value=_card("VL-042026-Cosy0104"))
+    asked = (AsyncMock(), "mega_cosy_flex", REGION_FLANDERS)
+    with (
+        freeze_time(datetime(2026, 9, 15, 12)),
+        patch.object(mega, "fetch_text", AsyncMock(return_value=_listing())),
+        patch.object(mega, "head_headers", head),
+        patch.object(mega, "fetch_pdf_text", fetched),
+    ):
+        if day is None:
+            snap = await mega.fetch_for_month(*asked, date(2026, 4, 1))
+        else:
+            snap = await mega.fetch_on_day(*asked, day)
+    if snap is None:
+        fetched.assert_not_called()
+        return None
+    assert snap.source_url == fetched.call_args.args[1]
+    return _name(snap.source_url)
+
+
+@pytest.mark.parametrize(
+    ("day", "card"),
+    [
+        (None, "VL-042026-Cosy0804"),
+        (date(2026, 4, 1), "VL-042026-Cosy0104"),
+        (date(2026, 4, 7), "VL-042026-Cosy0104"),
+        (date(2026, 4, 8), "VL-042026-Cosy0804"),
+        (date(2026, 4, 30), "VL-042026-Cosy0804"),
+    ],
+)
+async def test_a_reissued_card_counts_from_the_day_in_its_name(day: date | None, card: str) -> None:
+    """Without a day the month's card is the last one issued in it, the one
+    in force when the month ended."""
+    head = _cdn(*_APRIL)
+    assert await _april(day, head) == card
+    # No name of a later day is asked for.
+    last = 30 if day is None else day.day
+    assert _name(head.call_args_list[0].args[1]) == f"VL-042026-Cosy{last:02d}04"
+    assert mega.EXTRACTOR.fetch_on_day is mega.fetch_on_day
+
+
+@pytest.mark.parametrize("day", [None, date(2026, 4, 20)])
+async def test_a_card_without_a_day_in_its_name_is_read_where_none_has_one(
+    day: date | None,
+) -> None:
+    """Mega put the day in Cosy Flex's name in March 2025. In March 2026 the
+    CDN held Zen Fixed's cards under both: the ones with a day say which."""
+    assert await _april(day, _cdn("VL-042026-Cosy")) == "VL-042026-Cosy"
+    assert await _april(day, _cdn("VL-042026-Cosy", *_APRIL)) == "VL-042026-Cosy0804"
+
+
+@pytest.mark.parametrize("day", [None, date(2026, 4, 20)])
+async def test_a_month_mega_has_no_card_for(day: date | None) -> None:
+    """Every name answered with a web page is no card, for a day too: taken
+    for a failure that may pass, the day would be asked every hour."""
+    head = _cdn()
+    assert await _april(day, head) is None
+    # Each day once, then the name without one.
+    asked = [call.args[1] for call in head.call_args_list]
+    assert len(set(asked)) == len(asked) == (31 if day is None else 21)
+
+
+@pytest.mark.parametrize("day", [None, date(2026, 4, 20)])
+async def test_a_later_name_that_does_not_answer_is_not_taken_for_missing(
+    day: date | None,
+) -> None:
+    """The card of the 1st would be read for the month, and kept. A name
+    from before the card in force says nothing of it."""
+    with pytest.raises(ExtractorError, match="network error fetching"):
+        await _april(day, _cdn(*_APRIL, down="VL-042026-Cosy1504"))
+    assert await _april(day, _cdn(*_APRIL, down="VL-042026-Cosy0504")) == "VL-042026-Cosy0804"
+
+
+async def test_a_404_is_a_card_missing() -> None:
+    """What the archive's replay answers for a card its row did not read."""
+    head = AsyncMock(side_effect=ExtractorError("HTTP 404 fetching x"))
+    assert await _april(date(2026, 4, 20), head) is None
+
+
+async def test_fetch_on_day_ignores_a_region_the_product_is_not_sold_in() -> None:
+    for contract, region in (("mega_offpeak_impact", REGION_BRUSSELS), ("nope", REGION_WALLONIA)):
+        assert await mega.fetch_on_day(AsyncMock(), contract, region, date(2026, 8, 5)) is None
+
+
 async def test_fetch_for_month_counts_the_month_in_brussels_time() -> None:
     """Just after midnight on 1 September in Brussels a UTC host is still on
     31 August: September is the current month, not a future one."""
     with (
         freeze_time(datetime(2026, 8, 31, 22, 30)),
         patch.object(mega, "fetch_text", AsyncMock(return_value=_listing())),
+        patch.object(mega, "head_headers", _cdn("WL-092026-Cosy0109", "WL-092026-Cosy0809")),
         patch.object(
             mega, "fetch_pdf_text", AsyncMock(return_value=_card("WL-092026-Cosy0809"))
         ) as fetched,
@@ -725,14 +846,18 @@ async def test_fetch_for_month_counts_the_month_in_brussels_time() -> None:
             AsyncMock(), "mega_cosy_flex", REGION_WALLONIA, date(2026, 9, 1)
         )
     assert snap is not None
-    assert fetched.call_args.args[1] == f"{_CDN}Mega-FR-NG-B2C-WL-092026-Cosy0809.pdf"
+    # Nor is the card of the 8th in force yet.
+    assert fetched.call_args.args[1] == f"{_CDN}Mega-FR-NG-B2C-WL-092026-Cosy0109.pdf"
 
 
 async def test_fetch_for_month_refuses_a_card_for_another_month() -> None:
     with (
         freeze_time(datetime(2026, 9, 15, 12)),
         patch.object(mega, "fetch_text", AsyncMock(return_value=_listing())),
-        patch.object(mega, "fetch_pdf_text", AsyncMock(return_value=_card("WL-092026-Smart0109"))),
+        patch.object(mega, "head_headers", _cdn("WL-082026-Smart0108")),
+        patch.object(
+            mega, "fetch_pdf_text", AsyncMock(return_value=_card("WL-092026-Smart0109"))
+        ) as fetched,
     ):
         assert (
             await mega.fetch_for_month(
@@ -740,37 +865,43 @@ async def test_fetch_for_month_refuses_a_card_for_another_month() -> None:
             )
             is None
         )
+    fetched.assert_called_once()
 
 
-async def test_fetch_for_month_treats_the_cdn_stub_as_no_card() -> None:
-    stub = ExtractorError("expected a PDF at x, got a web page")
-    with (
-        freeze_time(datetime(2026, 9, 15, 12)),
-        patch.object(mega, "fetch_text", AsyncMock(return_value=_listing())),
-        patch.object(mega, "fetch_pdf_text", AsyncMock(side_effect=stub)),
-    ):
-        assert (
-            await mega.fetch_for_month(
-                AsyncMock(), "mega_offpeak_flex", REGION_WALLONIA, date(2026, 1, 1)
-            )
-            is None
-        )
-
-
-@pytest.mark.parametrize("failing", ["fetch_text", "fetch_pdf_text"])
+@pytest.mark.parametrize("failing", ["fetch_text", "head_headers", "fetch_pdf_text"])
 async def test_fetch_for_month_raises_on_a_transient_failure(failing: str) -> None:
     mocks = {
         "fetch_text": AsyncMock(return_value=_listing()),
+        "head_headers": _cdn("WL-082026-Cosy0108"),
         "fetch_pdf_text": AsyncMock(return_value=_card("WL-082026-Cosy0108")),
     }
     mocks[failing] = AsyncMock(side_effect=ExtractorError("HTTP 503 fetching x"))
     with (
         freeze_time(datetime(2026, 9, 15, 12)),
-        patch.object(mega, "fetch_text", mocks["fetch_text"]),
-        patch.object(mega, "fetch_pdf_text", mocks["fetch_pdf_text"]),
-        pytest.raises(ExtractorError),
+        patch.multiple(mega, **mocks),
+        pytest.raises(ExtractorError, match="HTTP 503"),
     ):
         await mega.fetch_for_month(AsyncMock(), "mega_cosy_flex", REGION_WALLONIA, date(2026, 8, 1))
+
+
+async def test_the_running_month_is_on_the_last_card_issued_by_today() -> None:
+    """Asked for once the listing links the next month's card: one put up for
+    a day to come is not in force."""
+    head = _cdn("WL-092026-Smart0109", "WL-092026-Smart2809")
+    with (
+        freeze_time(datetime(2026, 9, 27, 12)),
+        patch.object(mega, "fetch_text", AsyncMock(return_value=_listing())),
+        patch.object(mega, "head_headers", head),
+        patch.object(
+            mega, "fetch_pdf_text", AsyncMock(return_value=_card("WL-092026-Smart0109"))
+        ) as fetched,
+    ):
+        snap = await mega.fetch_for_month(
+            AsyncMock(), "mega_smart_flex", REGION_WALLONIA, date(2026, 9, 1)
+        )
+    assert snap is not None
+    assert _name(fetched.call_args.args[1]) == "WL-092026-Smart0109"
+    assert _name(head.call_args_list[0].args[1]) == "WL-092026-Smart2709"
 
 
 async def test_fetch_for_month_does_not_ask_for_the_future() -> None:

@@ -35,7 +35,8 @@ The listing of September 2026 linked the off-peak and prepaid products,
 withdrawn since; that of 5 November the eight products sold.
 
 The CDN answers a card it does not have with a 200 HTML page (11721 bytes in
-September 2026). `fetch_pdf_text` refuses it by its magic bytes.
+September 2026), to a HEAD as to a GET. `fetch_pdf_text` refuses it by its
+magic bytes, `_is_filed` tells it by its Content-Type.
 
 Mega's CDN sends every card with `Content-Encoding: UTF-8`. curl asked for
 compressed transfer fails on it (error 61, "Unrecognized content encoding
@@ -192,30 +193,46 @@ about 0,04 EUR/MWh.
 
 ## Archive
 
-`fetch_for_month` reads the listing, then rewrites the current URL, or the
-last card the listing linked (`last_card`) for a product it no longer links:
-the `-MMYYYY-` segment and the month of the suffix's issue date, whose day
-becomes `01` (`Cosy0809` for September becomes `Cosy0108` for August). A
-suffix without a date (`Prepaid`, `Offpeak-Bi-Var`) only changes its
-`MMYYYY`. The listing's month keeps the listing URL unchanged.
+`fetch_for_month` gives the last card issued in a month, by today in the
+running one, `fetch_on_day` the last one issued by a day, the one in force on
+it. Both rewrite the URL the listing links today, or the last one it linked
+(`last_card`) for a product it no longer links (`issued_urls`):
+the `-MMYYYY-` segment moves, and the suffix's issue date goes from the day
+asked for back to the 1st (`Cosy0809` for September becomes `Cosy3108` to
+`Cosy0108` for August). A HEAD is sent for each, eight at a time, up to the
+first one there is a card under, which is read. The name without a date comes
+last: Mega put the date in product by product, Smart Flex's before 2024, Smart
+Fixed's in May 2024, Online Fixed's in February 2025, Cosy Flex's in March,
+Cosy Fixed's in June, Online Flex's in September, and Zen, Prepaid and
+Off-peak Fixed's in March 2026, whose March cards have both names. A suffix
+without a date today (`Prepaid`, `Offpeak-Bi-Var`) is the month's only name.
 
-Why the 1st: Mega reissues some cards mid-month. Cosy Flex and Smart Fixed
-were issued as `0109` (31 and 27 August) and again as `0809` (7 September),
-with the same prices and a larger ristourne, and the listing links the
-reissue. `Cosy0808` and `Smart0808-Fixed` for August are HTML stubs while
-`Cosy0108` and `Smart0108-Fixed` are the cards. Every month checked has an
-issue dated the 1st: the electricity archive from January to September 2026
-(reissues dated the 8th in January, April and September), every Walloon
-gas card fetched for August 2026, and gas Smart Flex in January 2024, January and
-September 2025, January and June 2026.
+Why day by day: Mega reissues some cards mid-month, on days that do not carry
+over to other months, and the listing links the newest one of the running
+month only. Checked for every product in Wallonia from January 2024 to
+December 2026: every month with a card has one of the 1st or one without a
+date, and the later ones print the same price, fee and formula but in two
+months of 2026, when the fixed cards changed price:
+
+| c€/kWh | to 5 March | from 6 March | to 21 April | from 22 April |
+|---|---|---|---|---|
+| Smart Fixed | 5,02 | 5,73 | 7,60 | 6,59 |
+| Cosy Fixed | 5,02 | 6,20 | 7,96 | 6,88 |
+| Online Fixed | 4,81 | 5,99 | 7,74 | 6,67 |
+| Zen Fixed | 5,02 | 5,73 | 7,60 | 7,60 |
+| Prepaid Fixed | 4,17 | 5,36 | 7,11 | 6,03 |
+| Off-peak Fixed | 4,49 | 5,67 | 7,43 | 6,35 |
 
 A product Mega stops listing has no archive through the listing, hence
-`last_card` on the withdrawn ones and on Zen Fixed. Off-peak Flex has no
-January 2026 card at `Offpeak-Bi-Var` (stub). Older cards parse: January
-2025, January, March and June 2026 were checked. A Flemish card
-from before 2025 names the Fluvius areas that merged away: it gives the
-energy leg a contract signed on it is priced on (Smart Fixed of November
-2024: 6,63 c€/kWh, 111,30 €/year), and no DSO row (`signing_dsos`).
+`last_card` on the withdrawn ones and on Zen Fixed. Older cards parse, in
+every region: Cosy Fixed's from May 2023, Smart Fixed's from August 2023,
+Prepaid Flex's from February 2024 and the others' from January 2024. The Flex
+cards before are refused: they do not say EGSI where they define their index,
+are laid out otherwise, or, Prepaid Flex's, are indexed on a mean weighted by
+the RLP. A Flemish card from before 2025 names the Fluvius areas that merged
+away, and a Walloon one of 2023 a tariff for each area of ORES: it gives the
+energy leg a contract signed on it is priced on (Smart Fixed of November 2024:
+6,63 c€/kWh, 111,30 €/year), and no DSO row (`signing_dsos`).
 
 ## Quirks and card errors
 
@@ -292,9 +309,15 @@ energy leg a contract signed on it is priced on (Smart Fixed of November
 - Withdrawn: `test_the_products_dropped_on_30_october_are_withdrawn`,
   `test_a_withdrawn_product_is_not_fetched`,
   `test_a_withdrawn_products_past_month_is_built_off_its_last_card`.
-- Archive: `test_archive_url_moves_both_months` and the `fetch_for_month`
-  tests (URL built, Brussels clock, month refusal, CDN stub, transient
-  failures, future month).
+- Archive: `test_the_names_a_months_cards_can_have`,
+  `test_a_reissued_card_counts_from_the_day_in_its_name` (the month's last
+  card and the one in force on a day),
+  `test_a_card_without_a_day_in_its_name_is_read_where_none_has_one`,
+  `test_a_month_mega_has_no_card_for` (the CDN's web page under every name),
+  `test_the_running_month_is_on_the_last_card_issued_by_today`,
+  `test_a_later_name_that_does_not_answer_is_not_taken_for_missing`,
+  `test_a_404_is_a_card_missing` and the `fetch_for_month` tests (Brussels
+  clock, month refusal, transient failures, future month).
 - Index: `test_index_page_reads_both_series_by_delivery_month`,
   `test_index_page_headed_in_another_unit_is_refused`,
   `test_index_table_printed_again_in_another_unit_is_not_read`,

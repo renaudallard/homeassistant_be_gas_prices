@@ -690,15 +690,15 @@ again from its stored texts: the clock pinned to its capture day with
 freezegun, a session that refuses every request it cannot answer from the
 row, the texts served through the memo and `render_through`. A HEAD answers
 for each card the row read and for the uploads Drupal keeps from before it,
-and 404 for any other name, so EnergyVision's fetch, which asks for the
-names in turn, comes to the card the row read. A GET for a card the row
-read, asked under another folder, answers 404 as the site did when the row
-was read: Brusol files each card under the month it uploaded it and the
-parse asks the delivery month's folder first. So does a GET for a number
-between two the row read of one name, which the walk could only move past
-on a 404: Bolt's Plenty cards have no version 12, and their June 2026 rows,
-which read versions 14, 13 and 11, were reported not replayable on every
-run before (`test_a_replay_answers_a_number_the_walk_moved_past_with_a_404`).
+and 404 for any other name, so EnergyVision's fetch and Mega's past months,
+which ask for the names in turn, come to the card the row read. A GET for a
+card the row read, asked under another folder, answers 404 as the site did
+when the row was read: Brusol files each card under the month it uploaded it
+and the parse asks the delivery month's folder first. So does a GET for a
+number between two the row read of one name, which the walk could only move
+past on a 404: Bolt's Plenty cards have no version 12, and their June 2026
+rows, which read versions 14, 13 and 11, were reported not replayable on
+every run before (`test_a_replay_answers_a_number_the_walk_moved_past_with_a_404`).
 A card that arrived inside JSON (OCTA+'s archive) stores a
 `{{card:<sha256>}}` reference and gets its bytes back from the release.
 

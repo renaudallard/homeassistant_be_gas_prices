@@ -84,9 +84,9 @@ its own month only; another month priced on it is provisional.
 Which card's leg (`bill.contract_leg`): the card of month M by default, or
 the signing card when the entry names a contract start date or a tariff card
 date and the contract is fixed or indexed. Where the supplier reissues its
-card within a month (Elegant's Zeker & Vast, EnergyVision's uploads), the
-signing card is the one in force on the tariff card
-date, once that day is over in Belgium, whatever zone Home Assistant keeps:
+card within a month (Elegant's Zeker & Vast, EnergyVision's uploads, Mega's
+issues), the signing card is the one in force on the tariff card date, once
+that day is over in Belgium, whatever zone Home Assistant keeps:
 the card found for a day is kept for good, and one uploaded later that day
 would never be read. A variable price is
 the supplier's for each month, so the card of month M sets it whatever the
@@ -94,7 +94,7 @@ signing date. A signing card no one serves any more (neither the supplier's
 archive nor the project's, which keeps thirty-six months) leaves each month on
 its own card's leg. A card from before its supplier's current table layout
 is read for its energy leg with no DSO rows: a Flemish card from before the
-2025 Fluvius merger, an Eneco or Luminus Walloon card of 2023 (Eneco's of
+2025 Fluvius merger, an Eneco, Luminus or Mega Walloon card of 2023 (Eneco's of
 January 2024 too) and an EnergyVision card from before February 2026
 (`_network.signing_dsos`), an OCTA+ card from before June 2026
 (`octaplus.parse_older`), and an Eneco Flex card from April 2022 to March

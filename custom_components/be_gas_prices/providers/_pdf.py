@@ -752,11 +752,9 @@ async def head_freshness_key(
         return None
 
 
-async def head_or_raise(
-    session: aiohttp.ClientSession, url: str, *, timeout: int = 10
-) -> str | None:
-    """HEAD ``url`` and return its ``Last-Modified``, or None when it sends
-    none, raising the way the fetch helpers do when it fails.
+async def head_headers(session: aiohttp.ClientSession, url: str) -> Mapping[str, str]:
+    """HEAD ``url`` and return the answer's headers, raising the way the
+    fetch helpers do when it fails.
 
     For a lookup that asks for names before it downloads one. ``HTTP
     <status>`` at 400 and above and ``network error fetching`` on a client
@@ -765,12 +763,18 @@ async def head_or_raise(
     answers None to both.
     """
     try:
-        async with checked_request(session, url, timeout=timeout, head=True) as resp:
+        async with checked_request(session, url, timeout=10, head=True) as resp:
             if resp.status >= 400:
                 raise ExtractorError(f"HTTP {resp.status} fetching {shown_url(url)}")
-            return resp.headers.get("Last-Modified")
+            return resp.headers
     except (aiohttp.ClientError, TimeoutError) as err:
         raise ExtractorError(f"network error fetching {shown_url(url)}: {error_text(err)}") from err
+
+
+async def head_or_raise(session: aiohttp.ClientSession, url: str) -> str | None:
+    """The ``Last-Modified`` of :func:`head_headers`, or None when ``url``
+    sends none."""
+    return (await head_headers(session, url)).get("Last-Modified")
 
 
 def printed_vat_rate(text: str, *patterns: str | re.Pattern[str]) -> float | None:
