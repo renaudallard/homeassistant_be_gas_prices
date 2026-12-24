@@ -847,6 +847,30 @@ async def test_a_cdn_card_of_another_month_leaves_the_month_to_files_boltenergie
 
 
 @pytest.mark.parametrize(
+    ("now", "stamp", "read"),
+    [
+        # September's card is not up yet: it comes dated the 1st.
+        (datetime(2026, 9, 3, 9, tzinfo=_BELGIUM), "20260801", False),
+        (datetime(2026, 9, 4, 9, tzinfo=_BELGIUM), "20260901", True),
+        # None came in September: the one before was in force all along,
+        # which is known once the month is over in Belgium.
+        (datetime(2026, 9, 30, 21, 30, tzinfo=UTC), "20260801", False),
+        (datetime(2026, 9, 30, 22, 30, tzinfo=UTC), "20260801", True),
+    ],
+    ids=["not up yet", "up", "last evening", "month over"],
+)
+async def test_a_variable_card_of_the_month_before_settles_no_day_of_a_running_month(
+    now: datetime, stamp: str, read: bool
+) -> None:
+    """Supply began on 2 September. Asked the day after, the card linked was
+    the one before September's, and was kept for good when that one came."""
+    titled = _VAR_13 if stamp == "20260901" else _VAR_12
+    with freeze_time(now):
+        snap, _layout = await _on_the_cdn("bolt_variable", stamp, date(2026, 9, 2), titled=titled)
+    assert (snap is not None) is read
+
+
+@pytest.mark.parametrize(
     ("titled", "source"),
     [
         (_VAR_13, f"{_CDN}bolt_res_ng_fr_vlg_20260901.pdf"),

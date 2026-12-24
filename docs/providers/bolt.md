@@ -25,12 +25,17 @@ The cards say gas is supplied only with Bolt's electricity contract
 - files.boltenergie.be, which the listing linked before, still serves every
   card up to December 2026 (`_FILES_LAST_MONTH`) and is read for those
   months and days; in December 2026, which the listing left on the 18th,
-  after the CDN's card while it is in force. A later month is the card archive's, or that of the
-  newest card linked dated by its last day (by the day asked, for a signing
-  day) while it is in force: a fixed card dated in the month that names it, a variable
-  card whose title names the month or an earlier one. A card dated after
-  the day asked replaced one the CDN no longer serves, and the day has no
-  card of its own. A month that is over comes from the card archive, which
+  after the CDN's card while it is in force. A later month is the card
+  archive's, or that of the newest card linked dated by its last day (by the
+  day asked, for a signing day) while it is in force: a fixed card dated in
+  the month that names it, a variable card whose title names the month or,
+  once the month is over in Belgium, an earlier one. While it runs its own
+  card may still come, dated the 1st: January and October 2026's fixed cards
+  were uploaded on the 2nd, and a signing day settled on the card before
+  would have stayed on it. The day is asked again the next, and the month's
+  current card prices it meanwhile. A card dated after the day asked
+  replaced one the CDN no longer serves, and the day has no card of its own.
+  A month that is over comes from the card archive, which
   files the current variable card under the month its title names and under
   the month it was seen in when that is later, unless a card titled for that
   month is held there: June 2026's card, in force untitled through July and

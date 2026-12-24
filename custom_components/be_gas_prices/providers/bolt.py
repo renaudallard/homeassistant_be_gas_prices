@@ -58,12 +58,11 @@ Plenty Variable Online) carry a version number instead:
     https://files.boltenergie.be/pricelists/var/<bolt|online|plenty|plenty_online>_res_ng_fr_<n>.pdf
 
 Bolt publishes a new version on no fixed schedule and keeps serving the old
-ones. A version is in force until
-the next, so a variable card has no end date, and the card of a past month is
-the newest version whose title names that month or an earlier one. A
-contract keeps the formula of the card it was signed on: the general terms
-put the price in its particular conditions and let Bolt change it only with
-two months' notice.
+ones. A version is in force until the next, so a variable card has no end
+date, and the card of a past month is the newest version whose title names
+that month or an earlier one. A contract keeps the formula of the card it
+was signed on: the general terms put the price in its particular conditions
+and let Bolt change it only with two months' notice.
 
 The four print the same formula, "TTF *1,049 + 10,10" in EUR/MWh excluding
 VAT in October 2026, and differ by their platform fee. The card bills each
@@ -463,15 +462,16 @@ async def _cdn_in_force(
     session: aiohttp.ClientSession, contract: _ContractDef, region: str, month: date, by: date
 ) -> str | None:
     """The variable card in force on ``by``, a day of ``month``, past
-    :data:`_FILES_LAST_MONTH`: the newest linked dated by then, where its
-    title names ``month`` or an earlier one, else none. Bolt retitles it
-    monthly (version 14 "Octobre 2026", then "Novembre" and "Decembre"), so
-    a month that is over is the card archive's."""
-    link = _cdn_card(await fetch_text(session, _LISTING_URL), contract, region, by)
-    if link is None:
+    :data:`_FILES_LAST_MONTH`: the newest linked dated by then, titled
+    ``month`` or, once that is over in Belgium, an earlier month. Until then
+    its own can still come (January and October 2026's came on the 2nd).
+    Bolt retitles it monthly (version 14 "Octobre 2026", then "Novembre"),
+    so a month that is over is the card archive's."""
+    if (link := _cdn_card(await fetch_text(session, _LISTING_URL), contract, region, by)) is None:
         return None
-    text = await fetch_pdf_text(session, link[0], timeout=_PDF_TIMEOUT)
-    return link[0] if _card_month(text, contract) <= month else None
+    titled = _card_month(await fetch_pdf_text(session, link[0], timeout=_PDF_TIMEOUT), contract)
+    running = dt_util.now(await belgium_zone("Bolt")).date().replace(day=1)
+    return link[0] if titled == month or titled < month < running else None
 
 
 async def _read_on_day(
