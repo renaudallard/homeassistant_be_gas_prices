@@ -516,8 +516,13 @@ def _energy(text: str, flat: str, contract: _ContractDef, vat: float) -> FixedRa
     if price is None or fee is None:
         raise ExtractorError("Mega: energy price block not found")
     yearly_fee = to_float(fee.group(1))
+    headline = to_float(price.group(1))
+    # Zen Fixed's card for January 2026, the month before Mega first sold it,
+    # is a draft: 0 for the price and for the fee.
+    if headline == 0:
+        raise ExtractorError("Mega: the card's energy price is 0")
     if contract.kind == "fixed":
-        return FixedRates(price=to_float(price.group(1)) / 100.0, yearly_fixed_fee=yearly_fee)
+        return FixedRates(price=headline / 100.0, yearly_fixed_fee=yearly_fee)
 
     formula = _FORMULA_RE.search(flat)
     definition = _INDEX_DEFINITION_RE.search(flat)
@@ -529,14 +534,14 @@ def _energy(text: str, flat: str, contract: _ContractDef, vat: float) -> FixedRa
     # headline is a twelve-month forecast, kept for a card that stops
     # printing the other.
     last_known = _LAST_KNOWN_RE.search(flat)
-    printed = last_known.group(1) if last_known else price.group(1)
+    printed = to_float(last_known.group(1)) if last_known else headline
     base = parse_sign(formula.group(4)) * to_float(formula.group(5))
     return IndexedRates(
         # c EUR/kWh on an index in c EUR/kWh is EUR/kWh per 1000 EUR/MWh.
         factor=to_float(formula.group(3)) / 1000.0 * vat,
         base=base / 100.0 * vat,
         index=_INDEX_NAMES[formula.group(2)],
-        price=to_float(printed) / 100.0,
+        price=printed / 100.0,
         yearly_fixed_fee=yearly_fee,
         formula=formula.group(1),
     )

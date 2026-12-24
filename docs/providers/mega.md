@@ -99,7 +99,9 @@ a Raspberry Pi against 1,5 s for pypdf.
 - Month: `Prix du mois MM/YYYY`. `valid_until` is the end of that month.
 - VAT: `TVA 6% incluse`, stored as `card_vat_rate`. Mandatory.
 - Price and fee: the figure after `Coût énergie (c€/kWh)` and after
-  `Redevance fixe (€/an)`.
+  `Redevance fixe (€/an)`. A price of 0 is refused: the CDN has a Zen Fixed
+  card for January 2026, the month before Mega first sold it, that prints 0
+  for both.
 - Formula (Flex only): `La formule tarifaire pour le gaz est la suivante
   (HTVA): ZTP x 1,08 + 1,15 c€/kWh`. The index is in c EUR/kWh, so factor =
   1,08 / 1000 x 1,06 per EUR/MWh and base = 1,15 / 100 x 1,06 EUR/kWh. The
@@ -265,6 +267,7 @@ energy leg a contract signed on it is priced on (Smart Fixed of November
   `test_flanders_table_carries_the_data_management_fee`,
   `test_brussels_card_reads_the_per_meter_levy`: full rows per region,
   transport, metering, connection fee, excise, levy table.
+- `test_a_draft_card_is_refused`: a price of 0.
 - `test_a_levy_headed_per_month_is_read_as_a_years`: the Brussels Smart Flex
   cards of January 2024 (a month's amounts) and March 2024 (a year's), and
   `test_a_small_levy_headed_per_year_is_read_as_printed`.

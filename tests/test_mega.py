@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from datetime import date, datetime
 from unittest.mock import AsyncMock, patch
@@ -190,6 +191,19 @@ def test_fixed_cards(contract: str, name: str, price: float, fee: float) -> None
     snap = mega.parse_snapshot(contract, REGION_WALLONIA, _card(name))
     assert snap.energy == FixedRates(price=approx(price), yearly_fixed_fee=fee)
     assert snap.publication_label == "2026-09"
+
+
+def test_a_draft_card_is_refused() -> None:
+    """Zen Fixed's card for January 2026, before Mega sold it, prints its
+    price and its fee as 0, with everything else in place."""
+    draft = _card("WL-092026-Zen0109-Fixed")
+    for label, figure in (("Coût énergie (c€/kWh)", "7.92"), ("Redevance fixe (€/an)", "111.3")):
+        # An older pypdf puts the figure on a line of its own.
+        printed = rf"({re.escape(label)}\s+){re.escape(figure)}\n"
+        draft, changed = re.subn(printed, r"\g<1>0\n", draft)
+        assert changed == 1
+    with pytest.raises(ExtractorError, match="energy price is 0"):
+        mega.parse_snapshot("mega_zen_fixed", REGION_WALLONIA, draft)
 
 
 def test_wallonia_table_collapses_the_ores_sub_areas() -> None:
