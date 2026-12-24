@@ -32,13 +32,13 @@
       },
       "contract": {
         "title": "Vertrag",
-        "description": "Wählen Sie Ihr Produkt. Der Vertragsbeginn ist optional: Bei einem festen oder indexierten Vertrag ergibt die am Tag des Lieferbeginns gültige Tarifkarte den Preis, den Sie zahlen. Haben Sie auf einer anderen Karte unterschrieben, der eines früheren Monats oder einer innerhalb des Monats neu herausgegebenen (der festen Tarifkarte von Elegant, den festen Tarifkarten von Bolt und OCTA+ vom März 2026, denen von Mega vom März und April 2026, den variablen Tarifkarten von Bolt vom Juni 2026, denen von EnergyVision vom 2. März und 10. November 2026), geben Sie den Tag Ihrer Unterschrift unter Erweitert an. Ein mit † markiertes Produkt wird nicht mehr verkauft: Wählen Sie es nur, wenn Ihr Vertrag noch darauf läuft. Es wird dann nach seiner letzten Tarifkarte berechnet oder, mit einem Vertragsbeginn, nach der Karte Ihres Vertrags.",
+        "description": "Wählen Sie Ihr Produkt. Der Vertragsbeginn ist optional: Bei einem festen oder indexierten Vertrag ergibt die am Tag des Lieferbeginns gültige Tarifkarte den Preis, den Sie zahlen. Haben Sie auf einer anderen Karte unterschrieben, der eines früheren Monats oder einer innerhalb des Monats neu herausgegebenen (der festen Tarifkarte von Elegant, den festen Tarifkarten von Bolt und OCTA+ vom März 2026, denen von Mega vom März und April 2026, den variablen Tarifkarten von Bolt vom Juni 2026, denen von EnergyVision vom 2. März und 10. November 2026), geben Sie den Tag Ihrer Unterschrift unter Erweitert an. Ein mit † markiertes Produkt wird nicht mehr verkauft: Wählen Sie es nur, wenn Ihr Vertrag noch darauf läuft. Es wird dann nach seiner letzten Tarifkarte berechnet oder, mit einem Vertragsbeginn, nach der Karte Ihres Vertrags. Haben Sie nach dem 1. Januar dieses Jahres den Vertrag gewechselt oder wurde er nach diesem Tag verlängert, richten Sie den bisherigen Vertrag ein und erfassen Sie dann den Wechsel unter „Konfigurieren“: Die Monate davor werden nach der Karte berechnet, die Sie hatten.",
         "data": {
           "contract": "Vertrag",
           "contract_start_date": "Vertragsbeginn"
         },
         "data_description": {
-          "contract_start_date": "Der erste Liefertag, wie auf Ihrer Rechnung."
+          "contract_start_date": "Der erste Liefertag, wie auf Ihrer Rechnung. Bei einem am 1. Januar dieses Jahres oder früher verlängerten Vertrag der erste Tag der letzten Verlängerung."
         },
         "sections": {
           "advanced": {
@@ -182,13 +182,13 @@
       },
       "contract": {
         "title": "Vertrag",
-        "description": "Wählen Sie Ihr Produkt. Der Vertragsbeginn ist optional: Bei einem festen oder indexierten Vertrag ergibt die am Tag des Lieferbeginns gültige Tarifkarte den Preis, den Sie zahlen. Haben Sie auf einer anderen Karte unterschrieben, der eines früheren Monats oder einer innerhalb des Monats neu herausgegebenen (der festen Tarifkarte von Elegant, den festen Tarifkarten von Bolt und OCTA+ vom März 2026, denen von Mega vom März und April 2026, den variablen Tarifkarten von Bolt vom Juni 2026, denen von EnergyVision vom 2. März und 10. November 2026), geben Sie den Tag Ihrer Unterschrift unter Erweitert an. Ein mit † markiertes Produkt wird nicht mehr verkauft: Wählen Sie es nur, wenn Ihr Vertrag noch darauf läuft. Es wird dann nach seiner letzten Tarifkarte berechnet oder, mit einem Vertragsbeginn, nach der Karte Ihres Vertrags. Wählen Sie ein anderes Produkt, entfallen die für das bisherige gespeicherten Daten und Beträge, sofern Sie sie nicht ändern.",
+        "description": "Wählen Sie Ihr Produkt. Der Vertragsbeginn ist optional: Bei einem festen oder indexierten Vertrag ergibt die am Tag des Lieferbeginns gültige Tarifkarte den Preis, den Sie zahlen. Haben Sie auf einer anderen Karte unterschrieben, der eines früheren Monats oder einer innerhalb des Monats neu herausgegebenen (der festen Tarifkarte von Elegant, den festen Tarifkarten von Bolt und OCTA+ vom März 2026, denen von Mega vom März und April 2026, den variablen Tarifkarten von Bolt vom Juni 2026, denen von EnergyVision vom 2. März und 10. November 2026), geben Sie den Tag Ihrer Unterschrift unter Erweitert an. Ein mit † markiertes Produkt wird nicht mehr verkauft: Wählen Sie es nur, wenn Ihr Vertrag noch darauf läuft. Es wird dann nach seiner letzten Tarifkarte berechnet oder, mit einem Vertragsbeginn, nach der Karte Ihres Vertrags. Wählen Sie ein anderes Produkt, entfallen die für das bisherige gespeicherten Daten und Beträge, sofern Sie sie nicht ändern. Wurde Ihr Vertrag nach dem 1. Januar dieses Jahres verlängert, auch für dasselbe Produkt, gehört die Verlängerung im Menü unter „Einen Vertragswechsel in diesem Jahr erfassen“: Ein unter „Einstellungen bearbeiten“ geändertes Datum ändert auch den Preis der Monate davor.",
         "data": {
           "contract": "Vertrag",
           "contract_start_date": "Vertragsbeginn"
         },
         "data_description": {
-          "contract_start_date": "Der erste Liefertag, wie auf Ihrer Rechnung."
+          "contract_start_date": "Der erste Liefertag, wie auf Ihrer Rechnung. Bei einem am 1. Januar dieses Jahres oder früher verlängerten Vertrag der erste Tag der letzten Verlängerung."
         },
         "sections": {
           "advanced": {
@@ -293,7 +293,7 @@
       },
       "switch": {
         "title": "Einen Vertragswechsel erfassen",
-        "description": "Geben Sie den ersten Liefertag des neuen Vertrags ein. Die aktuellen Einstellungen bleiben als früherer Vertrag bis zum Vortag erhalten, nach den Karten seines Lieferanten berechnet, und die nächsten Schritte richten den neuen Vertrag ein.",
+        "description": "Geben Sie den ersten Liefertag des neuen Vertrags ein. Eine Verlängerung ist ein neuer Vertrag, auch für dasselbe Produkt. Die aktuellen Einstellungen bleiben als früherer Vertrag bis zum Vortag erhalten, nach den Karten seines Lieferanten berechnet, und die nächsten Schritte richten den neuen Vertrag ein.",
         "data": {
           "switch_date": "Erster Tag des neuen Vertrags"
         }

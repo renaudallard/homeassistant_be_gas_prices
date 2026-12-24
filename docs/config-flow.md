@@ -74,6 +74,8 @@ moves the statistics to the new id.
   current settings become an earlier contract ending the day before
   (`contract_periods.record_switch`) and the supplier steps set up the new
   one, without the old contract's tariff card date, end date or typed figures.
+  A renewal is recorded the same way, for the same product too: under *Edit
+  settings* a new date reprices the months before it.
   The date must be after 1 January, the current contract's start and the
   last recorded change, so the contract it closes supplied a day of the
   year, and not in the future.

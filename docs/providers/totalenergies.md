@@ -61,9 +61,9 @@ myComfort Fixe, myComfort Smart and Smart Fixe) applies to the contracts signed 
 those renewed three months later: "Ces conditions sont applicables aux
 nouveaux contrats pour une durée d'un an établis en octobre 2026 et aux
 contrats renouvelés en janvier 2027". The myEssential contracts are open
-ended and never renew. A renewal is therefore priced on its card only when
-the entry sets a tariff card date in that earlier month; the form and the
-README say so. Nothing in the entry tells a renewal from a new contract: a
+ended and never renew. A renewal, recorded as a change of contract, is
+therefore priced on its card only when the entry sets a tariff card date in
+that earlier month; the form and the README say so. Nothing in the entry tells a renewal from a new contract: a
 July 2026 renewal of myComfort Fixe in Flanders left on its start month
 bills July's 5,93 c€/kWh instead of April's 8,00.
 

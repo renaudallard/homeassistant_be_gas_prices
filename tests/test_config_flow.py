@@ -93,7 +93,7 @@ from custom_components.be_gas_prices.const import (
     SUPPLIER_CUSTOM,
     SUPPLIER_SOCIAL,
 )
-from custom_components.be_gas_prices.contract_periods import record_switch
+from custom_components.be_gas_prices.contract_periods import record_switch, signing_day
 from custom_components.be_gas_prices.daily_ranking import DailyRanking
 from custom_components.be_gas_prices.providers import EXTRACTORS, engie
 from tests import energyvision_left_brussels, fixture_text
@@ -1829,6 +1829,43 @@ async def test_options_switch_keeps_the_earlier_contract(hass: HomeAssistant) ->
     assert entry.data[CONF_CONTRACT] == "engie_easy_fixed"
     assert entry.data[CONF_CONTRACT_START_DATE] == "2026-06-01"
     assert entry.title == "Engie Easy Fixe"
+
+
+@pytest.mark.freeze_time("2026-09-15 12:00:00+02:00")
+async def test_a_renewal_of_the_same_product_is_recorded_as_a_switch(hass: HomeAssistant) -> None:
+    """As the form and the README say: the months before the renewal stay on
+    the card the contract had, those after it are on the renewal's."""
+    entry = _entry(hass)
+    hass.config_entries.async_update_entry(
+        entry,
+        data={
+            **entry.data,
+            CONF_CONTRACT_START_DATE: "2025-06-01",
+            CONF_TARIFF_CARD_DATE: "2025-05-12",
+        },
+    )
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    flow_id = result["flow_id"]
+    for answer in (
+        {"next_step_id": "switch"},
+        {CONF_SWITCH_DATE: "2026-06-01"},
+        {CONF_SUPPLIER: "engie"},
+        {
+            CONF_CONTRACT: "engie_flow",
+            CONF_CONTRACT_START_DATE: "2026-06-01",
+            "advanced": {CONF_TARIFF_CARD_DATE: "2026-03-10"},
+        },
+        {CONF_DSO: DSO_ORES},
+    ):
+        result = await hass.config_entries.options.async_configure(flow_id, answer)
+    result = await _household_options(hass, flow_id)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    [before] = entry.data[CONF_PREVIOUS_CONTRACTS]
+    assert (before[CONF_CONTRACT], before["until"]) == ("engie_flow", "2026-05-31")
+    assert signing_day(before) == date(2025, 5, 12)
+    assert entry.data[CONF_CONTRACT] == "engie_flow"
+    assert entry.data[CONF_CONTRACT_START_DATE] == "2026-06-01"
+    assert signing_day(entry.data) == date(2026, 3, 10)
 
 
 @pytest.mark.freeze_time("2026-09-15 12:00:00+02:00")

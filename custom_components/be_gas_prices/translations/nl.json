@@ -32,13 +32,13 @@
       },
       "contract": {
         "title": "Contract",
-        "description": "Kies je product. De startdatum is optioneel: voor een vast of geïndexeerd contract geeft de tariefkaart die gold op de dag waarop de levering begon de prijs die je betaalt. Heb je getekend op een andere kaart, die van een eerdere maand of een die binnen de maand opnieuw werd uitgegeven (de vaste kaart van Elegant, de vaste kaarten van Bolt en OCTA+ van maart 2026, die van Mega van maart en april 2026, de variabele kaarten van Bolt van juni 2026, die van EnergyVision van 2 maart en 10 november 2026), vul dan de dag van je handtekening in onder Geavanceerd. Een product met † wordt niet meer verkocht: kies het alleen als je contract er nog op loopt. Het wordt dan berekend op zijn laatste tariefkaart, of, met een startdatum, op de kaart van je contract.",
+        "description": "Kies je product. De startdatum is optioneel: voor een vast of geïndexeerd contract geeft de tariefkaart die gold op de dag waarop de levering begon de prijs die je betaalt. Heb je getekend op een andere kaart, die van een eerdere maand of een die binnen de maand opnieuw werd uitgegeven (de vaste kaart van Elegant, de vaste kaarten van Bolt en OCTA+ van maart 2026, die van Mega van maart en april 2026, de variabele kaarten van Bolt van juni 2026, die van EnergyVision van 2 maart en 10 november 2026), vul dan de dag van je handtekening in onder Geavanceerd. Een product met † wordt niet meer verkocht: kies het alleen als je contract er nog op loopt. Het wordt dan berekend op zijn laatste tariefkaart, of, met een startdatum, op de kaart van je contract. Ben je na 1 januari van dit jaar van contract gewisseld of werd het na die dag verlengd, stel dan het vorige contract in en leg daarna de wissel vast via \"Configureer\": de maanden ervoor worden berekend op de kaart die je had.",
         "data": {
           "contract": "Contract",
           "contract_start_date": "Startdatum contract"
         },
         "data_description": {
-          "contract_start_date": "De eerste dag van levering, zoals op je factuur."
+          "contract_start_date": "De eerste dag van levering, zoals op je factuur. Voor een contract dat op 1 januari van dit jaar of eerder verlengd werd, de eerste dag van de laatste verlenging."
         },
         "sections": {
           "advanced": {
@@ -182,13 +182,13 @@
       },
       "contract": {
         "title": "Contract",
-        "description": "Kies je product. De startdatum is optioneel: voor een vast of geïndexeerd contract geeft de tariefkaart die gold op de dag waarop de levering begon de prijs die je betaalt. Heb je getekend op een andere kaart, die van een eerdere maand of een die binnen de maand opnieuw werd uitgegeven (de vaste kaart van Elegant, de vaste kaarten van Bolt en OCTA+ van maart 2026, die van Mega van maart en april 2026, de variabele kaarten van Bolt van juni 2026, die van EnergyVision van 2 maart en 10 november 2026), vul dan de dag van je handtekening in onder Geavanceerd. Een product met † wordt niet meer verkocht: kies het alleen als je contract er nog op loopt. Het wordt dan berekend op zijn laatste tariefkaart, of, met een startdatum, op de kaart van je contract. Kies je een ander product, dan vallen de datums en bedragen van je huidige product weg, tenzij je ze wijzigt.",
+        "description": "Kies je product. De startdatum is optioneel: voor een vast of geïndexeerd contract geeft de tariefkaart die gold op de dag waarop de levering begon de prijs die je betaalt. Heb je getekend op een andere kaart, die van een eerdere maand of een die binnen de maand opnieuw werd uitgegeven (de vaste kaart van Elegant, de vaste kaarten van Bolt en OCTA+ van maart 2026, die van Mega van maart en april 2026, de variabele kaarten van Bolt van juni 2026, die van EnergyVision van 2 maart en 10 november 2026), vul dan de dag van je handtekening in onder Geavanceerd. Een product met † wordt niet meer verkocht: kies het alleen als je contract er nog op loopt. Het wordt dan berekend op zijn laatste tariefkaart, of, met een startdatum, op de kaart van je contract. Kies je een ander product, dan vallen de datums en bedragen van je huidige product weg, tenzij je ze wijzigt. Werd je contract na 1 januari van dit jaar verlengd, ook voor hetzelfde product, leg de verlenging dan in het menu vast via \"Een contractwissel van dit jaar vastleggen\": een datum die je wijzigt via \"Instellingen wijzigen\", verandert ook de prijs van de maanden ervoor.",
         "data": {
           "contract": "Contract",
           "contract_start_date": "Startdatum contract"
         },
         "data_description": {
-          "contract_start_date": "De eerste dag van levering, zoals op je factuur."
+          "contract_start_date": "De eerste dag van levering, zoals op je factuur. Voor een contract dat op 1 januari van dit jaar of eerder verlengd werd, de eerste dag van de laatste verlenging."
         },
         "sections": {
           "advanced": {
@@ -293,7 +293,7 @@
       },
       "switch": {
         "title": "Een contractwissel vastleggen",
-        "description": "Geef de eerste dag waarop het nieuwe contract leverde. De huidige instellingen blijven bewaard als het vorige contract tot de dag ervoor, berekend volgens de kaarten van die leverancier, en de volgende stappen stellen het nieuwe contract in.",
+        "description": "Geef de eerste dag waarop het nieuwe contract leverde. Een verlenging is een nieuw contract, ook voor hetzelfde product. De huidige instellingen blijven bewaard als het vorige contract tot de dag ervoor, berekend volgens de kaarten van die leverancier, en de volgende stappen stellen het nieuwe contract in.",
         "data": {
           "switch_date": "Eerste dag van het nieuwe contract"
         }

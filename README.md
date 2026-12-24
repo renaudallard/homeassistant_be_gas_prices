@@ -132,7 +132,9 @@ this integration prices like any other.
 - **Changed contract during the year?** Record the switch and each contract is
   billed on its own supplier's cards for its own days. A contract that
   counted the year from its start still opens the year there. A switch
-  recorded on the wrong day can be removed and recorded again.
+  recorded on the wrong day can be removed and recorded again. A renewal is
+  recorded the same way, even for the same product: it has a card of its own,
+  and the months before it stay on the card you had.
 - **Price history backfill**: the price sensors' statistics are filled back to
   1 January the first time an entry runs in a year, or to the contract start
   when the year counts from it, or to a change of contract recorded this
@@ -419,7 +421,8 @@ runtime dependencies; Home Assistant installs them from the manifest.
    March 2026, Mega's of March and April 2026, Bolt's variable cards of June
    2026, EnergyVision's of 2 March and 10 November 2026), not a day to come (a
    TotalEnergies renewal is priced on the card of three months before it, so
-   give a day of that month), the **end date** for a renewal reminder,
+   give a day of that month once the renewal is recorded as a change of
+   contract), the **end date** for a renewal reminder,
    counting this year's cost from the contract start, and a switch to type
    the figures of your contract when they differ from the card or the card
    cannot be reached. With a date set, a switch there removes the start,
@@ -481,6 +484,15 @@ change of contract this year, or remove the last one recorded this year,
 which makes the contract left the current one again (the household's
 settings stay; an end date it had is entered again in the settings), or
 name an Eneco bill to check.
+
+When your contract is renewed, record it with *Record a change of contract
+this year*, on the first day of the renewal, even if the product stays the
+same. A year without a change recorded is billed on one contract, so new
+dates or figures under *Edit settings* price the months before the renewal
+on the new card too. A contract renewed or changed on 1 January is set there
+all the same, since no change can be recorded on that day. An entry installed
+after a change later in the year is set up with the contract you had, then the
+change is recorded.
 
 ## Checking an Eneco bill
 

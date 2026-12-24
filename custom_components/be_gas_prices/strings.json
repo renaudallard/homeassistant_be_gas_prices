@@ -32,13 +32,13 @@
       },
       "contract": {
         "title": "Contract",
-        "description": "Pick your product. The start date is optional: for a fixed or indexed contract, the price card in force the day supply started gives the price you pay. If you signed on another card, an earlier month's or one reissued within its month (Elegant's fixed card, Bolt's and OCTA+'s fixed cards of March 2026, Mega's of March and April 2026, Bolt's variable cards of June 2026, EnergyVision's of 2 March and 10 November 2026), set the day you signed under Advanced. A product marked † is no longer sold: pick it only if your contract still runs on it. It is then priced on its last card, or, with a start date, on the card of your contract.",
+        "description": "Pick your product. The start date is optional: for a fixed or indexed contract, the price card in force the day supply started gives the price you pay. If you signed on another card, an earlier month's or one reissued within its month (Elegant's fixed card, Bolt's and OCTA+'s fixed cards of March 2026, Mega's of March and April 2026, Bolt's variable cards of June 2026, EnergyVision's of 2 March and 10 November 2026), set the day you signed under Advanced. A product marked † is no longer sold: pick it only if your contract still runs on it. It is then priced on its last card, or, with a start date, on the card of your contract. If you changed contract after 1 January of this year, or it was renewed after that day, set up the one you had before, then record the change under \"Configure\": the months before it are billed on the card you had.",
         "data": {
           "contract": "Contract",
           "contract_start_date": "Contract start date"
         },
         "data_description": {
-          "contract_start_date": "The first day of supply, as on your bill."
+          "contract_start_date": "The first day of supply, as on your bill. For a contract renewed on 1 January of this year or before, the first day of its last renewal."
         },
         "sections": {
           "advanced": {
@@ -182,13 +182,13 @@
       },
       "contract": {
         "title": "Contract",
-        "description": "Pick your product. The start date is optional: for a fixed or indexed contract, the price card in force the day supply started gives the price you pay. If you signed on another card, an earlier month's or one reissued within its month (Elegant's fixed card, Bolt's and OCTA+'s fixed cards of March 2026, Mega's of March and April 2026, Bolt's variable cards of June 2026, EnergyVision's of 2 March and 10 November 2026), set the day you signed under Advanced. A product marked † is no longer sold: pick it only if your contract still runs on it. It is then priced on its last card, or, with a start date, on the card of your contract. Picking another product leaves out the dates and figures held for the one you have now, unless you change them.",
+        "description": "Pick your product. The start date is optional: for a fixed or indexed contract, the price card in force the day supply started gives the price you pay. If you signed on another card, an earlier month's or one reissued within its month (Elegant's fixed card, Bolt's and OCTA+'s fixed cards of March 2026, Mega's of March and April 2026, Bolt's variable cards of June 2026, EnergyVision's of 2 March and 10 November 2026), set the day you signed under Advanced. A product marked † is no longer sold: pick it only if your contract still runs on it. It is then priced on its last card, or, with a start date, on the card of your contract. Picking another product leaves out the dates and figures held for the one you have now, unless you change them. If your contract was renewed after 1 January of this year, even for the same product, the renewal goes under \"Record a change of contract this year\" in the menu: a date changed under \"Edit settings\" reprices the months before it too.",
         "data": {
           "contract": "Contract",
           "contract_start_date": "Contract start date"
         },
         "data_description": {
-          "contract_start_date": "The first day of supply, as on your bill."
+          "contract_start_date": "The first day of supply, as on your bill. For a contract renewed on 1 January of this year or before, the first day of its last renewal."
         },
         "sections": {
           "advanced": {
@@ -293,7 +293,7 @@
       },
       "switch": {
         "title": "Record a change of contract",
-        "description": "Enter the first day the new contract supplied. The current settings are kept as the earlier contract up to the day before, billed on their own supplier's cards, and the next steps set up the new contract.",
+        "description": "Enter the first day the new contract supplied. A renewal is a new contract, even for the same product. The current settings are kept as the earlier contract up to the day before, billed on their own supplier's cards, and the next steps set up the new contract.",
         "data": {
           "switch_date": "First day of the new contract"
         }
