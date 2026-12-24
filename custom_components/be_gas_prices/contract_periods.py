@@ -118,26 +118,29 @@ def parse_date(value: Any) -> date | None:
         return None
 
 
-def signing_month(data: Mapping[str, Any]) -> str | None:
-    """The month of the card a contract was signed on, if its settings say:
-    the tariff card month, else the month the contract started."""
-    signed = parse_date(data.get(CONF_TARIFF_CARD_DATE)) or parse_date(
+def signing_day(data: Mapping[str, Any]) -> date | None:
+    """The day whose card a contract was signed on, if its settings say: the
+    tariff card date, else the day the contract started."""
+    return parse_date(data.get(CONF_TARIFF_CARD_DATE)) or parse_date(
         data.get(CONF_CONTRACT_START_DATE)
     )
-    return None if signed is None else month_key(signed)
+
+
+def signing_month(data: Mapping[str, Any]) -> str | None:
+    """The month of the card a contract was signed on (:func:`signing_day`)."""
+    day = signing_day(data)
+    return None if day is None else month_key(day)
 
 
 def signing_keys(data: Mapping[str, Any], extractor: SupplierExtractor) -> list[str]:
     """Where the card a contract was signed on is kept in the month card
-    cache, the most precise first: the day the household signed, for a
-    supplier that reissues its card within a month, then the month."""
-    month = signing_month(data)
-    if month is None:
+    cache, the most precise first: :func:`signing_day`, for a supplier that
+    reissues its card within a month, then the month."""
+    day = signing_day(data)
+    if day is None:
         return []
-    day = parse_date(data.get(CONF_TARIFF_CARD_DATE))
-    if day is not None and extractor.fetch_on_day is not None:
-        return [day.isoformat(), month]
-    return [month]
+    month = month_key(day)
+    return [month] if extractor.fetch_on_day is None else [day.isoformat(), month]
 
 
 def signing_keys_due(
@@ -623,8 +626,8 @@ class PeriodBilling:
             if extractor.id not in tables:
                 tables[extractor.id] = await self._table(session, extractor, today)
             table = tables[extractor.id]
-            # The card of the day signed, where the supplier reissues within
-            # a month and it is held, else the signing month's.
+            # The signing day's card, where the supplier reissues within a
+            # month and it is held, else the signing month's.
             signed = month_card(keys[0]) if len(keys) > 1 else None
             if signed is None and signing is not None:
                 if signing < current:

@@ -279,9 +279,10 @@ the layout reader is used here too. Index name: `ZTP-RLP-M`.
   - `fetch_for_month` reads the newest upload made by the month's last
     day, which is what the listing showed, and `fetch` read, while the
     month ran; an upload made after the month is none of its cards.
-  - `fetch_on_day` reads the newest upload made by the day signed, the
-    tariff card date, and the earliest upload of all where every one came
-    later (a card published after its month began).
+  - `fetch_on_day` reads the newest upload made by the day signed (the
+    tariff card date, else the contract start date), and the earliest upload
+    of all where every one came later (a card published after its month
+    began).
   - An upload that names another month, or answers 404 or 410 since it
     was listed, leaves the one before it. One that does not read or parse,
     a web page served in its place included, is not taken for an older

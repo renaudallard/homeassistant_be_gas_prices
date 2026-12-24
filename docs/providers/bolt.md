@@ -293,8 +293,8 @@ The cards say gas is supplied only with Bolt's electricity contract
 - March 2026 has two fixed cards each: `fix_res_ng_fr_202603.pdf` for
   "01/03/2026-13/03/2026" (4,57 c€/kWh) and `fix_res_ng_fr_202603_2.pdf` for
   "14/03/2026 - 31/03/2026" (6,42), and Plenty Fixe's the same. The month is
-  the second, the card in force on its last day; `fetch_on_day` gives a
-  household that names the day it signed the card in force that day, reading
+  the second, the card in force on its last day; `fetch_on_day` gives the card
+  in force on the day a household signed, or its supply started, reading
   on to the "_2" card when the day is not among the first's (`_older_span`).
   No other month from November 2025 to November 2026 answers for "_2". A
   reissue that named no days would leave both readings on the month's first
@@ -345,8 +345,8 @@ The cards say gas is supplied only with Bolt's electricity contract
 - Two versions can name one month: version 11 (uploaded 4 June 2026,
   "TTF * 1,0302 + 9,013") and version 12 (22 June, "TTF * 1,09 + 10,90")
   are both titled June 2026. The month's card is the newest, version 12;
-  `fetch_on_day` gives a household that names the day it signed the version
-  uploaded by that day in Belgium (its Last-Modified), the earliest where
+  `fetch_on_day` gives the version uploaded by the day a household signed, or
+  its supply started, in Belgium (its Last-Modified), the earliest where
   every one came later: version 11 from 1 to 21 June. In Flanders, where
   version 12 is not read, June to August fall back like any other month
   without a card, and the household can type its factor and base instead.
@@ -361,7 +361,8 @@ The cards say gas is supplied only with Bolt's electricity contract
   would price a signing of the first month on the version before it, and
   nothing Bolt serves tells the two cases apart. The card archive's row of
   the month, which an entry reading the archive asks first, is the version
-  that was in force.
+  that was in force. The card of a day a contract was signed, or its supply
+  started, is asked of Bolt alone, so 20 November 2026 takes version 13.
 
 ## Tests
 

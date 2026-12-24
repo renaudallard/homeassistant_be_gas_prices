@@ -181,7 +181,7 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
   endpoint also still serves the first March cards under the plain names,
   5,50 and 6,46 c€/kWh with the same fees, but the listing does not name
   them, so the month is the revision. `fetch_on_day` gives a household that
-  names the day it signed before the 16th the card under the plain name
+  signed, or whose supply started, before the 16th the card under the plain name
   (`_read_on`, the revision's day off its title).
 - Products listed since 2023-01 (WL and VL alike): CLEAR and ECOCLEAR
   (2023-01 to 2025-12), FIXED and ECOFIXED (from 2023-07), SMARTVARIABLE

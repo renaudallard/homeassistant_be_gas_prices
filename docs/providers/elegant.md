@@ -113,12 +113,12 @@ so a one-year contract signed on the 21st costs about 410 EUR a year more at
 17 MWh than the 1st's card says. Elegant's archive gives a month's card as
 the one in force on the 1st, while `fetch` reads whatever the listing links
 today; the project's card archive, asked first, keeps one card a month, the
-last it captured. The signing card of an entry that names the day it signed
-(the tariff card date) is the one in force that day, asked of Elegant's
-archive once the day is past and kept in the month card cache under the
-day (`contract_periods.signing_keys`). Without that day, or where Elegant
-has no offer that day, the month's card stands: in a month with reissues,
-the card archive's last capture. The current product keys start on
+last it captured. The signing card of an entry is the one in force on the day
+it names (`contract_periods.signing_day`: the tariff card date, else the
+contract start date), asked of Elegant's archive once the day is past and kept
+in the month card cache under the day (`contract_periods.signing_keys`). Where
+Elegant has no offer that day, the month's card stands: in a month with
+reissues, the card archive's last capture. The current product keys start on
 8 November 2025 (`FlexGas_20251108`, `ComfortFlexGas_20251108`,
 `ZekerVastGas_20251108`), so December 2025 is the first month read. Before
 that the offers are other products (`BEGreenFlexGas`, `BEComfortFlexGas`,

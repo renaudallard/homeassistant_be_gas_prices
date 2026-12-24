@@ -96,8 +96,12 @@ def _coordinator(data: dict[str, Any], rows: dict[str, Any], *, on_day: bool = T
     ],
     ids=["day failed", "no day card", "day held"],
 )
-def test_a_signing_day_that_failed_is_named(rows: dict[str, Any], named: str | None) -> None:
-    data = {CONF_TARIFF_CARD_DATE: "2026-05-12"}
+@pytest.mark.parametrize("field", [CONF_TARIFF_CARD_DATE, CONF_CONTRACT_START_DATE])
+def test_a_signing_day_that_failed_is_named(
+    field: str, rows: dict[str, Any], named: str | None
+) -> None:
+    """The day signed, or the one supply started where it is the only one."""
+    data = {field: "2026-05-12"}
     assert bill_cost.signing_month_not_read(_coordinator(data, rows), _DUE) == named
 
 

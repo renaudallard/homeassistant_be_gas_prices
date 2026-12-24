@@ -3993,12 +3993,21 @@ async def test_the_network_table_travels_through_a_sheet_entry_s_store(
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+@pytest.mark.parametrize(
+    ("dates", "day"),
+    [
+        ({CONF_TARIFF_CARD_DATE: "2026-03-21"}, date(2026, 3, 21)),
+        ({}, date(2026, 4, 1)),
+    ],
+    ids=["signed", "started"],
+)
 async def test_a_card_reissued_within_its_month_prices_the_day_signed(
-    hass: HomeAssistant, fetch: AsyncMock
+    hass: HomeAssistant, fetch: AsyncMock, dates: dict[str, str], day: date
 ) -> None:
     """A supplier that reissues its fixed card within a month is asked for
-    the card of the day the household signed, kept beside the month's, and
-    the contract is priced on it."""
+    the card of the day the household signed, or of the day supply started
+    where it names no other, kept beside the month's, and the contract is
+    priced on it."""
     asked: list[date] = []
 
     async def on_day(_session: Any, _contract: str, _region: str, day: date) -> Any:
@@ -4013,14 +4022,14 @@ async def test_a_card_reissued_within_its_month_prices_the_day_signed(
         **DATA,
         CONF_CONTRACT: "engie_easy_fixed",
         CONF_CONTRACT_START_DATE: "2026-04-01",
-        CONF_TARIFF_CARD_DATE: "2026-03-21",
+        **dates,
     }
     with patch.dict(providers.EXTRACTORS, {"engie": stub}):
         entry = await _setup(hass, data)
         await hass.async_block_till_done(wait_background_tasks=True)
     coordinator = entry.runtime_data
-    assert asked == [date(2026, 3, 21)]
-    assert "2026-03-21" in coordinator._months_needed(date(2026, 9, 15))
+    assert asked == [day]
+    assert day.isoformat() in coordinator._months_needed(date(2026, 9, 15))
     assert coordinator._energy_for(fetch.return_value, VAT_RATE_REDUCED).price == pytest.approx(
         0.0754
     )

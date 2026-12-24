@@ -327,8 +327,8 @@ def _reissued(base: SupplierSnapshot, day: date) -> SupplierSnapshot:
 @pytest.mark.freeze_time("2026-09-30 12:00:00+02:00")
 async def test_a_contract_signed_on_a_reissue_is_billed_on_that_day_s_card() -> None:
     """A supplier reissuing its fixed card within a month bills a contract
-    on the card of the day it was signed, where the entry names that day;
-    with the start date alone, on the month's card, here the 1st's."""
+    on the card in force the day it was signed, or, with the start date
+    alone, the day supply started: not on the month's card, here the 1st's."""
     base = _flow_card()
 
     async def fetch_for_month(_s: object, _c: str, _r: str, first: date) -> SupplierSnapshot:
@@ -345,8 +345,8 @@ async def test_a_contract_signed_on_a_reissue_is_billed_on_that_day_s_card() -> 
         fetch_index=None,
     )
     kwh_days = {date(2026, 1, 1) + timedelta(days=day): 10.0 for day in range(273)}
-    fixed = {**ENTRY, CONF_CONTRACT: "engie_easy_fixed", CONF_CONTRACT_START_DATE: "2026-03-25"}
-    for signed, price in ((None, 0.0511), ("2026-03-21", 0.0754), ("2026-03-10", 0.0561)):
+    fixed = {**ENTRY, CONF_CONTRACT: "engie_easy_fixed", CONF_CONTRACT_START_DATE: "2026-03-12"}
+    for signed, price in ((None, 0.0561), ("2026-03-21", 0.0754), ("2026-03-02", 0.0511)):
         data = fixed if signed is None else {**fixed, CONF_TARIFF_CARD_DATE: signed}
         with patch.dict(providers.EXTRACTORS, {"engie": stub}):
             [earlier], missing = await PeriodBilling(MonthCardCache()).bill(

@@ -60,11 +60,11 @@ moves (March 2026 has offers dated the 1st, the 6th and the 21st, 5,11, 5,61
 and 7,54 c EUR/kWh, titled "Zeker & Vast", "Zeker & Vast 06/03/2026" and
 "Zeker & Vast 21.03.26"). Elegant's archive gives a month's card as the one
 in force on its first day, and the card archive its last capture of the
-month; a household that names the day it signed is billed on the card in
-force that day (``fetch_on_day``). The current product keys start on
-8 November 2025, so December 2025 is the first month read; before that the
-offers carry other product keys (BEGreenFlexGas and the like) and a combined
-electricity and gas card, which this does not read.
+month; a household that names the day it signed, or the day supply started,
+is billed on the card in force that day (``fetch_on_day``). The current
+product keys start on 8 November 2025, so December 2025 is the first month
+read; before that the offers carry other product keys (BEGreenFlexGas and the
+like) and a combined electricity and gas card, which this does not read.
 
 The index values come from the same site's ``energyExchanges`` tRPC calls
 behind elegant.be/indexatie, the page the card refers to: one row per

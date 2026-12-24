@@ -104,33 +104,31 @@ this integration prices like any other.
   billed on its own card: the project's card archive where it holds the
   month, the supplier's archive otherwise.
 - **Rolling year cost** and a **projected year-end cost**.
-- **Signing-cohort pricing**: set a contract start date and the card of the
-  month supply started prices a fixed or indexed contract (or that of the
-  tariff card date, when you signed on another month's card), or type the
-  figures of your contract. A variable price is the supplier's for each
-  month. Elegant reissues its Zeker & Vast card within a month (three cards
-  in March 2026): there the tariff card date picks the card in force that
-  day; without one, the month's card is the last one the card archive
-  captured. Bolt's and OCTA+'s fixed cards changed in the middle
-  of March 2026, and the tariff card date picks the card there too: Bolt
-  Fixe and Plenty Fixe 4,57 c€/kWh up to 13 March and 6,42 from the 14th,
-  OCTA+ Fixed 5,50 up to 15 March and 6,39 from the 16th, Eco Fixed 6,46
-  and 7,43. Without a day, March is the second card of each: the one in
-  force when the month ended. Mega's fixed cards changed twice within a
-  month, on 6 March and, but for Zen Fixed, on 22 April 2026 (Smart Fixed
-  5,02 c€/kWh, then 5,73, and 7,60, then 6,59), and are picked the same
-  way. EnergyVision uploaded its one-year fixed card of November 2026
-  again on the 10th: 9,95 c€/kWh up to 9 November and 9,20 from the 10th,
-  and of March 2026 on the 2nd: 4,35 in Flanders and 3,94 in Wallonia on
-  the 1st, 4,77 from the 2nd. The tariff card date picks the upload made
-  by that day; without one, a month is priced on the last upload made
-  within it, of the card's latest version where EnergyVision numbered a
-  second one. For the products EnergyVision's listing shows,
-  those later versions are found the way the listing finds them, through
-  its document index, so one put up under a name carrying the day it is
-  sold from is read from that day, once it is up. An entry with one of these
-  suppliers whose tariff card date is any day of its month, as the form once
-  asked, is priced on that day's card, so set the day you signed.
+- **Signing-cohort pricing**: set a contract start date and the card in force
+  the day supply started prices a fixed or indexed contract (or that of the
+  tariff card date, when you signed on another card), or type the figures of
+  your contract. A variable price is the supplier's for each month. Where a
+  supplier reissued a card within its month, the day picks which one: the
+  tariff card date, else the start date. Elegant reissues its Zeker & Vast
+  card whenever its price moves (three cards in March 2026). Bolt's and
+  OCTA+'s fixed cards changed in the middle of March 2026: Bolt Fixe and
+  Plenty Fixe 4,57 c€/kWh up to 13 March and 6,42 from the 14th, OCTA+ Fixed
+  5,50 up to 15 March and 6,39 from the 16th, Eco Fixed 6,46 and 7,43. Mega's
+  fixed cards changed twice within a month, on 6 March and, but for Zen
+  Fixed, on 22 April 2026 (Smart Fixed 5,02 c€/kWh, then 5,73, and 7,60, then
+  6,59). EnergyVision uploaded its one-year fixed card of November 2026 again
+  on the 10th: 9,95 c€/kWh up to 9 November and 9,20 from the 10th, and of
+  March 2026 on the 2nd: 4,35 in Flanders and 3,94 in Wallonia on the 1st,
+  4,77 from the 2nd. A month billed on its own card takes the last one issued
+  in it, of the card's latest version where EnergyVision numbered a second
+  one; for Elegant the last one the card archive captured, or the card of the
+  1st for a month before October 2026 or with the archive off. For the products
+  EnergyVision's listing shows, those later versions are found the way the
+  listing finds them, through its document index, so one put up under a name
+  carrying the day it is sold from is read from that day, once it is up. If
+  you signed after supply began, as after a move, set the day you signed. An
+  entry with one of these suppliers whose tariff card date is any day of its
+  month, as the form once asked, is priced on that day's card.
 - **Changed contract during the year?** Record the switch and each contract is
   billed on its own supplier's cards for its own days. A contract that
   counted the year from its start still opens the year there. A switch
@@ -411,14 +409,14 @@ runtime dependencies; Home Assistant installs them from the manifest.
 1. **Postcode**: resolves the region and your gas network operator. Leave it
    blank to pick both yourself. A postcode with no gas network is refused.
 2. **Supplier** and **contract**, with an optional **contract start date**:
-   it prices a fixed or indexed contract on the card of the month supply
+   it prices a fixed or indexed contract on the card in force the day supply
    started, and can be neither in the future nor before a change of contract
    recorded on the entry. The folded **Advanced** section holds what most
    households leave alone: a **tariff card date**, the day you signed, when
-   you signed on another month's card or on a card reissued within its month
-   (Elegant's fixed card, Bolt's and OCTA+'s fixed cards of March 2026,
-   Mega's of March and April 2026, Bolt's variable cards of June 2026,
-   EnergyVision's of 2 March and 10 November 2026), not a day to come (a
+   another card was in force that day: another month's, or one of a month
+   with several (Elegant's fixed card, Bolt's and OCTA+'s fixed cards of
+   March 2026, Mega's of March and April 2026, Bolt's variable cards of June
+   2026, EnergyVision's of 2 March and 10 November 2026), not a day to come (a
    TotalEnergies renewal is priced on the card of three months before it, so
    give a day of that month), the **end date** for a renewal reminder,
    counting this year's cost from the contract start, and a switch to type
@@ -593,7 +591,7 @@ until one is read, and the transport and the Brussels levy stay the card's.
 The `contract_withdrawn` Repairs card suggests recording the change of
 contract once the supplier moves you. The setup still lists it, marked †, for
 a household whose contract runs on it, and with a contract start date it is
-priced on the card of the month signed. Where a Repairs card quotes the error
+priced on the card in force that day. Where a Repairs card quotes the error
 of the last fetch, it is shown as plain text: whatever a supplier's server
 answered cannot turn into a link or an image there.
 
@@ -630,10 +628,11 @@ Every hour, each entry runs one refresh:
   waits six hours; a sheet published that gives no network is logged as a
   warning naming its year and the earlier one standing in.
 - **Past months' cards**, once each: a month read is kept for good, one no
-  archive holds is asked again a day later. The card of the day you signed
-  is asked again at the next hourly tick where its supplier's site did not
-  answer or served a page in its place. Mega's site answers with a page for
-  every card it does not have, so there a page waits a day as well.
+  archive holds is asked again a day later. The card of the day you signed,
+  or of the day supply started, is asked again at the next hourly tick where
+  its supplier's site did not answer or served a page in its place. Mega's
+  site answers with a page for every card it does not have, so there a page
+  waits a day as well.
 - **The card archive's VAT and law tables**, once a day each, for an entry
   with the card archive option on, and its network table too where a
   contract of the year takes its network from a sheet; a failure keeps what

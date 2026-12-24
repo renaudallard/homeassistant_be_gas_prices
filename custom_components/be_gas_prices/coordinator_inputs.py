@@ -297,8 +297,8 @@ class _InputsMixin:
 
     def _signing_card(self) -> SupplierSnapshot | None:
         """The card the contract was signed on, when the entry names a
-        signing month the archive can serve: the one of the day signed where
-        the supplier reissues within a month and serves it."""
+        signing month the archive can serve: the signing day's where the
+        supplier reissues within a month and serves it."""
         keys = signing_keys(self._data, self.extractor)
         signed = self._month_card(keys[0]) if len(keys) > 1 else None
         if signed is None and keys:
