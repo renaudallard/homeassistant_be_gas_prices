@@ -39,15 +39,18 @@ import pytest
 from custom_components.be_gas_prices import bill_cost
 from custom_components.be_gas_prices.bill_check import ENERGY, SUPPLIER_FEE
 from custom_components.be_gas_prices.const import (
+    CONF_CONTRACT,
     CONF_CONTRACT_START_DATE,
     CONF_MANUAL_BASE,
     CONF_MANUAL_FACTOR,
     CONF_MANUAL_FEE,
     CONF_MANUAL_PRICE,
+    CONF_REGION,
     CONF_TARIFF_CARD_DATE,
     REGION_WALLONIA,
     SUPPLIER_CUSTOM,
 )
+from custom_components.be_gas_prices.contract_periods import signing_keys
 from custom_components.be_gas_prices.month_cards import MonthCard, MonthCardCache
 from custom_components.be_gas_prices.providers import engie
 from custom_components.be_gas_prices.providers._rates import Contract
@@ -106,6 +109,29 @@ def test_a_signing_day_that_failed_is_named(
     """The day signed, or the one supply started where it is the only one."""
     data = {field: "2026-05-12"}
     assert bill_cost.signing_month_not_read(_coordinator(data, rows), _DUE) == named
+
+
+def test_a_contract_supplied_after_the_last_one_was_sold_is_on_the_last_card() -> None:
+    """Withdrawn on 10 May and supplied from 20 June: no card was in force
+    that day. It was asked for daily all the same, and named as not read
+    where that failed, though the last card priced the contract."""
+    data = {
+        CONF_CONTRACT: "engie_flow",
+        CONF_REGION: REGION_WALLONIA,
+        CONF_CONTRACT_START_DATE: "2026-06-20",
+    }
+    coordinator = _coordinator(data, {"2026-05": _HELD})
+    flow = Contract(id="engie_flow", label="", kind="indexed", withdrawn=date(2026, 5, 10))
+    sold = replace(coordinator.extractor, contracts=(flow,))
+    assert signing_keys(data, coordinator.extractor) == ["2026-06-20", "2026-06"]
+    assert signing_keys(data, sold) == ["2026-05"]
+    # Supplied while it was sold still: that day's card.
+    assert signing_keys({**data, CONF_CONTRACT_START_DATE: "2026-05-09"}, sold) == [
+        "2026-05-09",
+        "2026-05",
+    ]
+    coordinator.extractor = sold
+    assert bill_cost.signing_month_not_read(coordinator, _DUE) is None
 
 
 def test_figures_typed_in_full_still_need_the_signing_card() -> None:

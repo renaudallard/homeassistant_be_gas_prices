@@ -597,10 +597,11 @@ a custom entry ticked for it (setup step 3), the card's own figures standing
 until one is read, and the transport and the Brussels levy stay the card's.
 The `contract_withdrawn` Repairs card suggests recording the change of
 contract once the supplier moves you. The setup still lists it, marked †, for
-a household whose contract runs on it, and with a contract start date it is
-priced on the card in force that day. Where a Repairs card quotes the error
-of the last fetch, it is shown as plain text: whatever a supplier's server
-answered cannot turn into a link or an image there.
+a household whose contract runs on it: with a contract start date it is
+priced on the card in force that day, or on its last one where supply
+started after it was sold. Where a Repairs card quotes the error of the last
+fetch, it is shown as plain text: whatever a supplier's server answered
+cannot turn into a link or an image there.
 
 ## How often the integration polls
 

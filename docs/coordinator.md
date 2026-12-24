@@ -113,10 +113,11 @@ cards (`issues.sync_issues`).
    after its last card excepted (`published_months`: `_month_card` answers
    those months with the last card, as `PeriodBilling` does for an earlier
    contract), the signing month (and the signing day, for a supplier with
-   `fetch_on_day`) and the closed months of the bill to check
-   (`_bill_months`), and
-   (`PeriodBilling.fill`) the earlier contracts' own, each from the card
-   archive, else the supplier's archive (`MonthCardCache.card`). A signing
+   `fetch_on_day`; the last card's month alone for a contract supplied from
+   after it was sold, `signing_keys`) and the closed months of the bill to
+   check (`_bill_months`), and (`PeriodBilling.fill`) the earlier
+   contracts' own, each from the card archive, else the supplier's archive
+   (`MonthCardCache.card`). A signing
    day or month, and an earlier contract's month, is asked for once it is
    over in Belgium (`card_key_due` on `belgian_today`), not by Home
    Assistant's date: east of Belgium that turns while a card can still be

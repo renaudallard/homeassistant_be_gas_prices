@@ -135,11 +135,17 @@ def signing_month(data: Mapping[str, Any]) -> str | None:
 def signing_keys(data: Mapping[str, Any], extractor: SupplierExtractor) -> list[str]:
     """Where the card a contract was signed on is kept in the month card
     cache, the most precise first: :func:`signing_day`, for a supplier that
-    reissues its card within a month, then the month."""
+    reissues its card within a month, then the month. A contract supplied
+    from after the supplier sold its last one was signed on the last card."""
     day = signing_day(data)
     if day is None:
         return []
     month = month_key(day)
+    last = last_month_sold(
+        extractor, str(data.get(CONF_CONTRACT, "")), str(data.get(CONF_REGION, ""))
+    )
+    if last is not None and month > last:
+        return [last]
     return [month] if extractor.fetch_on_day is None else [day.isoformat(), month]
 
 
