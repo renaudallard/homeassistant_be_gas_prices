@@ -67,16 +67,17 @@ keep what they show.
   ending at `start`'s and at the day after `end`'s local midnight held, no
   total started over in between, and the signing card held, or held by
   nobody and its figures typed), `annual_kwh`,
-  `months_on_stand_in_card`, `signing_month_not_read` (the closed month a
-  fixed or indexed contract was signed in, where reading its card failed
-  just now, the site or the card archive not answering, or a page answered
-  at the signing day's card's own address, so each month was billed off its
-  own card, or off the signing month's where only the signing day's read
-  failed; a card that does not parse counts as none published, asked again
-  a day later; null otherwise), `months_on_own_card` (every month asked where
-  no card of that closed month is held, so the energy and the fee are each
-  month's own card's for good, unless the household typed the price, or the
-  factor and base, and the fee; empty otherwise), `provisional_months`
+  `months_on_stand_in_card`, `signing_month_not_read` (the month of the card
+  a fixed or indexed contract was signed on, where reading that day's card,
+  or that month's once over, failed just now, the site or the card archive not
+  answering, or a page answered at the signing day's card's own address, so
+  each month was billed off its own card, or off the signing month's where
+  only the signing day's read failed; a card that does not parse counts as
+  none published, asked again a day later; null otherwise),
+  `months_on_own_card` (every month asked where that month is over and no
+  card of it is held, so the energy and the fee are each month's own card's
+  for good, unless the household typed the price, or the factor and base,
+  and the fee; empty otherwise), `provisional_months`
   and each month's `kwh`, `days`, `energy`, `network`, `taxes`, `fixed` and
   `total`. The Eneco integration reads `cost` and `covered`, and adds
   `months_on_stand_in_card` and `signing_month_not_read` to the reason it

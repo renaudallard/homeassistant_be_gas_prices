@@ -126,12 +126,6 @@ def signing_day(data: Mapping[str, Any]) -> date | None:
     )
 
 
-def signing_month(data: Mapping[str, Any]) -> str | None:
-    """The month of the card a contract was signed on (:func:`signing_day`)."""
-    day = signing_day(data)
-    return None if day is None else month_key(day)
-
-
 def signing_keys(data: Mapping[str, Any], extractor: SupplierExtractor) -> list[str]:
     """Where the card a contract was signed on is kept in the month card
     cache, the most precise first: :func:`signing_day`, for a supplier that

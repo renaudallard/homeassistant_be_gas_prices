@@ -51,6 +51,7 @@ from custom_components.be_gas_prices.const import (
     SUPPLIER_CUSTOM,
 )
 from custom_components.be_gas_prices.contract_periods import signing_keys
+from custom_components.be_gas_prices.coordinator_inputs import _InputsMixin
 from custom_components.be_gas_prices.month_cards import MonthCard, MonthCardCache
 from custom_components.be_gas_prices.providers import engie
 from custom_components.be_gas_prices.providers._rates import Contract
@@ -111,10 +112,12 @@ def test_a_signing_day_that_failed_is_named(
     assert bill_cost.signing_month_not_read(_coordinator(data, rows), _DUE) == named
 
 
+@pytest.mark.freeze_time("2026-09-15 12:00:00+02:00")
 def test_a_contract_supplied_after_the_last_one_was_sold_is_on_the_last_card() -> None:
     """Withdrawn on 10 May and supplied from 20 June: no card was in force
     that day. It was asked for daily all the same, and named as not read
-    where that failed, though the last card priced the contract."""
+    where that failed, though the last card priced the contract. Its month is
+    the one named where it is not read, or held by nobody."""
     data = {
         CONF_CONTRACT: "engie_flow",
         CONF_REGION: REGION_WALLONIA,
@@ -132,6 +135,17 @@ def test_a_contract_supplied_after_the_last_one_was_sold_is_on_the_last_card() -
     ]
     coordinator.extractor = sold
     assert bill_cost.signing_month_not_read(coordinator, _DUE) is None
+    coordinator._months._rows.clear()
+    assert bill_cost.signing_month_not_read(coordinator, _DUE) == "2026-05"
+    reason = "the card of 2026-05 the contract was signed on is not read"
+    terms = _InputsMixin._unknown_terms
+    assert terms(coordinator) == {ENERGY: reason, SUPPLIER_FEE: reason}
+    coordinator._months = _coordinator(data, {"2026-05": None})._months
+    assert bill_cost.signing_month_not_read(coordinator, _DUE) is None
+    reason = "no card is held for 2026-05, the month the contract was signed in"
+    assert terms(coordinator) == {ENERGY: reason, SUPPLIER_FEE: reason}
+    # An entry that names no card it was signed on has none to miss.
+    assert terms(_coordinator({}, {})) == {}
 
 
 def test_figures_typed_in_full_still_need_the_signing_card() -> None:
@@ -155,6 +169,30 @@ def test_a_month_not_closed_in_belgium_is_not_named() -> None:
     coordinator = _coordinator(data, {}, on_day=False)
     assert bill_cost.signing_month_not_read(coordinator, date(2026, 5, 31)) is None
     assert bill_cost.signing_month_not_read(coordinator, date(2026, 6, 1)) == "2026-05"
+
+
+@pytest.mark.parametrize(
+    ("rows", "on_day", "asked", "named"),
+    [
+        ({}, True, date(2026, 5, 13), "2026-05"),
+        # The day itself is asked for once it is over.
+        ({}, True, date(2026, 5, 12), None),
+        ({"2026-05-12": _HELD}, True, date(2026, 5, 13), None),
+        ({"2026-05-12": None}, True, date(2026, 5, 13), None),
+        # A supplier with one card a month: the one in hand.
+        ({}, False, date(2026, 5, 13), None),
+    ],
+    ids=["failed", "that day", "held", "no card", "one card a month"],
+)
+def test_a_signing_day_that_failed_is_named_while_its_month_runs(
+    rows: dict[str, Any], on_day: bool, asked: date, named: str | None
+) -> None:
+    """Supplied from 12 May and asked about on the 13th: the card of the day
+    prices the contract, and May's own card, which can be a later one, bills
+    it meanwhile."""
+    coordinator = _coordinator({CONF_CONTRACT_START_DATE: "2026-05-12"}, rows, on_day=on_day)
+    assert bill_cost.signing_month_not_read(coordinator, asked) == named
+    assert bill_cost.terms_not_held(coordinator, asked) == ()
 
 
 @pytest.mark.parametrize("entry", ["variable", "custom"])

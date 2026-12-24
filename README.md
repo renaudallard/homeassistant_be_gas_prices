@@ -789,12 +789,12 @@ before the first day and the last hour of the last day, and no day the
 recorder started the meter's total over on: a meter away across either
 end puts gas of days outside the bill on a day inside it, or the other way
 round, and one that counts each day from zero loses the gas of the days it
-was away. Where the card a fixed or indexed contract was signed on, in a
-month now closed, could not be read just now, its site or the card archive
-not answering, or a page answered in place of the signing day's card, every
-month is billed off its own card meanwhile, or off the signing month's where only the signing day's read
-failed: the month is named (`signing_month_not_read`) and the answer is not
-covered. Where nobody holds that card, as for a contract older than the
+was away. Where the card a fixed or indexed contract was signed on could not be
+read just now, its site or the card archive not answering, or a page
+answered in place of the signing day's card, every month is billed off its
+own card meanwhile, or off the signing month's where only the signing day's
+read failed: the month is named (`signing_month_not_read`) and the answer is
+not covered. Where nobody holds that card, as for a contract older than the
 archives, every month stays billed off its own card, a new customer's price:
 the months are listed (`months_on_own_card`) and the answer is not covered,
 unless you typed the figures of your contract, its yearly fee included. It

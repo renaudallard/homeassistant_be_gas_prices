@@ -81,7 +81,6 @@ from .contract_periods import (
     published_months,
     signing_keys,
     signing_keys_due,
-    signing_month,
 )
 from .coordinator_data import Conversion
 from .gas_meter import MeterKind
@@ -422,9 +421,12 @@ class _InputsMixin:
         if unread is not None:
             reason = f"the card of {unread} the contract was signed on is not read"
             return dict.fromkeys((ENERGY, SUPPLIER_FEE), reason)
-        signed = signing_month(self._data)
+        lines = terms_not_held(self, due)
+        if not lines:
+            return {}
+        signed = signing_keys(self._data, self.extractor)[-1]
         reason = f"no card is held for {signed}, the month the contract was signed in"
-        return dict.fromkeys(terms_not_held(self, due), reason)
+        return dict.fromkeys(lines, reason)
 
     def check_bill(self) -> BillCheck | None:
         """The bill to check held against the rates priced here, or None

@@ -60,7 +60,6 @@ from .contract_periods import (
     published_months,
     signing_keys,
     signing_keys_due,
-    signing_month,
 )
 from .gas_meter import (
     MeterKind,
@@ -130,30 +129,28 @@ def _signed_figures(coordinator: _InputsMixin) -> tuple[str, ...]:
     return KWH_FIGURES.get(kind, ())
 
 
-def _signed_month(coordinator: _InputsMixin, due: date) -> str | None:
-    """The closed month the contract was signed in, whose card its energy
-    and fee are billed off (``bill.contract_leg``). None where the entry
-    names none, the month is not closed in Belgium, or the contract's
-    energy is no signed figure."""
-    month = signing_month(coordinator._data)
-    if month is None or month >= month_key(due) or not _signed_figures(coordinator):
-        return None
-    return month
+def _signed_keys(coordinator: _InputsMixin) -> list[str]:
+    """Where the card the contract was signed on is kept, its month last
+    (``signing_keys``): every month's energy and fee are billed off it
+    (``bill.contract_leg``). Empty where the entry names no such card, or
+    the contract's energy is no signed figure."""
+    if not _signed_figures(coordinator):
+        return []
+    return signing_keys(coordinator._data, coordinator.extractor)
 
 
 def signing_month_not_read(coordinator: _InputsMixin, due: date) -> str | None:
-    """The month the contract was signed in (:func:`_signed_month`), where
-    reading its card failed just now: the contract is billed meanwhile off
+    """The month of the card the contract was signed on (:func:`_signed_keys`),
+    where reading it failed just now: the contract is billed meanwhile off
     each month's own, or off the month's card where the day's, for a
-    supplier that reissues within a month, failed. None where its card is
-    held, or no card of it is published: an answer, not a failure
-    (:func:`terms_not_held`). Figures the household typed in full do not
-    clear it: the signing card also says which months a fee is waived for
-    (``bill.fee_waiver``)."""
-    month = _signed_month(coordinator, due)
-    if month is None:
+    supplier that reissues within a month, failed, as it can while that
+    month still runs. None where its card is held, or no card of it is
+    published: an answer, not a failure (:func:`terms_not_held`). Figures
+    the household typed in full do not clear it: the signing card also says
+    which months a fee is waived for (``bill.fee_waiver``)."""
+    keys = _signed_keys(coordinator)
+    if not keys:
         return None
-    keys = signing_keys(coordinator._data, coordinator.extractor)
 
     def failed(key: str) -> bool:
         # A read that failed leaves no row; one that found no card leaves
@@ -166,17 +163,20 @@ def signing_month_not_read(coordinator: _InputsMixin, due: date) -> str | None:
         )
 
     if len(keys) > 1 and failed(keys[0]):
-        return month
-    return month if coordinator._signing_card() is None and failed(keys[-1]) else None
+        return keys[-1]
+    return keys[-1] if coordinator._signing_card() is None and failed(keys[-1]) else None
 
 
 def terms_not_held(coordinator: _InputsMixin, due: date) -> tuple[str, ...]:
     """Which of the energy and the supplier's fee, by ``bill_check``'s names,
     are billed off each month's own card for good: nobody holds the card the
-    contract was signed on (:func:`_signed_month`), and the household did
-    not type the figures it gave."""
+    contract was signed on (:func:`_signed_keys`), and the household did not
+    type the figures it gave."""
+    keys = _signed_keys(coordinator)
     if (
-        _signed_month(coordinator, due) is None
+        not keys
+        # The last card asked for is the month's, once the month is over.
+        or not card_key_due(keys[-1], due)
         or coordinator._signing_card() is not None
         or signing_month_not_read(coordinator, due) is not None
     ):
