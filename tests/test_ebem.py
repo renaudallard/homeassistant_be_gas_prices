@@ -373,6 +373,17 @@ def test_a_listing_name_whose_month_is_no_month_is_skipped() -> None:
     ]
 
 
+def test_a_listing_of_thousands_of_cards_of_one_month_is_read_in_time() -> None:
+    """A megabyte of links took 5 s on the event loop: each was looked up in
+    the list of those before it."""
+    names = [f"/media/{n:x}/ebem_tariefkaart-gas-12-2026.pdf" for n in range(18_000)]
+    page = "".join(f'<a href="{name}">' for name in [*names, names[0]])
+    started = time.monotonic()
+    cards = ebem._gas_cards(page)
+    assert time.monotonic() - started < 1.0
+    assert cards == {date(2026, 12, 1): ["https://www.ebem.be" + name for name in names]}
+
+
 # The announced cards of January 2027, one per product and per kind of
 # customer. Their names are made up: EBEM had not given them.
 _SPLIT_NAMES = {

@@ -147,15 +147,13 @@ def _by_month(found: Iterable[tuple[str, str, str]]) -> dict[date, list[str]]:
     """Documents of the listing, as path, month and year, by month, each
     once: the newest is linked twice. A name that is no month ("-13-2026",
     "-09-0000") is skipped rather than failing the listing."""
-    links: dict[date, list[str]] = {}
+    links: dict[date, dict[str, None]] = {}
     for path, month, year in found:
         try:
-            urls = links.setdefault(month_date(year, month, "EBEM"), [])
+            links.setdefault(month_date(year, month, "EBEM"), {})[_SITE + path] = None
         except ExtractorError:
             continue
-        if _SITE + path not in urls:
-            urls.append(_SITE + path)
-    return links
+    return {month: list(urls) for month, urls in links.items()}
 
 
 def _gas_cards(page: str) -> dict[date, list[str]]:
