@@ -289,7 +289,7 @@ async def test_the_law_is_read_once_a_day(monkeypatch: pytest.MonkeyPatch) -> No
     "failure",
     [
         ExtractorError("network error fetching https://www.ejustice.just.fgov.be: timeout"),
-        "<html>maintenance</html>",
+        '<html><a href="/">Moniteur belge</a></html>',
         _PAGE.replace("1er janvier 2027", "31 février 2027"),
     ],
 )

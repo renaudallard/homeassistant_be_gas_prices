@@ -280,7 +280,7 @@ async def test_a_grid_or_a_listing_that_does_not_read_is_logged_cut(
 
 async def test_a_listing_that_does_not_answer_never_raises() -> None:
     session: Any = _Session()
-    session.pages[cwape._LISTING_URL] = b"<html>not json</html>"
+    session.pages[cwape._LISTING_URL] = b"not json"
     await cwape.ensure_network(session, 2026, DSO_ORES)
     assert cwape.cached_network(date(2026, 11, 1), DSO_ORES) is None
     session.asked.clear()

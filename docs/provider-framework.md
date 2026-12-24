@@ -125,6 +125,20 @@ hundred kB. The charset is read off the header's first 256 characters here
 and not through `resp.charset`, which raises on some headers and takes
 seconds on others.
 
+A web page without a single address in it (`_links_nowhere`: no `href`, `src`
+or refresh `url` but fragments and inline data) is not taken for the page
+asked for, since a firewall can send its bot check under a success status.
+`fetch_text` raises it as a network error, so it is asked again and never
+read as a listing that names no card. On 24 December 2026 the sites of
+Sparki, Trevion and the CWaPE sent such a check to each of the 8 GitHub
+machines at Amazon that asked and to none of the 22 at Microsoft, while the
+44 web pages the integration reads held 35 addresses or more each. A page
+that links anywhere, as one telling that the supplier moved does, or a bot
+check that loads a script, is its reader's to refuse; one that links nowhere
+counts as an outage for as long as it stands. A web page at a card's own
+address stays a missing card: Mega and TotalEnergies answer one for a card
+they do not have.
+
 What a card's address served, a PDF, an object store's error document or a
 web page, is told on the event loop as well, from the payload's first
 kilobyte past a BOM and blank space (`_HEAD_BYTES`): a pattern that skipped

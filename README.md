@@ -560,8 +560,9 @@ fetches the card again, and says so when the fetch worked but the supplier
 still serves the card of a month that ended over a week ago: the repair stays
 until a newer card is out. `extractor_unreachable` appears after two fetches
 in a row that the supplier's site did not answer (a timeout, a lost
-connection, a 5xx, or a 403, 408 or 429 that a retry usually gets past), and
-clears once it answers, with a card or without. `extractor_failed` appears at
+connection, a 5xx, a 403, 408 or 429 that a retry usually gets past, or a
+page without a single link, such as a firewall's bot check), and clears once
+it answers, with a card or without. `extractor_failed` appears at
 the first failure a retry will not fix, and `extractor_card_missing` in its
 place when it found no card at the address (a 404 or 410, a web page served
 instead, or a supplier listing that names no card for the product), which is a

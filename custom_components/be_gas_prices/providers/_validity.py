@@ -134,8 +134,8 @@ async def day_card(
     that names another month, or one that does not parse, which no read at
     the next tick mends: Bolt's variable card of 22 June 2026 prints no
     Flemish network, and its signing days would have failed every hour for
-    good. A page at a listing or an API is no card either: it is what a
-    changed layout answers too.
+    good. A page with links at a listing or an API is no card either: it is
+    what a changed layout answers too.
     """
     try:
         snapshot = await load

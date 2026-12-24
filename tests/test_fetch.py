@@ -31,9 +31,10 @@ import asyncio
 import json
 import logging
 import time
+from collections.abc import AsyncIterator, Awaitable
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import aiohttp
 import pytest
@@ -43,7 +44,8 @@ from yarl import URL
 
 from custom_components.be_gas_prices import month_cards
 from custom_components.be_gas_prices.archive_table import ArchiveTable
-from custom_components.be_gas_prices.providers import _pdf
+from custom_components.be_gas_prices.const import SUPPLIER_CUSTOM
+from custom_components.be_gas_prices.providers import _pdf, all_extractors
 from custom_components.be_gas_prices.providers._pdf import (
     fetch_bytes,
     fetch_pdf_bytes,
@@ -55,7 +57,7 @@ from custom_components.be_gas_prices.providers._pdf import (
     is_transient_fetch_error,
     parse_json,
 )
-from custom_components.be_gas_prices.providers.base import ExtractorError
+from custom_components.be_gas_prices.providers.base import ExtractorError, SupplierExtractor
 from tests.local_https import (
     cut_short_head,
     device,
@@ -85,6 +87,130 @@ async def test_a_page_in_another_charset_is_read_not_raised(
     async with https_site(_app(page), tmp_path) as site:
         text = await fetch_text(site.session, site.url("/"))
     assert text.startswith("Maintenance planifi")
+
+
+# What the sites of Sparki, Trevion and the CWaPE sent GitHub's machines at
+# Amazon in December 2026 under HTTP 200, cut to its outline.
+_BOT_CHECK = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script nonce="a">setTimeout(function(){ window.location.reload(); }, 5000);</script>
+  <link rel="icon" href="data:,">
+  <title>One moment, please...</title>
+</head>
+<body>
+  <svg xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="#path-1"></use></svg>
+  <div id="text">Please wait while your request is being verified...</div>
+</body>
+</html>
+"""
+
+
+async def test_a_bot_check_in_place_of_a_page_is_a_site_not_answering(
+    socket_enabled: None, tmp_path: Path
+) -> None:
+    """Read as the listing, it would be one that names no card. The page is
+    asked for again, and no memo keeps the check in its place."""
+    listing = '<html><a href="/gas.pdf">Gas</a></html>'
+    answers = iter([_BOT_CHECK, listing])
+
+    async def page(request: web.Request) -> web.Response:
+        return web.Response(text=next(answers), content_type="text/html")
+
+    async with https_site(_app(page), tmp_path) as site:
+        with _pdf.memoise_text_fetches({}):
+            with pytest.raises(ExtractorError, match=r"such as a bot check$") as err:
+                await fetch_text(site.session, site.url("/"))
+            assert await fetch_text(site.session, site.url("/")) == listing
+    assert is_transient_fetch_error(str(err.value))
+
+
+def _answering(body: str) -> Any:
+    """A session whose every address answers ``body`` under HTTP 200."""
+
+    async def chunks(_size: int) -> AsyncIterator[bytes]:
+        yield body.encode()
+
+    resp = MagicMock(status=200, headers={"Content-Type": "text/html"}, content_length=None)
+    resp.content.iter_chunked = chunks
+    resp.__aenter__.return_value = resp
+    session = MagicMock()
+    session.get.return_value = session.head.return_value = resp
+    return session
+
+
+@pytest.mark.parametrize(
+    "extractor",
+    [extractor for extractor in all_extractors() if extractor.id != SUPPLIER_CUSTOM],
+    ids=lambda extractor: extractor.id,
+)
+async def test_no_supplier_s_layout_is_blamed_for_a_bot_check(
+    extractor: SupplierExtractor,
+) -> None:
+    """Its site did not answer or, for a card asked for at its own address,
+    has no card there."""
+    session = _answering(_BOT_CHECK)
+    contract = next(contract for contract in extractor.contracts if contract.withdrawn is None)
+    calls: list[Awaitable[Any]] = [extractor.fetch(session, contract.id, min(contract.regions))]
+    if extractor.fetch_index is not None:
+        calls.append(extractor.fetch_index(session))
+    for call in calls:
+        with pytest.raises(ExtractorError) as err:
+            await call
+        message = str(err.value)
+        assert is_transient_fetch_error(message) or is_missing_card_error(message), message
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '<!DOCTYPE html><a href="/gas.pdf">',
+        "\r\n<HTML><A HREF = gas.pdf>",
+        "<html><script src='https://cdn.test/app.js'></script>",
+        # A supplier that moved is for its reader to refuse.
+        '<html><p>Nous avons déménagé : <a href="https://elsewhere.test/">ici</a></p>',
+        '<html><meta http-equiv="refresh" content="0; URL=\'https://elsewhere.test/\'">',
+        # No web page: an API's answer, a script, a sitemap, text.
+        '{"cards": []}',
+        "!function(){}();",
+        '<?xml version="1.0"?><urlset><url><loc>https://card.test/</loc></url></urlset>',
+        "",
+    ],
+)
+def test_a_page_with_an_address_or_no_web_page_is_read(body: str) -> None:
+    assert not _pdf._links_nowhere(body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "\r\n<html><p>Maintenance planifiée</p>",
+        '<html><meta http-equiv="refresh" content="5">',
+        '<!doctype html><a href="">x</a><a href="#top">x</a><a name=src>',
+        '<HTML><IMG SRC = "DATA:image/png;base64,AA=="><div data-hrefs="/a">',
+        "<html><a href='javascript:history.back();'>x</a><script>var pageurl = '/x'</script>",
+    ],
+)
+def test_blanks_fragments_and_what_is_written_out_are_no_address(body: str) -> None:
+    assert _pdf._links_nowhere(body)
+
+
+# 1 MiB of what the pattern could go over again and again.
+_NO_ADDRESS = {
+    "href": "href" * (1 << 18),
+    "href and blanks": "href" + " " * (1 << 20),
+    "href= and blanks": "href=" + " " * (1 << 20),
+    "many of them": ("href=" + " " * 1000 + "#") * (1 << 10),
+    "empty": 'src="" ' * (1 << 17),
+    "tags": "<p>x</p>" * (1 << 17),
+}
+
+
+@pytest.mark.parametrize("shape", sorted(_NO_ADDRESS))
+def test_a_page_is_searched_for_an_address_in_time_linear_in_it(shape: str) -> None:
+    started = time.monotonic()
+    assert _pdf._links_nowhere("<html>" + _NO_ADDRESS[shape])
+    assert time.monotonic() - started < 1.0, shape
 
 
 _PUNYCODE_BOMB = b"-" + b"a" * 200_000

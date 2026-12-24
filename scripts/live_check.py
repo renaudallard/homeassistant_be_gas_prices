@@ -79,9 +79,10 @@ of its bytes (``--texts``); one the archive has not read yet is a notice.
 Prints a markdown report to stdout and writes the labels of the failures to
 ``--fingerprint``, which the workflow hands to file_ci_issue.sh so the same
 failures are filed once. Exits 0 when everything passed, 1 on a failure that
-is not transient, 2 when every failure is transient (a timeout, a 5xx, 403,
-408 or 429 on every attempt), which is reported and never filed, and 3 when
-the check itself crashed.
+is not transient, 2 when every failure is transient (on every attempt a
+timeout, a 5xx, 403, 408 or 429, or a page without links such as a bot
+check), which is reported and never filed, and 3 when the check itself
+crashed.
 
 ``--texts DIR`` reads the gas card archive (the gas/ directory of a checkout of
 be_price_cards): a card whose bytes it already holds is served its stored
@@ -298,7 +299,8 @@ class Card:
 
 def is_transient(err: BaseException) -> bool:
     """Whether a failure says nothing about the card: a timeout, or what the
-    readers wrap a network error or a 5xx, 403, 408 or 429 status in."""
+    readers wrap a network error, a page without links or a 5xx, 403, 408 or
+    429 status in."""
     return isinstance(err, TimeoutError) or is_transient_fetch_error(str(err))
 
 
@@ -1903,8 +1905,9 @@ def render_report(checks: list[Check]) -> str:
     _table(
         lines,
         "Transient failures",
-        "These failed on the network on every attempt. That says nothing about "
-        "the card, so they are reported and never filed.",
+        "On every attempt the site did not answer, or sent a page without links "
+        "such as a bot check. That says nothing about the card, so they are "
+        "reported and never filed.",
         by_status["transient"],
     )
     _table(

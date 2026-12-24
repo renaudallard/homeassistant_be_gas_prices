@@ -1098,7 +1098,7 @@ def test_the_fleet_s_excise_is_measured_against_the_law() -> None:
     ("page", "status"),
     [
         (None, "ok"),
-        ("<html>maintenance</html>", "fail"),
+        ('<html><a href="/">Moniteur belge</a></html>', "fail"),
         (ExtractorError("HTTP 503 fetching https://www.ejustice.just.fgov.be"), "transient"),
     ],
 )

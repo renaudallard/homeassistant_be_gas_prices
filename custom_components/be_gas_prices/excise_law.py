@@ -463,8 +463,8 @@ async def ensure_excise_law(session: aiohttp.ClientSession) -> None:
         # which is still seconds on a Raspberry Pi for a page of a few MiB.
         steps = await asyncio.to_thread(parse, page)
     except ExciseLawError as err:
-        # The page came back and is not the article: a layout change, or a
-        # bot check served instead of the law.
+        # The page came back and is not the article: a layout change, or
+        # another page of the site served instead of the law.
         _LOGGER.warning("The gas excise law could not be read: %s", shown_text(str(err)))
         _failed_at = now
         return
