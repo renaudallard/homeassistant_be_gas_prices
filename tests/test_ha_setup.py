@@ -5637,6 +5637,86 @@ async def test_a_held_refresh_leaves_a_failed_tick_failed(
     assert coordinator.last_update_success is True
 
 
+class _SlowSite:
+    """A supplier's probe or card, the next one answered on demand once told
+    to hang."""
+
+    def __init__(self, answer: Any) -> None:
+        self._answer = answer
+        self.hang = False
+        self.asked = asyncio.Event()
+        self.answer = asyncio.Event()
+
+    async def __call__(self, *_args: Any) -> Any:
+        if self.hang:
+            self.hang = False
+            self.asked.set()
+            await self.answer.wait()
+        return self._answer
+
+
+async def _cancel(task: asyncio.Task[None]) -> None:
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+@pytest.mark.parametrize("forced", [False, True])
+async def test_a_refresh_after_a_cancelled_one_is_not_held(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory, forced: bool
+) -> None:
+    """An automation in restart mode, triggered again, cancels the update it
+    asked for, which marks the entry failed, and asks for another. Held for
+    the quarter hour, that one left every sensor unavailable until the next
+    hourly tick, and the button was refused as long after a cancelled
+    refresh."""
+    probe = _SlowSite(None)
+    stub = replace(providers.EXTRACTORS["engie"], probe=probe)
+    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        entry = await _setup(hass)
+        coordinator = entry.runtime_data
+        freezer.tick(timedelta(hours=25))
+        probe.hang = True
+        update = hass.async_create_task(
+            coordinator.async_force_refresh(wait=True) if forced else coordinator.async_refresh()
+        )
+        await probe.asked.wait()
+        await _cancel(update)
+        assert coordinator.last_update_success is False
+        assert coordinator.fetch_held_for() == timedelta(0)
+        await coordinator.async_refresh()
+    assert coordinator.last_update_success is True
+    assert coordinator.snapshot_age() == timedelta(0)
+    assert coordinator.fetch_held_for() == timedelta(minutes=15)
+    price = hass.states.get("sensor.engie_flow_current_price")
+    assert price is not None and price.state != "unavailable"
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_a_fetch_a_cancelled_refresh_took_on_is_still_made(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """The refresh under way makes the fetch of one that waits its turn too;
+    cancelled while it does, it made neither."""
+    probe, card = _SlowSite(None), _SlowSite(fetch.return_value)
+    stub = replace(providers.EXTRACTORS["engie"], probe=probe, fetch=card)
+    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        entry = await _setup(hass)
+        coordinator = entry.runtime_data
+        freezer.tick(timedelta(hours=25))
+        probe.hang = card.hang = True
+        update = hass.async_create_task(coordinator.async_force_refresh(wait=True))
+        await probe.asked.wait()
+        waiting = hass.async_create_task(coordinator.async_force_refresh(wait=True))
+        probe.answer.set()
+        await card.asked.wait()
+        await _cancel(update)
+        await waiting
+    assert coordinator.last_update_success is True
+    assert coordinator.snapshot_age() == timedelta(0)
+
+
 async def test_a_long_parser_message_is_cut_where_last_error_keeps_it(
     hass: HomeAssistant, fetch: AsyncMock
 ) -> None:

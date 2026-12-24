@@ -258,7 +258,10 @@ serves the card of a month over.
   `MIN_FETCH_INTERVAL` of the start of the last full tick, runs no tick:
   `_async_update_data` returns the data it holds, or raises `UpdateFailed`
   again when the last tick failed, so the entry is not marked recovered
-  with nothing tried. Nothing is probed, fetched, priced or read. Home
+  with nothing tried. Nothing is probed, fetched, priced or read. A tick
+  cancelled on its way, as by an automation that restarts itself, made
+  nothing: the next refresh runs one at once, and the button is not refused
+  for it. Home
   Assistant's `update_entity`, which any user who may control an entity can
   call, runs the debounced refresh, at most one every ten seconds, and each
   was a full tick: the supplier's probe, and the card whenever

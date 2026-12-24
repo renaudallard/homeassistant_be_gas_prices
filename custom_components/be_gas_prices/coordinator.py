@@ -112,18 +112,12 @@ from .gas_meter import (
     statistic_kind,
 )
 from .issues import sync_issues
-from .month_cards import (
-    MonthCardCache,
-)
+from .month_cards import MonthCardCache
 from .pricing import PricingError, fixed_costs
 from .providers import get as get_extractor
 from .providers._pdf import shown_text
 from .providers._resolve import resolve_for_delivery, tier_for
-from .providers.base import (
-    IndexTable,
-    SupplierExtractor,
-    SupplierSnapshot,
-)
+from .providers.base import IndexTable, SupplierExtractor, SupplierSnapshot
 from .running_costs import (
     Household,
     RunningCosts,
@@ -464,9 +458,16 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
         self._reprice_only = False
         if not reprice_only:
             self._last_fetch_at = self.hass.loop.time()
+        made = self._force_made
         try:
             return await self._tick_with(deferred, reprice_only)
-        except BaseException:
+        except BaseException as err:
+            if isinstance(err, asyncio.CancelledError):
+                # An automation that restarts itself cancels the update it
+                # asked for, which marks the entry failed, and asks again:
+                # nothing was made, so nothing holds the one that follows.
+                self._last_fetch_at = None
+                self._force_asked = self._force_made = made
             if not deferred:
                 # Only setup's own tick leaves the meter for later: any
                 # other one tried to read it, failing or not, and the
