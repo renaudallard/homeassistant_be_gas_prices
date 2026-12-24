@@ -547,7 +547,7 @@
     },
     "bill_cost": {
       "name": "Rechnungskosten",
-      "description": "Berechnet den Preis des Gases, das der Zähler über eine Reihe abgeschlossener Tage erfasst hat, wie die Kosten des Jahres, um die Rechnung eines Lieferanten damit zu vergleichen. Gibt die Kosten inkl. MwSt., die kWh, den Anteil dieser Tage, den der Zähler abdeckt, und den Monat der Vertragsunterzeichnung zurück, wenn dessen Karte gerade nicht gelesen werden konnte.",
+      "description": "Berechnet den Preis des Gases, das der Zähler über eine Reihe abgeschlossener Tage erfasst hat, wie die Kosten des Jahres, um die Rechnung eines Lieferanten damit zu vergleichen. Gibt die Kosten inkl. MwSt., die kWh, den Anteil dieser Tage, den der Zähler abdeckt, den Monat der Vertragsunterzeichnung, wenn dessen Karte gerade nicht gelesen werden konnte, und die Monate zurück, die auf ihrer eigenen Karte berechnet sind, weil die des Vertrags nicht zu finden ist.",
       "fields": {
         "entry_id": {
           "name": "Eintrag",
@@ -565,7 +565,7 @@
     },
     "energy_rate": {
       "name": "Energiepreis",
-      "description": "Gibt den Energiepreis jedes Monats inklusive MwSt. an, wie der Vertrag auf seinen Tarifkarten und seinem Index abgerechnet wird, um die kommende Rechnung eines Lieferanten hochzurechnen. Ein Monat, dessen Index noch nicht veröffentlicht ist, wird mit dem letzten berechnet und als vorläufig markiert. Nennt den Monat der Vertragsunterzeichnung, wenn dessen Karte gerade nicht gelesen werden konnte.",
+      "description": "Gibt den Energiepreis jedes Monats inklusive MwSt. an, wie der Vertrag auf seinen Tarifkarten und seinem Index abgerechnet wird, um die kommende Rechnung eines Lieferanten hochzurechnen. Ein Monat, dessen Index noch nicht veröffentlicht ist, wird mit dem letzten berechnet und als vorläufig markiert. Nennt den Monat der Vertragsunterzeichnung, wenn dessen Karte gerade nicht gelesen werden konnte, und die Monate, die auf ihrer eigenen Karte berechnet sind, weil die des Vertrags nicht zu finden ist.",
       "fields": {
         "entry_id": {
           "name": "Eintrag",

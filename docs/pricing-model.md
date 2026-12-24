@@ -93,7 +93,9 @@ would never be read. A variable price is
 the supplier's for each month, so the card of month M sets it whatever the
 signing date. A signing card no one serves any more (neither the supplier's
 archive nor the project's, which keeps thirty-six months) leaves each month on
-its own card's leg. A card from before its supplier's current table layout
+its own card's leg, save the figures the household typed: `bill_cost` and
+`energy_rate` list those months and the bill check leaves out the lines
+(`bill_cost.terms_not_held`). A card from before its supplier's current table layout
 is read for its energy leg with no DSO rows: a Flemish card from before the
 2025 Fluvius merger, an Eneco, Luminus or Mega Walloon card of 2023 (Eneco's of
 January 2024 too) and an EnergyVision card from before February 2026

@@ -23,7 +23,8 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""bill_cost.py: which signing month a window names as not read."""
+"""bill_cost.py: which signing month a window names as not read, and what of
+the contract is billed on each month's own card for want of its signing one."""
 
 from __future__ import annotations
 
@@ -36,11 +37,13 @@ from unittest.mock import AsyncMock
 import pytest
 
 from custom_components.be_gas_prices import bill_cost
+from custom_components.be_gas_prices.bill_check import ENERGY, SUPPLIER_FEE
 from custom_components.be_gas_prices.const import (
     CONF_CONTRACT_START_DATE,
     CONF_MANUAL_BASE,
     CONF_MANUAL_FACTOR,
     CONF_MANUAL_FEE,
+    CONF_MANUAL_PRICE,
     CONF_TARIFF_CARD_DATE,
     REGION_WALLONIA,
     SUPPLIER_CUSTOM,
@@ -141,3 +144,78 @@ def test_a_contract_with_no_signed_figure_is_never_named(entry: str) -> None:
     else:
         coordinator.extractor = replace(coordinator.extractor, id=SUPPLIER_CUSTOM)
     assert bill_cost.signing_month_not_read(coordinator, _DUE) is None
+    coordinator._months._rows.clear()
+    held_by_nobody = _coordinator(data, {"2026-05": None}, on_day=False)
+    coordinator._months = held_by_nobody._months
+    assert bill_cost.terms_not_held(coordinator, _DUE) == ()
+
+
+_FORMULA = {CONF_MANUAL_FACTOR: 0.11, CONF_MANUAL_BASE: 1.2}
+_NOBODY: dict[str, Any] = {"2026-05-12": None, "2026-05": None}
+
+
+@pytest.mark.parametrize(
+    ("rows", "typed", "lines"),
+    [
+        (_NOBODY, {}, (ENERGY, SUPPLIER_FEE)),
+        # What was typed is billed, the rest of it off each month's card.
+        (_NOBODY, _FORMULA, (SUPPLIER_FEE,)),
+        (_NOBODY, {CONF_MANUAL_FEE: 60.0}, (ENERGY,)),
+        (_NOBODY, {CONF_MANUAL_BASE: 1.2, CONF_MANUAL_FEE: 60.0}, (ENERGY,)),
+        # A price is no part of a formula, and a factor no formula prints is
+        # not billed.
+        (_NOBODY, {CONF_MANUAL_PRICE: 7.5, CONF_MANUAL_FEE: 60.0}, (ENERGY,)),
+        (_NOBODY, {**_FORMULA, CONF_MANUAL_FACTOR: 1.08, CONF_MANUAL_FEE: 60.0}, (ENERGY,)),
+        (_NOBODY, {**_FORMULA, CONF_MANUAL_FEE: 0.0}, ()),
+        # A read that failed is asked again: nothing says nobody holds it.
+        ({}, {}, ()),
+        ({"2026-05": None}, {}, ()),
+        ({"2026-05-12": None, "2026-05": _HELD}, {}, ()),
+        ({"2026-05-12": _HELD}, {}, ()),
+    ],
+    ids=[
+        "nobody",
+        "formula typed",
+        "fee typed",
+        "base typed",
+        "price typed",
+        "factor ignored",
+        "all typed",
+        "both failed",
+        "day failed",
+        "month held",
+        "day held",
+    ],
+)
+def test_what_is_billed_on_each_month_s_own_card_for_good(
+    rows: dict[str, Any], typed: dict[str, float], lines: tuple[str, ...]
+) -> None:
+    """Nobody holds a card of the day or the month an indexed contract was
+    signed: what the household did not type of it is each month's own."""
+    data = {CONF_CONTRACT_START_DATE: "2026-05-12", **typed}
+    assert bill_cost.terms_not_held(_coordinator(data, rows), _DUE) == lines
+
+
+def test_a_month_still_running_in_belgium_is_not_held_yet() -> None:
+    data = {CONF_CONTRACT_START_DATE: "2026-05-12"}
+    coordinator = _coordinator(data, _NOBODY)
+    assert bill_cost.terms_not_held(coordinator, date(2026, 5, 31)) == ()
+    assert bill_cost.terms_not_held(coordinator, date(2026, 6, 1)) == (ENERGY, SUPPLIER_FEE)
+
+
+@pytest.mark.parametrize(
+    ("typed", "lines"),
+    [
+        ({CONF_MANUAL_PRICE: 7.5}, (SUPPLIER_FEE,)),
+        ({CONF_MANUAL_PRICE: 7.5, CONF_MANUAL_FEE: 60.0}, ()),
+        (_FORMULA, (ENERGY, SUPPLIER_FEE)),
+    ],
+    ids=["price", "price and fee", "formula"],
+)
+def test_a_fixed_contract_is_its_price_and_its_fee(
+    typed: dict[str, float], lines: tuple[str, ...]
+) -> None:
+    fixed = Contract(id="engie_flow", label="Engie Flow", kind="fixed")
+    coordinator = _coordinator({CONF_CONTRACT_START_DATE: "2026-05-12", **typed}, _NOBODY)
+    coordinator.extractor = replace(coordinator.extractor, contracts=(fixed,))
+    assert bill_cost.terms_not_held(coordinator, _DUE) == lines

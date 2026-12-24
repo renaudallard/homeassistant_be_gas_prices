@@ -44,6 +44,9 @@ from custom_components.be_gas_prices import bill_cost
 from custom_components.be_gas_prices.const import (
     CONF_CONTRACT_START_DATE,
     CONF_CONVERSION_FACTOR,
+    CONF_MANUAL_BASE,
+    CONF_MANUAL_FACTOR,
+    CONF_MANUAL_FEE,
     DOMAIN,
     DSO_FLUVIUS_ANTWERPEN,
 )
@@ -382,10 +385,10 @@ async def test_a_signing_card_not_read_is_named_and_not_covered(
     named: str | None,
 ) -> None:
     """Flow, indexed, signed in May: its energy is billed off May's card.
-    A read of it that failed just now billed every month off its own card
-    while the answer said covered; it is named and the window is not
-    covered. A month no card is published for is an answer, not a
-    failure, and a card held is billed off."""
+    A read of it that failed just now, or no card of May published, billed
+    every month off its own card while the answer said covered: the month
+    is named, or the months billed so where no read of it will help, and
+    the window is not covered. A card held is billed off."""
     card = _card()
 
     async def months(_session: object, _contract: str, _region: str, first: date) -> Any:
@@ -405,7 +408,25 @@ async def test_a_signing_card_not_read_is_named_and_not_covered(
     got = await _cost(hass, entry.entry_id, "2026-07-01", "2026-08-31")
 
     assert got["signing_month_not_read"] == named
-    assert got["covered"] is (named is None)
+    assert got["months_on_own_card"] == (["2026-07", "2026-08"] if may is None else [])
+    assert got["covered"] is (may == "card")
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+async def test_figures_typed_for_a_signing_card_nobody_holds_cover_the_days(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """No card of May is held, and the household typed what it signed at:
+    each month is billed on that, the fee included, and none on its own."""
+    typed = {CONF_MANUAL_FACTOR: 0.11, CONF_MANUAL_BASE: 1.2, CONF_MANUAL_FEE: 60.0}
+    await _meter(hass)
+    entry = await _setup_entry(hass, extra={CONF_CONTRACT_START_DATE: "2026-05-10", **typed})
+
+    got = await _cost(hass, entry.entry_id, "2026-07-01", "2026-08-31")
+
+    assert got["months_on_own_card"] == []
+    assert got["covered"] is True
 
 
 @pytest.mark.timeout(300, method="thread")

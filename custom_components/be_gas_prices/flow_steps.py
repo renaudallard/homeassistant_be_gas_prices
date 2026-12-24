@@ -86,10 +86,8 @@ from .const import (
     CONF_DAILY_COMPARE,
     CONF_DSO,
     CONF_GAS_METER,
-    CONF_MANUAL_BASE,
     CONF_MANUAL_FACTOR,
     CONF_MANUAL_FEE,
-    CONF_MANUAL_PRICE,
     CONF_POSTCODE,
     CONF_REGION,
     CONF_STATION,
@@ -122,6 +120,7 @@ from .contract_periods import (
     periods_this_year,
     previous_contracts,
 )
+from .manual_rate import KWH_FIGURES
 from .providers import all_extractors
 from .providers import get as get_extractor
 from .providers._parse import finite_number
@@ -531,11 +530,8 @@ class _FlowSteps:
             ),
             None,
         )
-        keys: tuple[str, ...] = (CONF_MANUAL_FEE,)
-        if contract is not None and contract.kind == "fixed":
-            keys = (CONF_MANUAL_PRICE, CONF_MANUAL_FEE)
-        elif contract is not None and contract.kind == "indexed":
-            keys = (CONF_MANUAL_FACTOR, CONF_MANUAL_BASE, CONF_MANUAL_FEE)
+        figures = () if contract is None else KWH_FIGURES.get(contract.kind, ())
+        keys = (*figures, CONF_MANUAL_FEE)
         bounds = {
             key: (0.0, MANUAL_FACTOR_MAX if key == CONF_MANUAL_FACTOR else _SIGNED_MAX)
             for key in keys

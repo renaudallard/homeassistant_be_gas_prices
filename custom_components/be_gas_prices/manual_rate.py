@@ -38,8 +38,9 @@ included, as the form asks.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from dataclasses import replace
-from typing import Any
+from typing import Any, Final
 
 from .const import (
     CONF_MANUAL_BASE,
@@ -52,41 +53,51 @@ from .providers._rates import EnergyRates, FixedRates, IndexedRates
 
 _LOGGER = logging.getLogger(__name__)
 
+# What a kWh of a contract is priced on, by its kind. A variable one has no
+# figure of its own: its price is the supplier's for each month.
+KWH_FIGURES: Final[dict[str, tuple[str, ...]]] = {
+    "fixed": (CONF_MANUAL_PRICE,),
+    "indexed": (CONF_MANUAL_FACTOR, CONF_MANUAL_BASE),
+}
+
 # The factors past MANUAL_FACTOR_MAX said to be ignored, so that every month
 # billed on one does not say it again.
 _IGNORED: set[float] = set()
 
 
-def _number(data: dict[str, Any], key: str) -> float | None:
+def typed_figure(data: Mapping[str, Any], key: str) -> float | None:
+    """The figure typed under ``key``, or None where the card's stands."""
     value = data.get(key)
-    return None if value is None or value == "" else float(value)
+    figure = None if value is None or value == "" else float(value)
+    if key != CONF_MANUAL_FACTOR or figure is None or figure <= MANUAL_FACTOR_MAX:
+        return figure
+    # Typed before the form capped it.
+    if figure not in _IGNORED:
+        _IGNORED.add(figure)
+        _LOGGER.warning(
+            "Typed index factor %s is past %s c EUR/kWh per EUR/MWh, the "
+            "multiplier a formula prints: the card's factor is billed. Type the "
+            "factor again in the contract's settings",
+            figure,
+            MANUAL_FACTOR_MAX,
+        )
+    return None
 
 
 def manual_leg(leg: EnergyRates, data: dict[str, Any], vat_rate: float) -> EnergyRates:
     """``leg`` with the typed figures of ``data`` in place of the card's,
     grossed by ``vat_rate``, the residential rate of the month billed."""
     vat = 1.0 + vat_rate
-    price = _number(data, CONF_MANUAL_PRICE)
-    factor = _number(data, CONF_MANUAL_FACTOR)
-    base = _number(data, CONF_MANUAL_BASE)
-    fee = _number(data, CONF_MANUAL_FEE)
+    price = typed_figure(data, CONF_MANUAL_PRICE)
+    fee = typed_figure(data, CONF_MANUAL_FEE)
     if isinstance(leg, FixedRates) and price is not None:
         leg = replace(leg, price=price / 100.0 * vat)
     elif isinstance(leg, IndexedRates):
         # Each figure on its own: a contract may differ from its card by its
         # base alone, and every field of the form is optional.
-        if factor is not None and factor > MANUAL_FACTOR_MAX:
-            # Typed before the form capped it: the card's factor stands.
-            if factor not in _IGNORED:
-                _IGNORED.add(factor)
-                _LOGGER.warning(
-                    "Typed index factor %s is past %s c EUR/kWh per EUR/MWh, the "
-                    "multiplier a formula prints: the card's factor is billed. Type the "
-                    "factor again in the contract's settings",
-                    factor,
-                    MANUAL_FACTOR_MAX,
-                )
-        elif factor is not None:
+        factor = typed_figure(data, CONF_MANUAL_FACTOR)
+        base = typed_figure(data, CONF_MANUAL_BASE)
+        if factor is not None:
             leg = replace(leg, factor=factor / 100.0 * vat)
         if base is not None:
             leg = replace(leg, base=base / 100.0 * vat)

@@ -70,6 +70,9 @@ from custom_components.be_gas_prices.const import (
     CONF_CONVERSION_FACTOR,
     CONF_CONVERSION_MODE,
     CONF_DSO,
+    CONF_MANUAL_BASE,
+    CONF_MANUAL_FACTOR,
+    CONF_MANUAL_FEE,
     CONF_REGION,
     CONF_SUPPLIER,
     CONF_TARIFF_CARD_DATE,
@@ -550,6 +553,44 @@ async def test_the_signing_card_not_read_leaves_its_lines_out(hass: HomeAssistan
     assert issue is not None
     assert issue.translation_placeholders is not None
     assert issue.translation_placeholders["count"] == "5"
+
+
+@pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")
+@pytest.mark.parametrize("typed", [False, True])
+async def test_a_signing_card_nobody_holds_leaves_its_lines_out(
+    hass: HomeAssistant, typed: bool
+) -> None:
+    """A contract of October 2021, whose card nobody holds: the energy and
+    the yearly fee of a right bill were held against each month's own card,
+    whose fee is another, and raised the Repairs card. They are compared
+    only where the household typed what it signed at."""
+    signed = _signed().energy
+    assert isinstance(signed, IndexedRates)
+    figures = {
+        CONF_MANUAL_FACTOR: signed.factor * 100.0 / 1.06,
+        CONF_MANUAL_BASE: signed.base * 100.0 / 1.06,
+        CONF_MANUAL_FEE: signed.yearly_fixed_fee,
+    }
+    right = [line for n, line in enumerate(BILL) if n not in (7, 9, 10, 11, 12)]
+    hass.states.async_set(_BILL_ENTITY, "2000.00", _attributes(right))
+    data = {**DATA, CONF_TARIFF_CARD_DATE: "2021-10-01", **(figures if typed else {})}
+    entry = await _setup(hass, data)
+    entity = _check_entity(hass, entry)
+    assert entity is not None
+    state = hass.states.get(entity)
+    assert state is not None
+    lines = [(line["status"], line["reason"]) for line in state.attributes["lines"]]
+    reason = "no card is held for 2021-10, the month the contract was signed in"
+    if typed:
+        assert lines[0] == (OK, None)
+        # A typed formula is priced at each month's index, not the quarter's.
+        assert lines[1] == (NOT_COMPARED, "the rate priced here changes in 2025-02")
+    else:
+        assert lines[:5] == [(NOT_COMPARED, reason)] * 5
+    assert lines[5:] == [(OK, None)] * 4
+    assert state.state == "0"
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, f"bill_lines_off_{entry.entry_id}") is None
 
 
 @pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")

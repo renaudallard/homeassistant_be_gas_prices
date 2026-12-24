@@ -65,15 +65,18 @@ keep what they show.
   `kwh`, `days`, `days_on_record`, `first_day_on_record`, `covered` (every
   day from the one before `start` to `end` on record, the hourly rows
   ending at `start`'s and at the day after `end`'s local midnight held, no
-  total started over in between, and the signing card read), `annual_kwh`,
+  total started over in between, and the signing card held, or held by
+  nobody and its figures typed), `annual_kwh`,
   `months_on_stand_in_card`, `signing_month_not_read` (the closed month a
   fixed or indexed contract was signed in, where reading its card failed
   just now, the site or the card archive not answering, or a page answered
   at the signing day's card's own address, so each month was billed off its
   own card, or off the signing month's where only the signing day's read
   failed; a card that does not parse counts as none published, asked again
-  a day later; null otherwise),
-  `provisional_months`
+  a day later; null otherwise), `months_on_own_card` (every month asked where
+  no card of that closed month is held, so the energy and the fee are each
+  month's own card's for good, unless the household typed the price, or the
+  factor and base, and the fee; empty otherwise), `provisional_months`
   and each month's `kwh`, `days`, `energy`, `network`, `taxes`, `fixed` and
   `total`. The Eneco integration reads `cost` and `covered`, and adds
   `months_on_stand_in_card` and `signing_month_not_read` to the reason it
@@ -85,8 +88,11 @@ keep what they show.
   and `signing_month_not_read` as `bill_cost` gives it: the rates are then
   not on the contract's signed figures, but each month's card's as
   `stand_in_card` and `provisional` say (the card in hand for a month to
-  come), or the signing month's where only the signing day's read failed.
-  The Eneco integration reads `month` and `eur_per_kwh`.
+  come), or the signing month's where only the signing day's read failed;
+  `months_on_own_card` as `bill_cost` gives it, but for a fee not typed,
+  which no rate holds. The Eneco integration reads `month` and
+  `eur_per_kwh`, and takes no rate where `signing_month_not_read` names a
+  month.
 
 ## Repairs
 

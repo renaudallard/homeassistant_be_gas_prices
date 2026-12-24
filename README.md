@@ -510,7 +510,8 @@ year, before VAT), and a status:
 - `not_compared`, with the reason: a label not matched, a flat amount, a
   month whose card is not held or whose energy price is not final yet, the
   energy and the yearly fee while the card your contract was signed on,
-  which they are billed off, could not be read, a line starting before the
+  which they are billed off, could not be read, or where nobody holds that
+  card and you did not type its figures, a line starting before the
   contract start date or a switch recorded with *Record a change of contract
   this year*, billed under the earlier contract, or a line over months priced here at
   different rates, such as a network term across 1 January or an excise
@@ -780,7 +781,11 @@ month now closed, could not be read just now, its site or the card archive
 not answering, or a page answered in place of the signing day's card, every
 month is billed off its own card meanwhile, or off the signing month's where only the signing day's read
 failed: the month is named (`signing_month_not_read`) and the answer is not
-covered. It reads the meter's history, so only an administrator can call it.
+covered. Where nobody holds that card, as for a contract older than the
+archives, every month stays billed off its own card, a new customer's price:
+the months are listed (`months_on_own_card`) and the answer is not covered,
+unless you typed the figures of your contract, its yearly fee included. It
+reads the meter's history, so only an administrator can call it.
 The first day can be as early as 1 January two years back, so a yearly bill
 can be priced until the next one comes; with the calorific values of a
 reception station, which are read from January of last year, an older month is
@@ -794,8 +799,10 @@ and a month after this one the card in hand; both are marked `provisional`
 unless the price is fixed, and `stand_in_card` names a past month priced on
 the card in hand. Where the card the contract was signed on could not be read
 just now, the month is named (`signing_month_not_read`) as `bill_cost` names
-it. The Eneco integration calls it to project a yearly bill. Only an
-administrator can call it, since it fetches the cards of the months asked.
+it, and where nobody holds that card and you did not type its price or
+formula, the months are listed (`months_on_own_card`). The Eneco integration
+calls it to project a yearly bill. Only an administrator can call it, since it
+fetches the cards of the months asked.
 
 ## Diagnostics
 

@@ -46,7 +46,9 @@ from homeassistant.util.json import JsonValueType
 
 from . import fluvius, network_sheet
 from .bill import month_key
+from .bill_check import ENERGY, SUPPLIER_FEE
 from .const import (
+    CONF_MANUAL_FEE,
     DOMAIN,
     FLUVIUS_KEYS,
     MEASURED_YEAR_GAP_DAYS,
@@ -68,6 +70,7 @@ from .gas_meter import (
     hourly_changes,
     statistic_kind,
 )
+from .manual_rate import KWH_FIGURES, typed_figure
 from .pricing import PricingError
 from .providers._pdf import shown_text
 from .running_costs import RunningCosts, months_between, running_costs, to_kwh
@@ -116,27 +119,41 @@ def check_window(coordinator: GasCoordinator, start: date, end: date, today: dat
         raise _invalid("window_before_switch", switched=began.isoformat())
 
 
+def _signed_figures(coordinator: _InputsMixin) -> tuple[str, ...]:
+    """What the card a contract was signed on prices a kWh on, by the names
+    the household types it under: nothing for a variable product or the
+    custom supplier's."""
+    if coordinator.extractor.id == SUPPLIER_CUSTOM:
+        return ()
+    contracts = coordinator.extractor.contracts
+    kind = next((c.kind for c in contracts if c.id == coordinator.contract), "")
+    return KWH_FIGURES.get(kind, ())
+
+
+def _signed_month(coordinator: _InputsMixin, due: date) -> str | None:
+    """The closed month the contract was signed in, whose card its energy
+    and fee are billed off (``bill.contract_leg``). None where the entry
+    names none, the month is not closed in Belgium, or the contract's
+    energy is no signed figure."""
+    month = signing_month(coordinator._data)
+    if month is None or month >= month_key(due) or not _signed_figures(coordinator):
+        return None
+    return month
+
+
 def signing_month_not_read(coordinator: _InputsMixin, due: date) -> str | None:
-    """The closed month the contract was signed in, where reading its card
-    failed just now: a fixed or indexed contract's energy is billed off that
-    card (``bill.contract_leg``), and meanwhile off each month's own, or off
-    the month's card where the day's, for a supplier that reissues within a
-    month, failed. None where the entry names no signing month, its card is
-    held or no card of it is published (an answer, not a failure), the
-    month is not closed in Belgium, or the contract's energy is no signed
-    figure: a variable product's or the custom supplier's. Figures the
-    household typed in full do not clear it: the signing card also says
-    which months a fee is waived for (``bill.fee_waiver``)."""
-    data = coordinator._data
-    month = signing_month(data)
-    if month is None or month >= month_key(due) or coordinator.extractor.id == SUPPLIER_CUSTOM:
+    """The month the contract was signed in (:func:`_signed_month`), where
+    reading its card failed just now: the contract is billed meanwhile off
+    each month's own, or off the month's card where the day's, for a
+    supplier that reissues within a month, failed. None where its card is
+    held, or no card of it is published: an answer, not a failure
+    (:func:`terms_not_held`). Figures the household typed in full do not
+    clear it: the signing card also says which months a fee is waived for
+    (``bill.fee_waiver``)."""
+    month = _signed_month(coordinator, due)
+    if month is None:
         return None
-    kind = next(
-        (c.kind for c in coordinator.extractor.contracts if c.id == coordinator.contract), None
-    )
-    if kind is None or kind == "variable":
-        return None
-    keys = signing_keys(data, coordinator.extractor)
+    keys = signing_keys(coordinator._data, coordinator.extractor)
 
     def failed(key: str) -> bool:
         # A read that failed leaves no row; one that found no card leaves
@@ -151,6 +168,25 @@ def signing_month_not_read(coordinator: _InputsMixin, due: date) -> str | None:
     if len(keys) > 1 and failed(keys[0]):
         return month
     return month if coordinator._signing_card() is None and failed(keys[-1]) else None
+
+
+def terms_not_held(coordinator: _InputsMixin, due: date) -> tuple[str, ...]:
+    """Which of the energy and the supplier's fee, by ``bill_check``'s names,
+    are billed off each month's own card for good: nobody holds the card the
+    contract was signed on (:func:`_signed_month`), and the household did
+    not type the figures it gave."""
+    if (
+        _signed_month(coordinator, due) is None
+        or coordinator._signing_card() is not None
+        or signing_month_not_read(coordinator, due) is not None
+    ):
+        return ()
+    billed = {ENERGY: _signed_figures(coordinator), SUPPLIER_FEE: (CONF_MANUAL_FEE,)}
+    return tuple(
+        line
+        for line, figures in billed.items()
+        if any(typed_figure(coordinator._data, figure) is None for figure in figures)
+    )
 
 
 async def _edges_read(
@@ -259,6 +295,9 @@ async def window_cost(
 
     on_record = sorted(day for day in changes if start <= day <= end)
     signing_not_read = signing_month_not_read(coordinator, due)
+    own_card: list[JsonValueType] = []
+    if terms_not_held(coordinator, due):
+        own_card.extend(months_between(start, end))
     stand_ins: list[JsonValueType] = list(costs.months_on_current_card)
     if stand_in and end_month not in stand_ins:
         stand_ins.append(end_month)
@@ -274,13 +313,15 @@ async def window_cost(
         # a bill against either: every month was billed off its own card.
         "covered": whole
         and all(changes[day] >= 0.0 for day in on_record)
-        and signing_not_read is None,
+        and signing_not_read is None
+        and not own_card,
         "days": (end - start).days + 1,
         "days_on_record": len(on_record),
         "first_day_on_record": on_record[0].isoformat() if on_record else None,
         "annual_kwh": round(household.annual_kwh, 1),
         "months_on_stand_in_card": stand_ins,
         "signing_month_not_read": signing_not_read,
+        "months_on_own_card": own_card,
         "provisional_months": [bill.month for bill in costs.months if bill.provisional],
         "months": [
             {

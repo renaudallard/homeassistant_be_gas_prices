@@ -547,7 +547,7 @@
     },
     "bill_cost": {
       "name": "Coût d'une facture",
-      "description": "Calcule le prix du gaz que le compteur a enregistré sur une suite de jours révolus, comme le coût de l'année, pour le comparer à la facture d'un fournisseur. Renvoie le coût TVA comprise, les kWh, la part de ces jours que le compteur couvre et le mois où le contrat a été signé si sa carte n'a pas pu être lue à l'instant.",
+      "description": "Calcule le prix du gaz que le compteur a enregistré sur une suite de jours révolus, comme le coût de l'année, pour le comparer à la facture d'un fournisseur. Renvoie le coût TVA comprise, les kWh, la part de ces jours que le compteur couvre, le mois où le contrat a été signé si sa carte n'a pas pu être lue à l'instant, et les mois calculés sur leur propre carte faute de trouver celle du contrat.",
       "fields": {
         "entry_id": {
           "name": "Entrée",
@@ -565,7 +565,7 @@
     },
     "energy_rate": {
       "name": "Prix de l'énergie",
-      "description": "Donne le prix de l'énergie de chaque mois, TVA comprise, tel que le contrat est facturé sur ses cartes et son index, pour projeter la prochaine facture d'un fournisseur. Un mois dont l'index n'est pas encore publié est calculé sur le dernier et marqué provisoire. Indique le mois où le contrat a été signé si sa carte n'a pas pu être lue à l'instant.",
+      "description": "Donne le prix de l'énergie de chaque mois, TVA comprise, tel que le contrat est facturé sur ses cartes et son index, pour projeter la prochaine facture d'un fournisseur. Un mois dont l'index n'est pas encore publié est calculé sur le dernier et marqué provisoire. Indique le mois où le contrat a été signé si sa carte n'a pas pu être lue à l'instant, et les mois calculés sur leur propre carte faute de trouver celle du contrat.",
       "fields": {
         "entry_id": {
           "name": "Entrée",

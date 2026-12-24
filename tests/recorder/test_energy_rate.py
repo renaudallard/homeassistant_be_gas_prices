@@ -39,7 +39,12 @@ import pytest
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 
-from custom_components.be_gas_prices.const import CONF_CONTRACT_START_DATE, DOMAIN
+from custom_components.be_gas_prices.const import (
+    CONF_CONTRACT_START_DATE,
+    CONF_MANUAL_BASE,
+    CONF_MANUAL_FACTOR,
+    DOMAIN,
+)
 from custom_components.be_gas_prices.providers._rates import FixedRates, VariableRates
 from custom_components.be_gas_prices.providers.base import ExtractorError
 from tests.harness import MockUser
@@ -135,6 +140,25 @@ async def test_a_signing_card_not_read_is_named(
     got = await _rates(hass, entry.entry_id, "2026-07-01", "2026-08-31")
 
     assert got["signing_month_not_read"] == named
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+@pytest.mark.parametrize("typed", [False, True])
+async def test_a_signing_card_nobody_holds_is_said(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None, typed: bool
+) -> None:
+    """No card of May, signed in, is published: each rate is its own month's
+    card's, those to come the card in hand's, and is named, unless the
+    household typed its formula. Its fee is no part of a rate."""
+    formula = {CONF_MANUAL_FACTOR: 0.11, CONF_MANUAL_BASE: 1.2} if typed else {}
+    await _meter(hass)
+    entry = await _setup_entry(hass, extra={CONF_CONTRACT_START_DATE: "2026-05-10", **formula})
+
+    got = await _rates(hass, entry.entry_id, "2026-08-01", "2026-10-31")
+
+    assert got["signing_month_not_read"] is None
+    assert got["months_on_own_card"] == ([] if typed else ["2026-08", "2026-09", "2026-10"])
 
 
 @pytest.mark.timeout(300, method="thread")
