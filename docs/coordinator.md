@@ -52,10 +52,17 @@ cards (`issues.sync_issues`).
    message logged as a warning and its traceback at debug; a probe raising
    one is no signal, and is logged the same way. `last_error` and every
    warning hold at most 500 characters of a reader's message. With no
-   card at all, or a stale one, the card archive is asked for its latest row
-   (`_adopt_archived_card`). With still no card the tick writes the Store,
-   so the next setup retry counts the failures on, and raises
-   `UpdateFailed`, which is what makes a first setup retry. A card read
+   card at all, one unconfirmed for 24 hours or one whose month is over,
+   the card archive is asked for its latest row (`_adopt_archived_card`),
+   whether the fetch failed or the supplier answered with the card of a
+   month over. A row that does not name the household's operator is as good
+   as none. The row is taken when it is of a later month, or of the same one,
+   says something else and was read (`_seen_on`) on a day after the card
+   in hand was last confirmed (`_outdated_by`), and an answer whose month is
+   over does not take its place. A card with no end date (Bolt's variable
+   ones) is never over. With still no card the
+   tick writes the Store, so the next setup retry counts the failures on, and
+   raises `UpdateFailed`, which is what makes a first setup retry. A card read
    that cannot price the household fails setup too, and Home Assistant
    tries again every 80 s: the Store names the release and the settings it
    was read for (`unpriced_for`), and within the hour a retry prices it
@@ -216,14 +223,15 @@ with its setup still retrying (`_entry_changed`), and when it is removed
 ## Staleness
 
 `snapshot_stale()` is true once the card is a week old (a week without a
-successful fetch, or a probe answering the key of the card in hand or the
-archive's OCR reading taken as a stand-in, which count as one; any other
-stand-in is as old as its month) or a week past the last day it prices (a supplier that has
-not published a new month). It raises the `snapshot_stale` Repairs card,
+successful fetch, or a probe answering the key of the card in hand, which
+counts as one) or a week past the last day it prices (a supplier that has
+not published a new month). A card the archive gives, in place of the one in
+hand or the same, is a day old, since the archive reads every card once a day,
+and an earlier month's as old as the end of that month. It raises the
+`snapshot_stale` Repairs card,
 whose fix flow fetches again at once and keeps the card when the card in
 hand is still stale, saying whether the fetch failed or the supplier still
-serves the card of a month over, and it is what lets the card archive stand
-in.
+serves the card of a month over.
 
 ## Services and the button
 

@@ -60,7 +60,7 @@ Paths relative to `custom_components/be_gas_prices/`.
 | --- | --- |
 | `__init__.py` | Entry setup and teardown, the `refresh`, `backfill_statistics`, `bill_cost` and `energy_rate` services, the automatic price and cost history backfills. |
 | `coordinator.py` | `GasCoordinator`: one tick fetches or keeps the card, refreshes index and calorific values, reads the meter and builds `CoordinatorData`. Persists its state in a Store. Three mixins hold the rest of it: |
-| `coordinator_card.py` | `_CardMixin`: when the card is due, fetching it, and the stand-ins while it cannot be read (a withdrawn contract's last card, the card archive's). |
+| `coordinator_card.py` | `_CardMixin`: when the card is due, fetching it, and what stands in for it (a withdrawn contract's last card, the card archive's). |
 | `coordinator_data.py` | `CoordinatorData`, the record every entity reads, and `Conversion`. |
 | `coordinator_inputs.py` | `_InputsMixin`: the index and calorific values, the past months' cards and the energy leg a contract is billed on. |
 | `coordinator_store.py` | `_StoreMixin`: the entry's Store, read at setup and written after a tick, and the digests saying whether a held figure still stands. |
@@ -132,7 +132,8 @@ async_setup_entry                       __init__.py
         v
     _tick()                             coordinator.py
         card:      probe / 24 h TTL -> extractor.fetch()     providers/<supplier>.py
-                   on failure: keep the card; if none or stale, the card archive
+                   on failure: keep the card
+                   none, unconfirmed for 24 h or its month over: the card archive
         index:     extractor.fetch_index() twice a day        (IndexedRates)
         calorific: Atrias GCV of the reception station daily  calorific.py
         excise:    article 419 from Justel daily              excise_law.py
@@ -167,9 +168,9 @@ async_setup_entry                       __init__.py
   fetched again after 24 hours. Either is fetched on every tick once its
   month is over until the next one is out.
 - A card that cannot be fetched never stops the pricing: the last good one
-  keeps serving, from the Store across a restart. With no card at all, or a
-  stale one (a week without a successful fetch, or a week past the month it
-  prices), the card archive's latest row stands in.
+  keeps serving, from the Store across a restart. With no card at all, one
+  unconfirmed for 24 hours or one whose month is over, the card archive's
+  latest row stands in where it is newer.
 - Index values are fetched twice a day, calorific values daily, both kept in
   the Store.
 - A month whose own card cannot be read is billed on the current card (for

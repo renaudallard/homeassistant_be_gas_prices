@@ -101,7 +101,11 @@ from custom_components.be_gas_prices.contract_periods import (
 )
 from custom_components.be_gas_prices.daily_ranking import DailyRanking, ranking_minute
 from custom_components.be_gas_prices.manual_rate import manual_leg
-from custom_components.be_gas_prices.month_cards import ArchiveUnavailable, MonthCardCache
+from custom_components.be_gas_prices.month_cards import (
+    ArchivedRow,
+    ArchiveUnavailable,
+    MonthCardCache,
+)
 from custom_components.be_gas_prices.pricing import compute_breakdown, fixed_costs
 from custom_components.be_gas_prices.providers import _pdf, engie
 from custom_components.be_gas_prices.providers._rates import Contract, FixedRates, IndexedRates
@@ -957,7 +961,7 @@ async def test_a_card_published_as_images_is_quoted_on_the_archive_reading() -> 
         fetch_index=None,
     )
     household = Household(DSO_FLUVIUS_KEMPEN, CALIBER_Q10, 17_000.0)
-    row = AsyncMock(return_value=(card, True))
+    row = AsyncMock(return_value=ArchivedRow(card, True))
     with patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", row):
         quote = await quote_contract(
             AsyncMock(),

@@ -32,8 +32,8 @@ gas meter out of the recorder, and prices the household on all of it.
 
 A card that cannot be fetched is never a reason to stop pricing: the last
 good one keeps serving, restored from the entry's store across a restart,
-and when there is none or it has gone stale the card archive stands in. The
-Repairs cards say when either happens.
+and when there is none, or it is over or a day unconfirmed, the card archive
+stands in. The Repairs cards say when the supplier's cannot be read.
 """
 
 from __future__ import annotations
@@ -174,8 +174,8 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
         self._probe_key: str | None = None
         self._card_source = "live"
         # The card in hand stands in for the one of the month: restored from
-        # the Store, the card archive's latest row taken after a failure, or
-        # a withdrawn contract's last card.
+        # the Store, the card archive's latest row, or a withdrawn contract's
+        # last card.
         # Due at once, unlike a card read for the month, here or by the
         # card archive, which is due when it changes or ages.
         self._stand_in = False

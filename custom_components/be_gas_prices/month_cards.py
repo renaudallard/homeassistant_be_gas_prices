@@ -39,7 +39,7 @@ import json
 import logging
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 import aiohttp
 from homeassistant.util import dt as dt_util
@@ -90,6 +90,17 @@ class ArchiveUnavailable(Exception):
     """GitHub did not answer; the month may well be there."""
 
 
+class ArchivedRow(NamedTuple):
+    """The card archive's row for one month."""
+
+    snapshot: SupplierSnapshot
+    # Read off page images, with the archive's OCR engine.
+    read_by_ocr: bool
+    # The day the archive read the card, moved on when it or its reader
+    # changed. A replay of the stored text keeps it.
+    seen_on: date | None = None
+
+
 async def fetch_archived_card(
     session: aiohttp.ClientSession,
     supplier: str,
@@ -99,7 +110,7 @@ async def fetch_archived_card(
 ) -> SupplierSnapshot | None:
     """The card archive's row for one month, or None where it holds none."""
     row = await fetch_archived_row(session, supplier, contract, region, month)
-    return None if row is None else row[0]
+    return None if row is None else row.snapshot
 
 
 async def fetch_archived_row(
@@ -108,9 +119,8 @@ async def fetch_archived_row(
     contract: str,
     region: str,
     month: str,
-) -> tuple[SupplierSnapshot, bool] | None:
-    """The card archive's row for one month and whether the archive read that
-    card with its OCR engine, or None where it holds none."""
+) -> ArchivedRow | None:
+    """The card archive's row for one month, or None where it holds none."""
     url = f"{CARD_ARCHIVE_URL}/{supplier}/{contract}/{region}/{month}.json"
     try:
         async with checked_request(session, url, timeout=20) as resp:
@@ -138,11 +148,15 @@ async def fetch_archived_row(
         # every card after it.
         _LOGGER.debug("card archive row %s ends on %s", url, snapshot.valid_until)
         return None
-    sources = blob.get("_sources") if isinstance(blob, dict) else None
+    sources = blob.get("_sources")
     read_by_ocr = isinstance(sources, list) and any(
         isinstance(source, dict) and source.get("ocr") for source in sources
     )
-    return snapshot, read_by_ocr
+    try:
+        seen_on = date.fromisoformat(blob["_seen_on"])
+    except (KeyError, TypeError, ValueError):
+        seen_on = None
+    return ArchivedRow(snapshot, read_by_ocr, seen_on)
 
 
 CurrentSource = Literal["live", "ocr", "archive"]
@@ -187,8 +201,7 @@ async def current_card(
             row = None
         if row is None:
             raise err from None
-        snapshot, read_by_ocr = row
-        return snapshot, "ocr" if read_by_ocr else "archive"
+        return row.snapshot, "ocr" if row.read_by_ocr else "archive"
     if snapshot.valid_until is None or f"{snapshot.valid_until:%Y-%m}" <= month:
         return snapshot, "live"
     running: SupplierSnapshot | None = None
@@ -210,8 +223,8 @@ async def current_card(
         except ArchiveUnavailable as err:
             raise ExtractorError(str(err)) from err
         if row is not None:
-            running, read_by_ocr = row
-            source = "ocr" if read_by_ocr else "archive"
+            running = row.snapshot
+            source = "ocr" if row.read_by_ocr else "archive"
     # Only the running month's own card: an archive answering with another
     # month's is no better than the card online.
     if running is not None and card_of_month(running, month):

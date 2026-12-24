@@ -192,7 +192,8 @@ this integration prices like any other.
 
 - **Self-healing**: the last good card keeps pricing through an outage, a
   restart while a supplier is down prices on the stored card, and the card
-  archive stands in when there is none. Repairs cards explain what needs you.
+  archive stands in when there is none or when it has a later one. Repairs
+  cards explain what needs you.
 - **Postcode to network operator**, **translated UI** (EN, NL, FR, DE), an
   **expert custom supplier** for a product with no public card.
 
@@ -530,9 +531,10 @@ were still October's and Luminus's BasicFlex Online card was only in its
 tariff archive; TotalEnergies' index table still ended with August.
 
 The integration expects this. The last card read keeps pricing until the new
-one is out, a month whose index is not published yet is priced at the latest
-one and marked provisional, and a Luminus card missing from its address is
-read from Luminus's archive. From the 1st to the 5th of a month, a card that
+one is read, on the supplier's site or in the card archive, a month whose
+index is not published yet is priced at the latest one and marked
+provisional, and a Luminus card missing from its address is read from
+Luminus's archive. From the 1st to the 5th of a month, a card that
 is missing or does not parse raises no Repairs card while the entry still
 prices on a card, if its failures began that month: suppliers are often late
 then, or change their cards, and the project's daily checks flag such a
@@ -554,15 +556,19 @@ missing is under [Failure mode](#failure-mode).
 ## Failure mode
 
 A card that cannot be fetched never stops the pricing. The last good one keeps
-serving, from storage across a restart; with none at all, or one that has gone
-stale (a week without a successful fetch, or a week past the month it prices),
-the project's card archive stands in. Fixing the `snapshot_stale` Repairs card
-fetches the card again, and says so when the fetch worked but the supplier
-still serves the card of a month that ended over a week ago: the repair stays
-until a newer card is out. `extractor_unreachable` appears after two fetches
-in a row that the supplier's site did not answer (a timeout, a lost
-connection, a 5xx, a 403, 408 or 429 that a retry usually gets past, or a
-page without a single link, such as a firewall's bot check), and clears once
+serving, from storage across a restart. With none at all, one the supplier has
+not confirmed for a day or one whose month is over, the project's card archive
+is asked at every update: its card stands in when it is of a later month, or
+corrects this month's, and it stays while the supplier still serves the card
+of the month before. A card with no end date, as Bolt's variable ones, is in
+force until the next one and never over. The `snapshot_stale` Repairs card
+appears when neither gave the card for a week, or a week past the month it
+prices. Fixing it fetches the card again, and says so when the fetch worked
+but the supplier still serves the card of a month that ended over a week ago:
+the repair stays until a newer card is out. `extractor_unreachable` appears
+after two fetches in a row that the supplier's site did not answer (a timeout,
+a lost connection, a 5xx, a 403, 408 or 429 that a retry usually gets past, or
+a page without a single link, such as a firewall's bot check), and clears once
 it answers, with a card or without. `extractor_failed` appears at
 the first failure a retry will not fix, and `extractor_card_missing` in its
 place when it found no card at the address (a 404 or 410, a web page served
@@ -606,6 +612,9 @@ Every hour, each entry runs one refresh:
   until the next one is out. A fetch has 180 s in all; past that, or on a
   failure, the last good card keeps pricing and the next refresh tries
   again.
+- **The card archive's card**, for an entry with the option on, on every
+  refresh while the card in hand is over or a day unconfirmed: this month's
+  file, then those of the months before it until one is there.
 - **The supplier's index values**, for an indexed contract, twice a day.
 - **Atrias's calorific values**, once a day, only for an entry converting on
   its reception station, and only the months not held yet.
@@ -666,9 +675,10 @@ each run looks at the cards it stored and files `[archive-cards] a card
 embeds glyphs the OCR library has not learnt` when one carries such a glyph,
 naming the card to learn it from. An installation reads the archive for a
 past month before the supplier's own archive, for the running month of a card
-published as images, as a stand-in when it holds no card or a stale one, and
-for an earlier contract's running month while that supplier cannot be
-reached. The request names the supplier, the contract, the region and the
+published as images, as a stand-in when it holds no card, one the supplier has
+not confirmed for a day or one whose month is over, and for an earlier
+contract's running month while that supplier cannot be reached and no card of
+it is held. The request names the supplier, the contract, the region and the
 month and nothing else; the option in the settings switches it off.
 
 The workflow also writes the residential VAT rate the cards of each month

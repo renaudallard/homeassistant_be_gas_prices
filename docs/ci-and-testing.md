@@ -608,8 +608,9 @@ under `gas/`:
 
 - `cards/<supplier>/<contract>/<region>/<YYYY-MM>.json`: the snapshot as
   `snapshot_codec.snapshot_to_json` writes it, which is what
-  `month_cards.fetch_archived_card` reads, plus `_seen_on`, `_sources` and
-  `_via` (`live` or `archive`), which the reader ignores. A source the OCR
+  `month_cards.fetch_archived_card` reads, plus `_seen_on` (the day the card
+  was read, moved on when it or what reads it changed, and kept by a
+  replay), `_sources` and `_via` (`live` or `archive`). A source the OCR
   engine read carries `"ocr"`, the engine version. A live card with no end
   date whose label names an earlier month is filed under the month it was
   seen in as well (`_seen_in_force`): such a copy is known by that shape

@@ -261,11 +261,12 @@ A card published as page images (Ecofix's) is read there with the OCR engine
 [ocr_price_cards](https://github.com/renaudallard/ocr_price_cards), and each
 source it read records the engine version (`"ocr"` in `_sources`).
 An installation reads the archive (`month_cards.fetch_archived_card`, and
-`fetch_archived_row` for the OCR flag) for a past month, before the
+`fetch_archived_row` for the OCR flag and the day the card was read)
+for a past month, before the
 supplier's own archive, which costs a PDF and a parse per month, for the
 running month of a card published as images
-(`month_cards.current_card`), and when its current card cannot be read at
-all or has gone stale. The request names the supplier, the contract,
+(`month_cards.current_card`), and when it holds no card, one unconfirmed for
+24 hours or one whose month is over. The request names the supplier, the contract,
 the region and the month and nothing else; the *Read the project's card
 archive* option switches it off. A row past 256 KiB is refused as it
 streams (the largest of the 3,037 held on 5 November 2026 was 4 kB), and so

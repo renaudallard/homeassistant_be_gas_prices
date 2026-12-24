@@ -2689,12 +2689,13 @@ async def test_a_card_published_as_images_is_read_by_the_ocr_engine(
     assert card["ocr"] == "0.3.0+aaaaaaaaaaaa"
     assert snapshot_from_json(row) == _snapshot("acme_fix", "2026-09", 0.09)
     assert len(read) == 1
-    # What an installation reads: the row, and that it was read off an image.
+    # What an installation reads: the row, that it was read off an image, and
+    # the day it was first read.
     reader = _Session(
         {f"{CARD_ARCHIVE_URL}/acme/acme_fix/wallonia/2026-09.json": path.read_bytes()}
     )
     got = await fetch_archived_row(reader, "acme", "acme_fix", "wallonia", "2026-09")  # type: ignore[arg-type]
-    assert got == (_snapshot("acme_fix", "2026-09", 0.09), True)
+    assert got == (_snapshot("acme_fix", "2026-09", 0.09), True, NOW.date())
 
     # The same bytes the next day: the stored reading, not the engine.
     await ac.archive(out, extractors=[_ImageAcme().extractor()], now=NOW, sleep=_no_sleep)
@@ -3287,7 +3288,16 @@ async def test_a_card_read_by_its_text_layer_is_not_marked(tmp_path: Path, web: 
         {f"{CARD_ARCHIVE_URL}/acme/acme_fix/wallonia/2026-09.json": path.read_bytes()}
     )
     got = await fetch_archived_row(reader, "acme", "acme_fix", "wallonia", "2026-09")  # type: ignore[arg-type]
-    assert got is not None and got[1] is False
+    assert got is not None and got.read_by_ocr is False
+
+
+@pytest.mark.parametrize("seen_on", [None, 20260911, "", "11/09/2026"])
+async def test_a_row_without_the_day_it_was_read_is_read_all_the_same(seen_on: Any) -> None:
+    row = {**snapshot_to_json(_snapshot("acme_fix", "2026-09", 0.09)), "_seen_on": seen_on}
+    url = f"{CARD_ARCHIVE_URL}/acme/acme_fix/wallonia/2026-09.json"
+    reader = _Session({url: json.dumps(row).encode()})
+    got = await fetch_archived_row(reader, "acme", "acme_fix", "wallonia", "2026-09")  # type: ignore[arg-type]
+    assert got == (_snapshot("acme_fix", "2026-09", 0.09), False, None)
 
 
 _KEMPEN = {

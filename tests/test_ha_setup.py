@@ -32,7 +32,7 @@ import json
 import logging
 from collections.abc import Iterator
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -115,7 +115,11 @@ from custom_components.be_gas_prices.contract_periods import record_switch, remo
 from custom_components.be_gas_prices.coordinator import GasCoordinator
 from custom_components.be_gas_prices.gas_meter import RecorderUnavailable
 from custom_components.be_gas_prices.markdown_text import escape_markdown
-from custom_components.be_gas_prices.month_cards import ArchiveUnavailable, MonthCard
+from custom_components.be_gas_prices.month_cards import (
+    ArchivedRow,
+    ArchiveUnavailable,
+    MonthCard,
+)
 from custom_components.be_gas_prices.providers import _pdf, eneco, engie, octaplus, social
 from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers.base import (
@@ -669,7 +673,7 @@ async def test_the_archive_stands_in_after_an_unexpected_error(
     fetch.side_effect = IndexError("list index out of range")
     with patch(
         "custom_components.be_gas_prices.coordinator_card.fetch_archived_row",
-        AsyncMock(return_value=(card, False)),
+        AsyncMock(return_value=ArchivedRow(card, False)),
     ):
         entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
     assert entry.state is ConfigEntryState.LOADED
@@ -2252,7 +2256,7 @@ async def test_the_meter_read_after_setup_asks_no_supplier_again(
     fetch.side_effect = ExtractorError("Engie: variable price block or formula not found")
     with patch(
         "custom_components.be_gas_prices.coordinator_card.fetch_archived_row",
-        AsyncMock(return_value=(card, False)),
+        AsyncMock(return_value=ArchivedRow(card, False)),
     ):
         entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
     assert not entry.runtime_data.meter_reads_pending
@@ -2737,7 +2741,7 @@ async def test_the_month_cards_landing_after_setup_ask_no_supplier_again(
     with (
         patch(
             "custom_components.be_gas_prices.coordinator_card.fetch_archived_row",
-            AsyncMock(return_value=(card, False)),
+            AsyncMock(return_value=ArchivedRow(card, False)),
         ),
         patch("custom_components.be_gas_prices.month_cards.fetch_archived_card", slow_archive),
     ):
@@ -4438,7 +4442,7 @@ async def test_a_stored_card_of_another_region_is_not_restored(
     card archive is asked instead."""
     walloon = fetch.return_value
     flemish = replace(walloon, dsos={DSO_FLUVIUS_IMEWO: walloon.dsos[DSO_ORES]})
-    archived = AsyncMock(return_value=(flemish, False))
+    archived = AsyncMock(return_value=ArchivedRow(flemish, False))
     with patch("custom_components.be_gas_prices.coordinator_card.fetch_archived_row", archived):
         entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
         await entry.runtime_data.async_save()
@@ -4827,7 +4831,7 @@ async def test_a_card_published_as_images_prices_on_the_archive_reading(
     running month prices the entry, and the Repairs card says so."""
     card = fetch.return_value
     fetch.side_effect = CardNotReadableError("card has no text layer")
-    row = AsyncMock(return_value=(card, True))
+    row = AsyncMock(return_value=ArchivedRow(card, True))
     with patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", row):
         entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
     # The running month's row; the past months' cards are asked for too.
@@ -4849,7 +4853,7 @@ async def test_the_archive_reading_of_a_card_is_kept_like_a_card_read_here(
     when it ages, not on every tick."""
     card = fetch.return_value
     fetch.side_effect = CardNotReadableError("card has no text layer")
-    row = AsyncMock(return_value=(card, False))
+    row = AsyncMock(return_value=ArchivedRow(card, False))
     with patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", row):
         entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
         assert entry.runtime_data.data.card_source == "archive"
@@ -4892,6 +4896,22 @@ async def test_a_card_put_up_early_waits_for_its_month(
     assert coordinator.data.snapshot.publication_label == "2026-10"
 
 
+@pytest.mark.freeze_time("2026-09-29 10:00:00+02:00")
+async def test_an_early_card_taken_back_leaves_the_running_month_s(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """Set up on the next month's card, no archive holding the running one's:
+    the site showing that again, it prices the month it is for."""
+    september = fetch.return_value
+    fetch.return_value = _next_month(september)
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+    assert coordinator.data.snapshot.publication_label == "2026-10"
+    fetch.return_value = september
+    await _tick_at(hass, freezer, "2026-09-30 11:00:00")
+    assert coordinator.data.snapshot == september
+
+
 @pytest.mark.freeze_time("2026-09-30 11:00:00+02:00")
 async def test_an_early_card_gives_way_to_the_card_archive_s_row(
     hass: HomeAssistant, fetch: AsyncMock
@@ -4900,7 +4920,7 @@ async def test_an_early_card_gives_way_to_the_card_archive_s_row(
     hand: the running month's row prices it."""
     september = fetch.return_value
     fetch.return_value = _next_month(september)
-    row = AsyncMock(return_value=(september, False))
+    row = AsyncMock(return_value=ArchivedRow(september, False))
     with patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", row):
         entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
     assert row.await_args_list[0].args[1:] == ("engie", "engie_flow", REGION_WALLONIA, "2026-09")
@@ -4919,7 +4939,8 @@ async def test_an_early_card_is_taken_when_no_archive_has_the_month(
     fetch.return_value = early
     row = None
     if held is not None:
-        row = (replace(september, publication_label=held, valid_until=date(2026, 8, 31)), False)
+        august = replace(september, publication_label=held, valid_until=date(2026, 8, 31))
+        row = ArchivedRow(august, False)
     with patch(
         "custom_components.be_gas_prices.month_cards.fetch_archived_row",
         AsyncMock(return_value=row),
@@ -4960,7 +4981,7 @@ async def test_a_stand_in_from_the_archive_is_asked_for_again_at_once(
     fetch.side_effect = ExtractorError("Engie: variable price block or formula not found")
     with patch(
         "custom_components.be_gas_prices.coordinator_card.fetch_archived_row",
-        AsyncMock(return_value=(card, False)),
+        AsyncMock(return_value=ArchivedRow(card, False)),
     ):
         entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
         assert entry.runtime_data.data.card_source == "archive"
@@ -4979,7 +5000,7 @@ async def test_the_archive_stands_in_for_a_stale_card_with_no_end_date(
     september = replace(fetch.return_value, valid_until=None)
     october = replace(september, publication_label="2026-10")
     fetch.return_value = september
-    row = AsyncMock(return_value=(october, False))
+    row = AsyncMock(return_value=ArchivedRow(october, False))
     with patch("custom_components.be_gas_prices.coordinator_card.fetch_archived_row", row):
         entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
         fetch.side_effect = ExtractorError("Engie: variable price block or formula not found")
@@ -4989,6 +5010,262 @@ async def test_the_archive_stands_in_for_a_stale_card_with_no_end_date(
     data = entry.runtime_data.data
     assert data.card_source == "archive"
     assert data.snapshot.publication_label == "2026-10"
+
+
+def _archive(rows: dict[str, ArchivedRow]) -> AsyncMock:
+    """The card archive, holding ``rows`` by month."""
+
+    async def row(
+        _session: Any, _supplier: str, _contract: str, _region: str, month: str
+    ) -> ArchivedRow | None:
+        return rows.get(month)
+
+    return AsyncMock(side_effect=row)
+
+
+async def _tick_at(hass: HomeAssistant, freezer: FrozenDateTimeFactory, moment: str) -> None:
+    freezer.move_to(f"{moment}+02:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+_ARCHIVED_ROW = "custom_components.be_gas_prices.coordinator_card.fetch_archived_row"
+
+
+@pytest.mark.freeze_time("2026-09-30 10:00:00+02:00")
+async def test_the_archive_s_card_is_taken_once_the_one_in_hand_is_over(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """The supplier cannot be read from the 30th on, and the archive files
+    October's card on the 2nd: September's was kept until it was a week past
+    its month."""
+    september = fetch.return_value
+    october = _next_month(september)
+    rows = {"2026-09": ArchivedRow(september, False, date(2026, 9, 1))}
+    archive = _archive(rows)
+    with patch(_ARCHIVED_ROW, archive):
+        entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+        coordinator = entry.runtime_data
+        fetch.side_effect = ExtractorError("Engie: variable price block or formula not found")
+        await coordinator.async_force_refresh(wait=True)
+        # A card the supplier gave within the day needs no second source.
+        archive.assert_not_awaited()
+        await _tick_at(hass, freezer, "2026-10-01 09:00:00")
+        assert coordinator.data.snapshot == september
+        assert coordinator.data.card_source == "live"
+        rows["2026-10"] = ArchivedRow(october, False, date(2026, 10, 2))
+        await _tick_at(hass, freezer, "2026-10-02 09:00:00")
+    assert coordinator.data.snapshot == october
+    assert coordinator.data.card_source == "archive"
+    assert not coordinator.snapshot_stale()
+
+
+@pytest.mark.freeze_time("2026-10-02 10:00:00+02:00")
+async def test_a_site_still_on_last_month_s_card_gives_way_to_the_archive(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """The address read here still answers with September's card, and the
+    archive has October's: taken, and not put back at each answer."""
+    september = fetch.return_value
+    october = _next_month(september)
+    archive = _archive({"2026-10": ArchivedRow(october, False, date(2026, 10, 1))})
+    with patch(_ARCHIVED_ROW, archive):
+        entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+        coordinator = entry.runtime_data
+        assert coordinator.data.snapshot == october
+        assert coordinator.data.card_source == "archive"
+        assert coordinator.last_error == ""
+        with patch(_ARCHIVED_ROW, AsyncMock(side_effect=ArchiveUnavailable("HTTP 503"))):
+            await _tick_at(hass, freezer, "2026-10-02 11:00:00")
+        assert coordinator.data.snapshot == october
+        await _tick_at(hass, freezer, "2026-10-12 10:00:00")
+        assert coordinator.data.snapshot == october
+        assert not coordinator.snapshot_stale()
+        # The site is asked all along, and its own card is the one kept.
+        fetch.return_value = replace(october, publication_label="oktober 2026")
+        await _tick_at(hass, freezer, "2026-10-12 11:00:00")
+    assert coordinator.data.snapshot == fetch.return_value
+    assert coordinator.data.card_source == "live"
+    assert coordinator.snapshot_age() == timedelta(0)
+
+
+@pytest.mark.freeze_time("2026-10-02 10:00:00+02:00")
+async def test_last_month_s_card_just_read_is_not_a_day_old(
+    hass: HomeAssistant, fetch: AsyncMock
+) -> None:
+    """The archive has nothing later than what the site still shows, or a
+    correction of it read today: the site's answer of now stands."""
+    card = fetch.return_value
+    corrected = replace(card, publication_label="corrected")
+    for row in (
+        ArchivedRow(card, False, date(2026, 9, 1)),
+        ArchivedRow(corrected, False, date(2026, 10, 2)),
+    ):
+        with patch(_ARCHIVED_ROW, _archive({"2026-09": row})):
+            entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+        coordinator = entry.runtime_data
+        assert coordinator.data.snapshot == card
+        assert coordinator.data.card_source == "live"
+        assert coordinator.snapshot_age() == timedelta(0)
+        await hass.config_entries.async_remove(entry.entry_id)
+
+
+@pytest.mark.freeze_time("2026-10-02 10:00:00+02:00")
+async def test_a_row_that_cannot_price_the_household_stands_in_for_nothing(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """October's row names no operator of the household: September's card
+    keeps pricing, in hand or from the archive, where every sensor was
+    unavailable for as long as the site stayed on September's."""
+    september = fetch.return_value
+    october = replace(_next_month(september), dsos={DSO_FLUVIUS_IMEWO: september.dsos[DSO_ORES]})
+    archive = _archive(
+        {
+            "2026-10": ArchivedRow(october, False, date(2026, 10, 1)),
+            "2026-09": ArchivedRow(september, False, date(2026, 9, 1)),
+        }
+    )
+    with patch(_ARCHIVED_ROW, archive):
+        entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+        coordinator = entry.runtime_data
+        assert coordinator.data.snapshot == september
+        assert coordinator.data.card_source == "live"
+        await _tick_at(hass, freezer, "2026-10-02 11:00:00")
+        assert coordinator.last_update_success
+        assert coordinator.data.snapshot == september
+        await hass.config_entries.async_remove(entry.entry_id)
+        fetch.side_effect = ExtractorError("network error fetching engie: timeout")
+        entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+    assert entry.runtime_data.data.snapshot == september
+    assert entry.runtime_data.data.card_source == "archive"
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_the_archive_s_corrected_card_replaces_the_one_in_hand(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """Both end with the month: the day the archive read its card says whether
+    it came after the supplier's last answer. The site back, with the card it
+    served before, is asked for it at once."""
+    card = fetch.return_value
+    corrected = replace(card, publication_label="corrected")
+    again = replace(card, publication_label="corrected again")
+    rows = {"2026-09": ArchivedRow(corrected, False, date(2026, 9, 15))}
+    stub = replace(providers.EXTRACTORS["engie"], probe=AsyncMock(return_value="Tue, 15 Sep"))
+    with patch(_ARCHIVED_ROW, _archive(rows)), patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+        coordinator = entry.runtime_data
+        assert coordinator.extractor is stub
+        stub.probe.return_value = None
+        fetch.side_effect = ExtractorError("network error fetching engie: timeout")
+        await _tick_at(hass, freezer, "2026-09-17 10:00:00")
+        assert coordinator.data.snapshot == card
+        rows["2026-09"] = ArchivedRow(corrected, False, None)
+        await _tick_at(hass, freezer, "2026-09-17 11:00:00")
+        assert coordinator.data.snapshot == card
+        rows["2026-09"] = ArchivedRow(corrected, False, date(2026, 9, 16))
+        await _tick_at(hass, freezer, "2026-09-17 12:00:00")
+        assert coordinator.data.snapshot == corrected
+        # One filed on the day the first was taken is newer still.
+        rows["2026-09"] = ArchivedRow(again, False, date(2026, 9, 17))
+        await _tick_at(hass, freezer, "2026-09-17 13:00:00")
+        assert coordinator.data.snapshot == again
+        stub.probe.return_value = "Tue, 15 Sep"
+        fetch.side_effect = None
+        await _tick_at(hass, freezer, "2026-09-17 14:00:00")
+    assert coordinator.data.snapshot == card
+    assert coordinator.data.card_source == "live"
+
+
+_SEPTEMBER, _OPEN_ENDED = date(2026, 9, 30), None
+
+
+@pytest.mark.parametrize(
+    ("ends", "label", "seen_on", "confirmed", "now", "taken"),
+    [
+        # Read the day after the last answer, then on the day of it, which is
+        # the local one: 00:30 here is the 15th still in UTC.
+        (_SEPTEMBER, "2026-09", "2026-09-16", "2026-09-15 10:00", "2026-09-17 10:00", True),
+        (_SEPTEMBER, "2026-09", "2026-09-15", "2026-09-15 10:00", "2026-09-17 10:00", False),
+        (_SEPTEMBER, "2026-09", "2026-09-16", "2026-09-16 00:30", "2026-09-17 10:00", False),
+        # Last month's card, corrected since, does not take this month's place.
+        (date(2026, 8, 31), "2026-08", "2026-09-17", "2026-09-15 10:00", "2026-09-17 10:00", False),
+        # Cards in force until the next one, by the month they name.
+        (_OPEN_ENDED, "2026-09", "2026-09-14", "2026-09-15 10:00", "2026-09-17 10:00", False),
+        (_OPEN_ENDED, "2026-09", "2026-09-16", "2026-09-15 10:00", "2026-09-17 10:00", True),
+        (_OPEN_ENDED, "2026-10", "2026-09-14", "2026-09-15 10:00", "2026-09-17 10:00", True),
+        (_OPEN_ENDED, "2026-08", "2026-09-16", "2026-09-15 10:00", "2026-09-17 10:00", False),
+    ],
+)
+async def test_when_the_archive_s_row_replaces_the_card_in_hand(
+    hass: HomeAssistant,
+    fetch: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+    ends: date | None,
+    label: str,
+    seen_on: str,
+    confirmed: str,
+    now: str,
+    taken: bool,
+) -> None:
+    card = fetch.return_value
+    held = card if ends is not None else replace(card, valid_until=None)
+    row = replace(
+        card,
+        valid_until=ends,
+        publication_label=label,
+        energy=replace(card.energy, yearly_fixed_fee=999.0),
+    )
+    freezer.move_to(f"{now}:00+02:00")
+    fetched_at = dt_util.as_utc(datetime.fromisoformat(f"{confirmed}:00+02:00"))
+    coordinator = SimpleNamespace(_snapshot=held, _fetched_at=fetched_at)
+    got = GasCoordinator._outdated_by(
+        coordinator,  # type: ignore[arg-type]
+        ArchivedRow(row, False, date.fromisoformat(seen_on)),
+    )
+    assert got is taken
+    # The card in hand, read again since, is no other card.
+    same = ArchivedRow(held, False, date(2026, 9, 30))
+    assert not GasCoordinator._outdated_by(coordinator, same)  # type: ignore[arg-type]
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_a_stand_in_is_a_day_old_while_the_archive_gives_it(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """Set up on the 15th with the supplier down: dated to the 1st, the
+    month's own card was called out of date at once."""
+    card = fetch.return_value
+    fetch.side_effect = ExtractorError("network error fetching engie: timeout")
+    issues = ir.async_get(hass)
+    with patch(_ARCHIVED_ROW, _archive({"2026-09": ArchivedRow(card, False, date(2026, 9, 1))})):
+        entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+        coordinator = entry.runtime_data
+        issue_id = f"snapshot_stale_{entry.entry_id}"
+        for moment in ("2026-09-16 10:00:00", "2026-09-19 10:00:00"):
+            assert coordinator.snapshot_age() == timedelta(days=1)
+            await _tick_at(hass, freezer, moment)
+    # The archive does not answer any more either.
+    with patch(_ARCHIVED_ROW, AsyncMock(side_effect=ArchiveUnavailable("HTTP 503"))):
+        for moment, stale in (("2026-09-25 10:00:00", False), ("2026-09-25 11:00:00", True)):
+            await _tick_at(hass, freezer, moment)
+            assert coordinator.snapshot_stale() is stale
+            assert (issues.async_get_issue(DOMAIN, issue_id) is not None) is stale
+
+
+@pytest.mark.freeze_time("2026-10-05 10:00:00+02:00")
+async def test_last_month_s_stand_in_is_as_old_as_the_end_of_that_month(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    card = fetch.return_value
+    fetch.side_effect = ExtractorError("network error fetching engie: timeout")
+    with patch(_ARCHIVED_ROW, _archive({"2026-09": ArchivedRow(card, False, date(2026, 9, 1))})):
+        entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+        coordinator = entry.runtime_data
+        assert coordinator.snapshot_age() == timedelta(days=4, hours=10)
+        for moment, stale in (("2026-10-07 23:00:00", False), ("2026-10-08 01:00:00", True)):
+            await _tick_at(hass, freezer, moment)
+            assert coordinator.snapshot_stale() is stale
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
@@ -5016,7 +5293,7 @@ async def test_the_own_contract_read_off_an_image_is_quoted_so(
     """The comparisons mark the own row OCR like any row read that way."""
     card = fetch.return_value
     fetch.side_effect = CardNotReadableError("card has no text layer")
-    row = AsyncMock(return_value=(card, True))
+    row = AsyncMock(return_value=ArchivedRow(card, True))
     with patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", row):
         entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
     own = entry.runtime_data.own_contract()
@@ -5047,7 +5324,7 @@ async def test_waiting_for_the_archive_to_read_a_new_month_is_no_unreadable_card
     fetch.side_effect = CardNotReadableError("card has no text layer")
 
     async def row(_session: Any, _supplier: str, _contract: str, _region: str, month: str) -> Any:
-        return (card, True) if month == "2026-09" else None
+        return ArchivedRow(card, True) if month == "2026-09" else None
 
     stub = replace(providers.EXTRACTORS["engie"], probe=AsyncMock(return_value="Mon, 31 Aug"))
     with (
@@ -5085,7 +5362,7 @@ async def test_an_image_card_reissued_in_the_month_is_read_again_by_the_next_day
     state = {"row": old, "key": "Mon, 31 Aug"}
 
     async def row(_session: Any, _supplier: str, _contract: str, _region: str, month: str) -> Any:
-        return (state["row"], True) if month == "2026-09" else None
+        return ArchivedRow(state["row"], True) if month == "2026-09" else None
 
     async def probe(_session: Any, _contract: str, _region: str) -> str:
         return state["key"]
@@ -5120,7 +5397,7 @@ async def test_a_new_entry_on_last_month_s_ocr_reading_waits_for_the_archive(
     fetch.side_effect = CardNotReadableError("card has no text layer")
 
     async def row(_session: Any, _supplier: str, _contract: str, _region: str, month: str) -> Any:
-        return (card, True) if month == "2026-09" else None
+        return ArchivedRow(card, True) if month == "2026-09" else None
 
     with (
         patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", row),
@@ -5437,7 +5714,7 @@ async def test_the_wait_for_the_archive_ends_the_failures_before_it(
     fetch.side_effect = CardNotReadableError("card has no text layer")
 
     async def row(_session: Any, _supplier: str, _contract: str, _region: str, month: str) -> Any:
-        return (card, True) if month == "2026-09" else None
+        return ArchivedRow(card, True) if month == "2026-09" else None
 
     with (
         patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", row),

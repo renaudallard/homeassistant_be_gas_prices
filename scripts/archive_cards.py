@@ -35,9 +35,10 @@ is filed under that month too, unless a card naming it is held there or a
 card no reader could read was current in that month. A row is the snapshot
 exactly as ``snapshot_codec.snapshot_to_json`` writes it, which is what
 ``month_cards.fetch_archived_card`` reads for a month a supplier's own archive
-cannot serve, plus three keys of the archive's that the reader ignores:
+cannot serve, plus three keys of the archive's own:
 
-  - ``_seen_on``: the day the card was captured;
+  - ``_seen_on``: the day the card was read, moved on when it or what reads
+    it changed, and kept by a replay;
   - ``_sources``: every page and PDF the parse read, each with its text under
     ``<out>/texts/<YYYY-MM>/<sha256>.txt`` and, for a PDF, its digest and
     what read it: the PDF readers' versions with a digest of the render

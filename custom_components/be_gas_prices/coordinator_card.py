@@ -24,8 +24,7 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 """The coordinator's card: when it is due, fetching it, and what stands in
-for it while the supplier cannot be read, a withdrawn contract's last card
-or the card archive's.
+for it, a withdrawn contract's last card or the card archive's.
 """
 
 from __future__ import annotations
@@ -38,9 +37,11 @@ from typing import TYPE_CHECKING, Any
 import aiohttp
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_CARD_ARCHIVE, DEFAULT_CARD_ARCHIVE, SUPPLIER_CUSTOM
+from .bill import add_months
+from .const import CONF_CARD_ARCHIVE, CONF_DSO, DEFAULT_CARD_ARCHIVE, SUPPLIER_CUSTOM
 from .contract_periods import last_month_sold
 from .month_cards import (
+    ArchivedRow,
     ArchiveUnavailable,
     MonthCardCache,
     card_of_month,
@@ -83,6 +84,11 @@ def _newer(card: SupplierSnapshot, held: SupplierSnapshot) -> bool:
     if card.valid_until is None or held.valid_until is None:
         return card.publication_label > held.publication_label
     return card.valid_until > held.valid_until
+
+
+def _over(card: SupplierSnapshot) -> bool:
+    """Whether the month ``card`` prices has ended."""
+    return card.valid_until is not None and dt_util.now().date() > card.valid_until
 
 
 class _CardMixin:
@@ -175,8 +181,7 @@ class _CardMixin:
         # its successor is out, probe or not: the successor may have gone up
         # before its month began, under the key the card in hand is kept
         # against, and no later change of key would ever come for it.
-        valid_until = self._snapshot.valid_until
-        if valid_until is not None and dt_util.now().date() > valid_until:
+        if _over(self._snapshot):
             return True, key
         if key is not None and (key != self._probe_key or not self.card_read_by_ocr):
             return key != self._probe_key, key
@@ -276,22 +281,25 @@ class _CardMixin:
             )
         else:
             held = self._snapshot
-            if held is None or not card_of_month(held, month) or not _newer(snapshot, held):
-                self._snapshot = snapshot
-                self._card_source = source
-                self.card_read_by_ocr = source == "ocr"
-            # Else the supplier already serves a later month's card and no
-            # archive has the running month's: the one in hand is it.
-            self._fetched_at = dt_util.utcnow()
-            self._probe_key = key
-            self._stand_in = False
+            if held is None or not _over(snapshot) or not _newer(held, snapshot):
+                if held is None or not card_of_month(held, month) or not _newer(snapshot, held):
+                    self._snapshot = snapshot
+                    self._card_source = source
+                    self.card_read_by_ocr = source == "ocr"
+                # Else the supplier already serves a later month's card and
+                # no archive has the running month's: the one in hand is it.
+                self._fetched_at = dt_util.utcnow()
+                self._probe_key = key
+                self._stand_in = False
+            # Else the site still shows a month that is over: the later card
+            # in hand stays, unconfirmed and asked for again.
             self._force_refresh = False
             self._failures = self._unreachable = 0
             self.card_unreadable = False
             self.card_missing = False
             self.last_error = ""
-            return
-        if self._snapshot is None or self.snapshot_stale():
+        age = self.snapshot_age()
+        if self._snapshot is None or _over(self._snapshot) or age is None or age >= SNAPSHOT_TTL:
             await self._adopt_archived_card()
 
     def _fetch_failed(self, message: str, *, transient: bool, reached: bool = False) -> None:
@@ -342,12 +350,15 @@ class _CardMixin:
         return True
 
     async def _adopt_archived_card(self) -> None:
-        """Stand the card archive's latest row in for a card we cannot read.
+        """Stand the card archive's latest row in for a card we cannot read,
+        or one whose month is over.
 
         This month's row first, then back a month at a time, stopping at the
         first one that holds a card and as soon as GitHub fails to answer,
-        since a month it could not read may still hold one. Taken only if it
-        is newer than what is held.
+        since a month it could not read may still hold one. A row that does
+        not name the household's operator prices nothing here, and holds
+        none. Taken only if it is newer than what is held
+        (:meth:`_outdated_by`).
         """
         if not self._data.get(CONF_CARD_ARCHIVE, DEFAULT_CARD_ARCHIVE):
             return
@@ -362,26 +373,42 @@ class _CardMixin:
             except ArchiveUnavailable as err:
                 _LOGGER.debug("card archive unavailable: %s", err)
                 return
-            if row is not None:
-                card, read_by_ocr = row
-                held = self._snapshot
-                if held is None or _newer(card, held):
-                    self._snapshot = card
+            if row is not None and str(self._data.get(CONF_DSO)) in row.snapshot.dsos:
+                # The archive reads every card once a day: its row is a day
+                # old, an earlier month's as old as the end of that month.
+                ended = dt_util.start_of_local_day(add_months(date(year, month, 1), 1))
+                read_at = min(dt_util.utcnow() - SNAPSHOT_TTL, dt_util.as_utc(ended))
+                if self._outdated_by(row):
+                    self._snapshot = row.snapshot
                     self._card_source = "archive"
                     self._stand_in = True
-                    self.card_read_by_ocr = read_by_ocr
-                    if read_by_ocr:
-                        # The archive's reading of a card published as
-                        # images: what such a card is priced on, as good as
-                        # a fetch, so the card found unreadable is no
-                        # failure while the archive has not read the newest.
-                        self._fetched_at = dt_util.utcnow()
-                        if self.card_unreadable:
-                            self._failures = 0
-                            self.card_unreadable = False
-                    else:
-                        self._fetched_at = dt_util.as_utc(
-                            dt_util.start_of_local_day(date(year, month, 1))
-                        )
+                    self._fetched_at = read_at
+                    self.card_read_by_ocr = row.read_by_ocr
+                    if row.read_by_ocr and self.card_unreadable:
+                        # What a card published as images is priced on: one
+                        # found unreadable is no failure while the archive
+                        # has not read the newest.
+                        self._failures = 0
+                        self.card_unreadable = False
+                elif row.snapshot == self._snapshot and self._fetched_at is not None:
+                    # Still the card in hand.
+                    self._fetched_at = max(self._fetched_at, read_at)
                 return
             year, month = (year - 1, 12) if month == 1 else (year, month - 1)
+
+    def _outdated_by(self, row: ArchivedRow) -> bool:
+        """Whether the archive's ``row`` replaces the card in hand: a later
+        month's card, or the same month's saying something else, corrected
+        or reissued, read on a day after the one in hand was last
+        confirmed. One read on that very day may be the older of the two:
+        the supplier's last answer stands."""
+        held = self._snapshot
+        if held is None or _newer(row.snapshot, held):
+            return True
+        return (
+            not _newer(held, row.snapshot)
+            and row.snapshot != held
+            and self._fetched_at is not None
+            and row.seen_on is not None
+            and row.seen_on > dt_util.as_local(self._fetched_at).date()
+        )
