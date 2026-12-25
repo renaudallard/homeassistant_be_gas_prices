@@ -58,6 +58,7 @@ from freezegun.api import FrozenDateTimeFactory
 from custom_components.be_gas_prices import calorific, excise_law, fluvius, tarbel
 from custom_components.be_gas_prices.providers import _moved
 from custom_components.be_gas_prices.providers._network import excise_bands
+from custom_components.be_gas_prices.providers._pdf import TURNED_AWAY
 from custom_components.be_gas_prices.providers._rates import Contract, FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers._resolve import law_contribution, law_excise
 from custom_components.be_gas_prices.providers.base import (
@@ -502,7 +503,7 @@ def test_a_fluvius_card_without_data_management_waits_on_a_sheet_that_did_not_an
         "gamma: fluvius_kempen metering for 2026-10",
         "transient",
     )
-    assert check.detail.endswith("; the Fluvius sheet did not answer")
+    assert check.detail.endswith("; the Fluvius sheet could not be fetched")
     assert list(_failing(lc.consensus(fleet(0.0), date(2026, 10, 19)))) == [
         "gamma: fluvius_kempen metering for 2026-10"
     ]
@@ -859,19 +860,22 @@ async def test_next_year_s_sheets_are_notices_from_15_december(
 
 
 @pytest.mark.parametrize(
-    ("fee", "status"),
+    ("fee", "status", "unread"),
     [
-        (17.85, "ok"),
-        (None, "fail"),
-        (CardNotListedError("Fluvius lists no 2026 gas tariff sheet"), "fail"),
-        (ExtractorError("HTTP 503 fetching https://www.fluvius.be"), "transient"),
+        (17.85, "ok", False),
+        (None, "fail", False),
+        (CardNotListedError("Fluvius lists no 2026 gas tariff sheet"), "fail", False),
+        (ExtractorError("HTTP 503 fetching https://www.fluvius.be"), "transient", True),
+        (ExtractorError("HTTP 403 fetching https://www.fluvius.be"), "fail", True),
     ],
 )
 async def test_this_year_s_fluvius_sheet_is_read_before_the_fleet(
-    monkeypatch: pytest.MonkeyPatch, fee: float | Exception | None, status: str
+    monkeypatch: pytest.MonkeyPatch, fee: float | Exception | None, status: str, unread: bool
 ) -> None:
     """Held for the fleet when it reads; no sheet or no fee fails, since a
-    Flemish card's missing fee then goes unbilled; the network is transient."""
+    Flemish card's missing fee then goes unbilled; the network is transient.
+    Fluvius refused GitHub's machines from 22 to 25 October 2026: that fails,
+    but the cards that leave the fee out are not to blame."""
 
     async def fetch_fee(*_args: Any, **_kwargs: Any) -> float | None:
         if isinstance(fee, Exception):
@@ -882,6 +886,7 @@ async def test_this_year_s_fluvius_sheet_is_read_before_the_fleet(
     fluvius._cache.clear()
     check = await lc.check_fluvius_sheet(None, 2026, sleep=_no_sleep)
     assert (check.label, check.status) == ("fluvius: 2026 gas tariff sheet", status)
+    assert check.unread is unread
     assert fluvius.data_management_fee(2026) == (17.85 if status == "ok" else None)
 
 
@@ -1795,6 +1800,37 @@ async def test_a_certificate_that_does_not_verify_is_filed() -> None:
     assert not lc.certificate_refused(ExtractorError("network error fetching x: TimeoutError"))
 
 
+@pytest.mark.parametrize(
+    ("message", "code"),
+    [
+        ("HTTP 403 fetching https://acme.test/", 1),
+        (f"network error fetching https://acme.test/: {TURNED_AWAY}", 1),
+        (
+            "network error fetching https://acme.test/: "
+            "the site sent a page that only reloads itself, such as a bot check",
+            2,
+        ),
+        ("HTTP 429 fetching https://acme.test/", 2),
+        ("HTTP 503 fetching https://acme.test/", 2),
+        ("network error fetching https://acme.test/HTTP 403 : TimeoutError", 2),
+    ],
+)
+async def test_a_site_that_turns_the_check_away_is_filed(message: str, code: int) -> None:
+    """Read as transient, a refusal for good ended every run green. Tried
+    again first, since a retry gets past some."""
+    attempts: list[str] = []
+
+    async def fetch(_session: Any, contract: str, _region: str) -> SupplierSnapshot:
+        attempts.append(contract)
+        raise ExtractorError(message)
+
+    checks = await lc.check_fleet(None, [_extractor("acme", fetch)], TODAY, sleep=_no_sleep)
+    assert lc.exit_code(checks) == code
+    assert attempts == ["acme_fix"] * 3
+    filed = "acme/acme_fix/flanders: fetch\n" if code == 1 else ""
+    assert lc.render_fingerprint(checks) == filed
+
+
 def _atrias(monkeypatch: pytest.MonkeyPatch, fetch_month: Callable[..., Awaitable[Any]]) -> None:
     """Atrias's key and month list as they answer, and ``fetch_month``."""
 
@@ -2154,7 +2190,7 @@ def test_main_writes_the_fingerprint_and_returns_the_code(
     assert fleets[-1]["archive"] is None
 
     async def sheet_down(*_args: Any, **_kwargs: Any) -> Any:
-        return lc.Check("fluvius: 2026 gas tariff sheet", "transient", "network error")
+        return lc._failure("fluvius: 2026 gas tariff sheet", ExtractorError("HTTP 403 fetching x"))
 
     monkeypatch.setattr(lc, "check_fluvius_sheet", sheet_down)
     assert lc.main() == 1

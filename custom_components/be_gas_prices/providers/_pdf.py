@@ -334,6 +334,16 @@ _ADDRESS_RE = re.compile(
 )
 
 
+# A page that asks for itself again, as a bot check does to let a visitor
+# through. A refresh that goes on to another page names its address.
+_RELOADS_RE = re.compile(
+    r"""\blocation\.reload\s*+\(|\bhttp-equiv\s*+=\s*+["']?+refresh\b""", re.IGNORECASE
+)
+# What fetch_text's message ends with for a page that links nowhere and does
+# not reload itself: the site turned the reader away.
+TURNED_AWAY = "the site sent a page without links, such as a refusal"
+
+
 def _links_nowhere(body: str) -> bool:
     """Whether ``body`` is a web page without a single address in it.
 
@@ -875,9 +885,10 @@ async def fetch_text(
 
     Raises :class:`ExtractorError` on any HTTP non-2xx, network error,
     or aiohttp client failure, and on a web page that links nowhere, such as
-    a bot check in place of the page asked for. Use for HTML listing / index
-    pages and other plain-text sources; reach for :func:`fetch_pdf_text` (or
-    its layout variant) when the body is expected to be a PDF.
+    a bot check or a refusal in place of the page asked for. Use for HTML
+    listing / index pages and other plain-text sources; reach for
+    :func:`fetch_pdf_text` (or its layout variant) when the body is expected
+    to be a PDF.
 
     ``params`` is passed straight to :meth:`aiohttp.ClientSession.get`
     for endpoints that carry their query in the URL string (a CMS query,
@@ -903,9 +914,10 @@ async def fetch_text(
             body = await read_text_capped(resp, url, limit)
             if _links_nowhere(body):
                 # The page asked for was not seen, which a retry may get past.
+                bot_check = "the site sent a page that only reloads itself, such as a bot check"
                 raise ExtractorError(
                     f"network error fetching {shown_url(url)}: "
-                    "the site sent a page without links, such as a bot check"
+                    f"{bot_check if _RELOADS_RE.search(body) else TURNED_AWAY}"
                 )
             # Only a success is memoised. A failure is re-attempted by the
             # next caller, which is what the negative cache one layer up is

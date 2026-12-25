@@ -135,9 +135,11 @@ machines at Amazon that asked and to none of the 22 at Microsoft, while the
 44 web pages the integration reads held 35 addresses or more each. A page
 that links anywhere, as one telling that the supplier moved does, or a bot
 check that loads a script, is its reader's to refuse; one that links nowhere
-counts as an outage for as long as it stands. A web page at a card's own
-address stays a missing card: Mega and TotalEnergies answer one for a card
-they do not have.
+counts as an outage for as long as it stands. The message tells a page that
+only reloads itself (`location.reload(` or a meta refresh), as each bot check
+seen did, from one that turned the reader away (`TURNED_AWAY`), which the live
+check files. A web page at a card's own address stays a missing card: Mega and
+TotalEnergies answer one for a card they do not have.
 
 What a card's address served, a PDF, an object store's error document or a
 web page, is told on the event loop as well, from the payload's first

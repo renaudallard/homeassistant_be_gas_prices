@@ -125,6 +125,30 @@ async def test_a_bot_check_in_place_of_a_page_is_a_site_not_answering(
     assert is_transient_fetch_error(str(err.value))
 
 
+@pytest.mark.parametrize(
+    ("body", "ending"),
+    [
+        ("<html><script>window.location.reload();</script>", "such as a bot check"),
+        ("<html><script>location.reload (true)</script>", "such as a bot check"),
+        ('<html><meta http-equiv="Refresh" content="5">', "such as a bot check"),
+        (
+            "<html><title>Request Rejected</title>The requested URL was rejected."
+            "<a href='javascript:history.back();'>[Go Back]</a></html>",
+            _pdf.TURNED_AWAY,
+        ),
+        ("<html><h1>403 Forbidden</h1></html>", _pdf.TURNED_AWAY),
+        ("<html><p>Maintenance planifiée, please reload</p>", _pdf.TURNED_AWAY),
+    ],
+)
+async def test_a_page_that_reloads_itself_is_told_from_a_refusal(body: str, ending: str) -> None:
+    """Both read as a site not answering, but only the live check is to file
+    the second."""
+    with pytest.raises(ExtractorError) as err:
+        await fetch_text(_answering(body), "https://site.test/")
+    assert str(err.value).endswith(ending)
+    assert is_transient_fetch_error(str(err.value))
+
+
 def _answering(body: str) -> Any:
     """A session whose every address answers ``body`` under HTTP 200."""
 

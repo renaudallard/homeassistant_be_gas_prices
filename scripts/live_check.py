@@ -80,9 +80,10 @@ Prints a markdown report to stdout and writes the labels of the failures to
 ``--fingerprint``, which the workflow hands to file_ci_issue.sh so the same
 failures are filed once. Exits 0 when everything passed, 1 on a failure that
 is not transient, 2 when every failure is transient (on every attempt a
-timeout, a 5xx, 403, 408 or 429, or a page without links such as a bot
+timeout, a 5xx, 408 or 429, or a page that only reloads itself such as a bot
 check), which is reported and never filed, and 3 when the check itself
-crashed.
+crashed. A site that still turns the check away on the last attempt (a 403, or
+a page without links that does not reload itself) is a failure.
 
 ``--texts DIR`` reads the gas card archive (the gas/ directory of a checkout of
 be_price_cards): a card whose bytes it already holds is served its stored
@@ -155,6 +156,7 @@ from custom_components.be_gas_prices.const import (  # noqa: E402
 )
 from custom_components.be_gas_prices.providers import all_extractors  # noqa: E402
 from custom_components.be_gas_prices.providers._pdf import (  # noqa: E402
+    TURNED_AWAY,
     fetch_text,
     is_transient_fetch_error,
     memoise_text_fetches,
@@ -285,6 +287,9 @@ class Check:
     label: str
     status: Status
     detail: str = ""
+    # The site did not hand over what was asked for, whether that is filed or
+    # not: nothing is known of the card or sheet.
+    unread: bool = False
 
 
 @dataclass(frozen=True)
@@ -425,6 +430,15 @@ def certificate_refused(err: BaseException) -> bool:
     return False
 
 
+def turned_away(err: BaseException) -> bool:
+    """Whether the site refused the check: a 403, or a page without links
+    that does not reload itself. A retry gets past some, so it is transient
+    until the last one, and may be for good after it: reported as transient
+    then, nobody would hear of it."""
+    message = str(err)
+    return message.startswith("HTTP 403 ") or message.endswith(TURNED_AWAY)
+
+
 def _failure(label: str, err: BaseException) -> Check:
     detail = f"{type(err).__name__}: {err}"
     if isinstance(err, CardNotReadableError):
@@ -433,9 +447,9 @@ def _failure(label: str, err: BaseException) -> Check:
         # archive has read them no change here can: reported, never filed.
         # The archive files a card its OCR could not read.
         return Check(label, "notice", detail)
-    if certificate_refused(err):
-        return Check(label, "fail", detail)
-    return Check(label, "transient" if is_transient(err) else "fail", detail)
+    unread = is_transient(err)
+    lasts = certificate_refused(err) or turned_away(err)
+    return Check(label, "transient" if unread and not lasts else "fail", detail, unread)
 
 
 def _behind(month: tuple[int, int], today: date) -> bool:
@@ -1143,9 +1157,9 @@ def _departures(group: list[Figure], sheet_unread: bool) -> Iterator[Check]:
     consensus printed to fewer digits than figures it agrees with that
     disagree with each other cannot tell which is right. That, and a
     disagreement with no majority, is reported as a notice: two voters
-    against two is not a verdict on either. While the Fluvius sheet did not
-    answer (``sheet_unread``), a Fluvius row printing no fee is transient:
-    the source did not answer, which says nothing about the card.
+    against two is not a verdict on either. While the Fluvius sheet could not
+    be fetched (``sheet_unread``), a Fluvius row printing no fee is transient:
+    that says nothing about the card.
     """
     first = group[0]
     unit = first.unit
@@ -1210,7 +1224,7 @@ def _departures(group: list[Figure], sheet_unread: bool) -> Iterator[Check]:
         elif all(_filled_from_regulation(f) for f in printed_by):
             status, detail = "notice", detail + "; billed the regulated fee for this month"
         elif sheet_unread and all(_awaits_sheet(f) for f in printed_by):
-            status, detail = "transient", detail + "; the Fluvius sheet did not answer"
+            status, detail = "transient", detail + "; the Fluvius sheet could not be fetched"
         elif None not in (reasons := {_known_error(f) for f in printed_by}):
             why = "; ".join(sorted(reason for reason in reasons if reason))
             status, detail = (
@@ -1271,7 +1285,7 @@ def consensus(
     among the cards of the same month. ``today``, Brussels's by default,
     gives the month a card with no end date is compared in, and the known
     card errors lapse on the month a card is compared in; ``sheet_unread``
-    says a Fluvius sheet the run reads did not answer."""
+    says a Fluvius sheet the run reads could not be fetched."""
     today = today or datetime.now(BRUSSELS).date()
     groups: dict[tuple[str, str, str], list[Figure]] = {}
     for card in cards:
@@ -1534,9 +1548,9 @@ async def read_network_sheets(
     from it reads it: each Fluvius area's, Brugel's and ORES's and RESA's
     CWaPE grid valid today, held by DSO key with the regulator's name, and a
     row per regulator. A sheet not listed or that does not read fails, since
-    such an entry then bills the figures typed into it; the network is
-    transient. ``year`` reads another year's, the grid valid on its 1
-    January."""
+    such an entry then bills the figures typed into it; a site that did not
+    answer is transient. ``year`` reads another year's, the grid valid on
+    its 1 January."""
     year = today.year if year is None else year
     valid = today if year == today.year else date(year, 1, 1)
     sheets: dict[str, tuple[str, SheetNetwork]] = {}
@@ -1905,9 +1919,9 @@ def render_report(checks: list[Check]) -> str:
     _table(
         lines,
         "Transient failures",
-        "On every attempt the site did not answer, or sent a page without links "
-        "such as a bot check. That says nothing about the card, so they are "
-        "reported and never filed.",
+        "On every attempt the site did not answer, or sent a page that only "
+        "reloads itself such as a bot check. That says nothing about the card, "
+        "so they are reported and never filed.",
         by_status["transient"],
     )
     _table(
@@ -1959,7 +1973,7 @@ async def _run(texts: Path | None, fingerprint: Path) -> int:
                 session,
                 all_extractors(),
                 today,
-                sheet_unread=any(sheet.status == "transient" for sheet in fee_sheets),
+                sheet_unread=any(sheet.unread for sheet in fee_sheets),
                 sheets=sheets,
                 archive=texts,
             )

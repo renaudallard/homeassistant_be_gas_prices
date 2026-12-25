@@ -374,14 +374,18 @@ cannot resolve Fluvius and Engie, the runner's own resolver is put back.
 
 A fetch is tried three times (10 and 30 second pauses, 300 seconds each). A
 failure that `is_transient_fetch_error` or a timeout explains on every
-attempt is TRANSIENT, reported and never filed. So is a page without links,
-such as the bot check some sites send GitHub's machines at Amazon (Fetching in
-provider-framework.md), and so would be a supplier's own page that came to
-link nowhere. A certificate the client
-cannot verify is the exception: the fetch helpers wrap it as a network error,
-but it lasts until a release ships what verifies the host's chain, so a
-failure raised from aiohttp's `ClientConnectorCertificateError` fails the run
-and is filed (api.atrias.be changed its chain on 10 November 2026). After three such fetches in
+attempt is TRANSIENT, reported and never filed. So is a page without links
+that only reloads itself, such as the bot check some sites send GitHub's
+machines at Amazon (Fetching in provider-framework.md). Two of them fail the
+run and are filed all the same. One is a certificate the client cannot
+verify: the fetch helpers wrap it as a network error, but it lasts until a
+release ships what verifies the host's chain, so a failure raised from
+aiohttp's `ClientConnectorCertificateError` counts (api.atrias.be changed its
+chain on 10 November 2026). The other is a site that turned the check away on
+the last attempt (`turned_away`): a 403, or a page without links that does
+not reload itself, such as a firewall's "Request Rejected", a maintenance page
+or a supplier's own page that came to link nowhere. The integration still
+takes either for a site that does not answer. After three such fetches in
 a row the supplier is given up on for the run: its remaining cards and its
 index publication are reported as transient without being fetched, so a host
 that never answers does not run the job into its timeout. Both scripts
@@ -451,9 +455,9 @@ How the cross-check decides:
   <year> gas tariff sheet`, a failure when none is listed or it gives no
   fee), and a Fluvius area whose fleet mostly prints another metering fee
   than the sheet's fails as `... metering ... against the Fluvius sheet`.
-  While the sheet does not answer (a transient check), a Fluvius row
-  printing no fee is transient too: its fee is the sheet's, which the
-  integration bills once read. In the first five days of January, while a
+  While the sheet cannot be fetched (`Check.unread`: no answer, a refusal or
+  a certificate that does not verify), a Fluvius row printing no fee is
+  transient: its fee is the sheet's, which the integration bills once read. In the first five days of January, while a
   December card is still accepted, last year's sheet is read and held as
   well (`_sheet_years`), with a row of its own: a card leaving the fee out,
   as Luminus's do, is billed its own year's, and with this year's sheet
@@ -464,9 +468,9 @@ How the cross-check decides:
   (`read_network_sheets`): each Fluvius area's, Brugel's, and ORES's and
   RESA's CWaPE grid valid today, one row each (`fluvius: <year> gas network
   sheets`, `brugel: <year> gas network sheet`, `cwape: <year> gas network
-  grids`), a sheet not listed or that does not read failing, the network
-  transient. Then each sheet's T1, T2 and metering figures, on the month's
-  VAT, are measured against what the fleet prints for the DSO
+  grids`), a sheet not listed or that does not read failing, a site that did
+  not answer transient. Then each sheet's T1, T2 and metering figures, on the
+  month's VAT, are measured against what the fleet prints for the DSO
   (`against_sheets`), compared the way two cards are and only where the
   fleet has a majority: a misread sheet stays within every bound, and only
   the cards show it. One that disagrees fails as `<regulator>: <dso>
@@ -565,13 +569,15 @@ the highest version from the first, one with a day only from that day in
 the running month), and reads it where it is another file than the one
 read. `energyvision/<contract>/<region>: the card the listing shows` fails
 where the figures differ, and is transient where the index or the card did
-not answer. On 3 December 2026 the index ran to document 8561 in 1.6 s.
+not answer or turned the check away, being asked only once. On 3 December
+2026 the index ran to document 8561 in 1.6 s.
 
 ### Where a moved card went (`scripts/card_finder.py`)
 
 Last of all, the live check asks the card finder about every row that failed
 on a `fetch` or a `card month` check, on a `<supplier>/<contract>/<region>`
-label, for a supplier the finder covers (`card_finder.annotate`). The finder
+label, for a supplier the finder covers (`card_finder.annotate`), but for a
+row whose site could not be read (`Check.unread`). The finder
 reads the pages the supplier itself lists its cards on, keeps the addresses
 that name the product, downloads up to four and adds to the row's detail which
 of them names the running month and where each came from. It only reports: no

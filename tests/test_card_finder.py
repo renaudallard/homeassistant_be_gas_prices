@@ -240,9 +240,10 @@ async def test_dots_is_found_on_its_new_product_page(monkeypatch: pytest.MonkeyP
 async def test_only_failing_rows_of_a_covered_card_are_annotated(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A row that passed, one that failed on the network, a supplier the
-    search does not cover and a check that says nothing of the card's
-    address are left as they were, and no row's status changes."""
+    """A row that passed, one that failed on the network, one whose site
+    turned the check away, a supplier the search does not cover and a check
+    that says nothing of the card's address are left as they were, and no
+    row's status changes."""
     asked: list[tuple[str, str, str]] = []
 
     async def describe(
@@ -260,6 +261,7 @@ async def test_only_failing_rows_of_a_covered_card_are_annotated(
         lc.Check("elegant/elegant_flex/flanders: fetch", "transient", "timeout"),
         lc.Check("eneco/eneco_flex/flanders: fetch", "fail", "HTTP 404"),
         lc.Check("dots/dots_connect_digital/flanders: T2 rows", "fail", "missing"),
+        lc.Check("belvus/belvus_flex_online/flanders: fetch", "fail", "HTTP 403", unread=True),
     ]
     out = await cf.annotate(checks, None, date(2026, 11, 6))
     assert asked == [("dots", "dots_connect_digital", "flanders")]
@@ -270,6 +272,7 @@ async def test_only_failing_rows_of_a_covered_card_are_annotated(
         "timeout",
         "HTTP 404",
         "missing",
+        "HTTP 403",
     ]
     assert [c.status for c in out] == [c.status for c in checks]
 

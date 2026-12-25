@@ -278,11 +278,12 @@ async def describe(
 async def annotate(checks: list[Any], session: aiohttp.ClientSession, today: date) -> list[Any]:
     """The checks, with what the search found added to every failing row of
     a card it covers that failed to fetch or is still the month before's.
-    Report only: no row's status changes."""
+    Not of one whose site could not be read, as after a refusal: its pages
+    say nothing either. Report only: no row's status changes."""
     month = today.replace(day=1)
     rows: dict[tuple[str, str, str], list[int]] = {}
     for index, check in enumerate(checks):
-        if check.status != "fail":
+        if check.status != "fail" or check.unread:
             continue
         head, _, what = check.label.partition(": ")
         parts = head.split("/")

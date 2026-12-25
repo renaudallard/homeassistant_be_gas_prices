@@ -151,7 +151,8 @@ jobs:
           set +e
           # rc 0: every check passed.
           # rc 1: a failure that is not transient (a parse error, a 404, a
-          #       stale card, a regulated figure the fleet disagrees with).
+          #       stale card, a regulated figure the fleet disagrees with,
+          #       a site that still turns the check away on the last attempt).
           # rc 2: only transient failures, a supplier that did not answer on
           #       any attempt. That says nothing about the card: reported in
           #       the log, never filed.
@@ -187,8 +188,9 @@ jobs:
         run: echo "::notice::only transient failures; the report above lists them and nothing is filed"
 
       - name: Fail the pull request on a failure
-        # A pull request that breaks a card, or a crash of the check, fails
-        # the pull request; a supplier that did not answer does not.
+        # A pull request that breaks a card, a site that turns the check
+        # away or a crash of the check fails the pull request; a supplier
+        # that did not answer does not.
         if: github.event_name == 'pull_request' && steps.check.outputs.rc != '0' && steps.check.outputs.rc != '2'
         run: |
           echo "live check rc=${{ steps.check.outputs.rc }}; failing the pull request" >&2
