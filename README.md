@@ -310,6 +310,8 @@ can fetch again. Asking Home Assistant to update one of the entry's entities
 asks nobody within that time either and keeps what the sensors show; the
 hourly update, an hour after the last one, always asks. The
 `be_gas_prices.refresh` action and the Repairs card's retry fetch every time.
+An update runs to its end even when the automation waiting for it is turned
+off or starts over.
 
 The running costs report `unknown` until a gas meter is readable. The rolling
 year needs 350 of the 365 days before today on record and the year-end

@@ -34,6 +34,7 @@ from homeassistant.components.repairs import RepairsFlow
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResult
 
+from .coordinator import GasCoordinator
 from .markdown_text import escape_markdown
 
 
@@ -49,11 +50,13 @@ class RetryFetchFlow(RepairsFlow):
     async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         if user_input is None:
             return self.async_show_form(step_id="confirm", data_schema=vol.Schema({}))
-        entry = self.hass.config_entries.async_get_entry(self._entry_id)
-        coordinator = getattr(entry, "runtime_data", None) if entry is not None else None
+        coordinator = self._coordinator()
         if coordinator is not None:
             await coordinator.async_force_refresh(wait=True)
-            if coordinator.snapshot_stale():
+            # Looked up again: settings saved meanwhile gave the entry another
+            # one, and a removal none.
+            coordinator = self._coordinator()
+            if coordinator is not None and coordinator.snapshot_stale():
                 # Finishing the flow would delete the Repairs card although
                 # nothing was fixed; aborted, it stays.
                 if not coordinator.last_error:
@@ -70,6 +73,11 @@ class RetryFetchFlow(RepairsFlow):
                     description_placeholders={"error": escape_markdown(coordinator.last_error)},
                 )
         return self.async_create_entry(data={})
+
+    def _coordinator(self) -> GasCoordinator | None:
+        """The entry's coordinator as it stands, None once it is gone."""
+        entry = self.hass.config_entries.async_get_entry(self._entry_id)
+        return getattr(entry, "runtime_data", None)
 
 
 async def async_create_fix_flow(

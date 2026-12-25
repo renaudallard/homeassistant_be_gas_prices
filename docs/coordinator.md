@@ -4,7 +4,17 @@
 hourly (`UPDATE_INTERVAL_MINUTES`). This page follows one tick and what the
 coordinator keeps between them. The card, the inputs it is priced with and
 the store are mixins of it (`coordinator_card.py`, `coordinator_inputs.py`,
-`coordinator_store.py`).
+`coordinator_store.py`), and it is built on `_RefreshBase`
+(`coordinator_refresh.py`), which runs the ticks.
+
+A refresh is a task of the entry's own (`_async_refresh`), so it goes on to
+its end when the caller waiting for it is cancelled: an automation turned
+off, reloaded or started over, or a browser tab closed during the Repairs
+card's retry. Home Assistant marks an entry failed whose refresh is
+cancelled, and arms the hourly tick anew. The next refresh waits for the one
+left running, whose caller held the lock. Only an unload or a stop ends one
+early. The setup's first refresh stays in the setup's task, to be cancelled
+with it.
 
 ## One tick
 
@@ -247,7 +257,11 @@ serves the card of a month over.
   values already being fetched are the ones it gets; if that fetch fails,
   they are retried when any failed fetch of theirs would be. The service
   returns once the fetch is done, so what follows it reads the prices it
-  gave; the button does not wait. The service is for administrators only
+  gave; the button does not wait. The fetch is made even when the caller is
+  cancelled before its turn. Settings saved meanwhile end it with the
+  coordinator, and the service and the Repairs card's retry then return once
+  the entry is set up again (`async_settled`). The service is for
+  administrators only
   (`async_register_admin_service`); an automation, which has no user, can
   call it too. The button, which any user who is not read-only can press,
   is refused with the translated `refresh_pressed_recently` error within
@@ -259,10 +273,7 @@ serves the card of a month over.
   `MIN_FETCH_INTERVAL` of the start of the last full tick, runs no tick:
   `_async_update_data` returns the data it holds, or raises `UpdateFailed`
   again when the last tick failed, so the entry is not marked recovered
-  with nothing tried. Nothing is probed, fetched, priced or read. A tick
-  cancelled on its way, as by an automation that restarts itself, made
-  nothing: the next refresh runs one at once, and the button is not refused
-  for it. Home
+  with nothing tried. Nothing is probed, fetched, priced or read. Home
   Assistant's `update_entity`, which any user who may control an entity can
   call, runs the debounced refresh, at most one every ten seconds, and each
   was a full tick: the supplier's probe, and the card whenever

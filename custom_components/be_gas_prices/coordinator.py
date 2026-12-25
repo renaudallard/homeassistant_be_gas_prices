@@ -41,7 +41,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import ssl
-from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -51,7 +50,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from . import (
@@ -97,6 +96,7 @@ from .contract_periods import (
 from .coordinator_card import _CardMixin
 from .coordinator_data import CoordinatorData
 from .coordinator_inputs import _InputsMixin
+from .coordinator_refresh import _RefreshBase
 from .coordinator_store import _StoreMixin
 from .daily_ranking import DailyRanking, ranking_minute
 from .gas_meter import (
@@ -144,7 +144,7 @@ _LOGGER = logging.getLogger(__name__)
 MIN_FETCH_INTERVAL = timedelta(minutes=15)
 
 
-class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinator[CoordinatorData]):
+class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, _RefreshBase):
     """Fetches the card, reads the meter and prices one household."""
 
     def __init__(
@@ -238,6 +238,8 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
         # made: one asked for since is still to be made (_make_forced_fetch).
         self._force_asked = 0
         self._force_made = 0
+        # The last refresh after the setup's own (_async_refresh).
+        self._refreshing: asyncio.Task[None] | None = None
         # When the last full tick began, on the event loop's clock: what
         # MIN_FETCH_INTERVAL counts from.
         self._last_fetch_at: float | None = None
@@ -329,58 +331,6 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
 
     # ---- the tick -------------------------------------------------------------
 
-    async def async_reprice(self, needed: Callable[[], bool]) -> None:
-        """A tick that prices again on the card, index and calorific values in
-        hand, the meter read, while ``needed`` says one still is: the one
-        setup starts once Home Assistant no longer waits on it, which reads
-        the meter its own tick left out, and the one the past months' cards
-        ask for once fetched. Whichever gets the lock first does the other's
-        work too, so a restart whose past months' cards are all in the store
-        reads the meter once; cards fetched again land later and their own
-        reprice reads it again to price them. Neither asks the supplier or
-        Atrias again seconds after a tick did, which would count a card that
-        fails twice for one failure, unless a fetch was forced meanwhile. The
-        lock async_refresh takes is taken first, so no other refresh waiting
-        on it, a Repairs fix flow's forced fetch say, can take the flag meant
-        for this one."""
-        async with self._debounced_refresh.async_lock():
-            if not needed():
-                return
-            self._reprice_only = True
-            try:
-                await self._async_refresh(log_failures=True)
-            finally:
-                self._reprice_only = False
-
-    async def async_force_refresh(self, *, wait: bool = False) -> None:
-        """Fetch the card, the index values and the calorific values again,
-        whatever their age: by the tick running if it is a full one yet to
-        check its card, else by the next one, made full for it; with
-        ``wait`` before returning."""
-        self._force_refresh = True
-        self._force_asked += 1
-        self._index_fetched_at = None
-        self._gcv_fetched_at = None
-        if wait:
-            await self._make_forced_fetch()
-        else:
-            self.entry.async_create_background_task(
-                self.hass, self._make_forced_fetch(), f"{DOMAIN} forced fetch"
-            )
-
-    async def _make_forced_fetch(self) -> None:
-        """A tick that makes the fetch forced, once the refresh lock is free,
-        unless a full tick has checked its card since it was asked and made
-        it. Not a requested refresh: Home Assistant drops one whose cooldown
-        ends while a long tick holds the lock. And a fetch forced while
-        another waits on the lock, a reprice or the fix flow's, is made
-        once, so a card that fails is not counted twice for it."""
-        asked = self._force_asked
-        async with self._debounced_refresh.async_lock():
-            if self._force_made >= asked:
-                return
-            await self._async_refresh(log_failures=True)
-
     def fetch_held_for(self) -> timedelta:
         """How long a refresh would still ask nobody for
         (``MIN_FETCH_INTERVAL``), zero once the next one asks. A forced
@@ -435,7 +385,7 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
 
     def _set_up(self) -> bool:
         """Whether the entry is still set up, or being set up, with this
-        coordinator: a refresh that outlives an unload, a removal or a
+        coordinator: a refresh that lands during an unload, a removal or a
         reload of the entry leaves no Repairs card or store behind it."""
         entry = self.hass.config_entries.async_get_entry(self.entry.entry_id)
         return (
@@ -458,16 +408,9 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, DataUpdateCoordinato
         self._reprice_only = False
         if not reprice_only:
             self._last_fetch_at = self.hass.loop.time()
-        made = self._force_made
         try:
             return await self._tick_with(deferred, reprice_only)
-        except BaseException as err:
-            if isinstance(err, asyncio.CancelledError):
-                # An automation that restarts itself cancels the update it
-                # asked for, which marks the entry failed, and asks again:
-                # nothing was made, so nothing holds the one that follows.
-                self._last_fetch_at = None
-                self._force_asked = self._force_made = made
+        except BaseException:
             if not deferred:
                 # Only setup's own tick leaves the meter for later: any
                 # other one tried to read it, failing or not, and the
