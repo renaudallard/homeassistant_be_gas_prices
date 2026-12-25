@@ -1813,6 +1813,13 @@ async def test_a_certificate_that_does_not_verify_is_filed() -> None:
         ("HTTP 429 fetching https://acme.test/", 2),
         ("HTTP 503 fetching https://acme.test/", 2),
         ("network error fetching https://acme.test/HTTP 403 : TimeoutError", 2),
+        ("storage error fetching https://acme.test/: PublicAccessNotPermitted", 1),
+        ("storage error fetching https://acme.test/: NoSuchKey", 1),
+        ("storage error fetching https://acme.test/a: b/NoSuchKey: ServerBusy", 2),
+        *(
+            (f"storage error fetching https://acme.test/: {code}", 2)
+            for code in ("InternalError", "OperationTimedOut", "ServiceUnavailable", "SlowDown")
+        ),
     ],
 )
 async def test_a_site_that_turns_the_check_away_is_filed(message: str, code: int) -> None:

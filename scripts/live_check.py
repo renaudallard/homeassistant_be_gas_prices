@@ -82,8 +82,9 @@ failures are filed once. Exits 0 when everything passed, 1 on a failure that
 is not transient, 2 when every failure is transient (on every attempt a
 timeout, a 5xx, 408 or 429, or a page that only reloads itself such as a bot
 check), which is reported and never filed, and 3 when the check itself
-crashed. A site that still turns the check away on the last attempt (a 403, or
-a page without links that does not reload itself) is a failure.
+crashed. A site that still turns the check away on the last attempt (a 403, a
+page without links that does not reload itself, or an object store refusing
+the card) is a failure.
 
 ``--texts DIR`` reads the gas card archive (the gas/ directory of a checkout of
 be_price_cards): a card whose bytes it already holds is served its stored
@@ -430,12 +431,22 @@ def certificate_refused(err: BaseException) -> bool:
     return False
 
 
+# The codes Azure Blob and S3 send with a 5xx, for a store that is down or
+# busy. Behind a proxy they come under a 200, as any other does.
+_STORE_DOWN = frozenset(
+    {"InternalError", "OperationTimedOut", "ServerBusy", "ServiceUnavailable", "SlowDown"}
+)
+
+
 def turned_away(err: BaseException) -> bool:
-    """Whether the site refused the check: a 403, or a page without links
-    that does not reload itself. A retry gets past some, so it is transient
-    until the last one, and may be for good after it: reported as transient
-    then, nobody would hear of it."""
+    """Whether the site refused the check: a 403, a page without links that
+    does not reload itself, or an object store's error document but one that
+    says the store is down. A retry gets past some, so it is transient until
+    the last one, and may be for good after it: reported as transient then,
+    nobody would hear of it."""
     message = str(err)
+    if message.startswith("storage error fetching "):
+        return message.rpartition(": ")[2] not in _STORE_DOWN
     return message.startswith("HTTP 403 ") or message.endswith(TURNED_AWAY)
 
 
