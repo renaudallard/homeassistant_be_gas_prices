@@ -51,7 +51,10 @@ Module: `custom_components/be_gas_prices/providers/energiebe.py`. Tests:
   under it, "(c€/kWh)", and is part of what is read: a card stating
   another unit there, or none, is refused, since a price restated in €/kWh
   would read a hundredth of itself.
-- Fee: "Vaste vergoeding" / "35" / "(€/jaar)", yearly.
+- Fee: "Vaste vergoeding" / "35" / "(€/jaar)", yearly. A new customer who
+  leaves pays at least six months of it on the variable card and the first
+  year on the fixed one (`minimum_fee`, [the pricing
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - Formula (variable): "formule (excl. btw): (1,014x TTF_RLP+ 0,16) c€/kWh".
   TTF_RLP is in c EUR/kWh, so with the index in EUR/MWh factor = 1,014 / 1000
   x 1,06 and base = 0,16 / 100 x 1,06.

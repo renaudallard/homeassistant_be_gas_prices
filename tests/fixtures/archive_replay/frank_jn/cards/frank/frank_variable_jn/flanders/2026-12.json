@@ -176,5 +176,11 @@
   "osp": null,
   "vat_rate": 0.0
  },
- "valid_until": "2026-12-31"
+ "valid_until": "2026-12-31",
+ "minimum_fee": {
+  "months": 6,
+  "each_year": false,
+  "new_customer": true,
+  "on_change": false
+ }
 }

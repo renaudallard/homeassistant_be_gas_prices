@@ -76,6 +76,7 @@ from .const import (
     CONF_DSO,
     CONF_POSTCODE,
     CONF_REGION,
+    CONF_RENEWED,
     CONF_SUPPLIER,
     CONF_SWITCH_DATE,
     DEFAULT_ANNUAL_CONSUMPTION_KWH,
@@ -495,11 +496,18 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
             if not first < switched <= today:
                 errors[CONF_SWITCH_DATE] = "switch_date_invalid"
             else:
-                self._data = record_switch(dict(self.config_entry.data), switched)
+                self._data = record_switch(
+                    dict(self.config_entry.data), switched, renewed=user_input[CONF_RENEWED]
+                )
                 self._candidates = self._postcode_dsos()
                 return await self.async_step_supplier()
         schema = self.add_suggested_values_to_schema(
-            vol.Schema({vol.Required(CONF_SWITCH_DATE, default=today.isoformat()): DateSelector()}),
+            vol.Schema(
+                {
+                    vol.Required(CONF_SWITCH_DATE, default=today.isoformat()): DateSelector(),
+                    vol.Required(CONF_RENEWED, default=False): BooleanSelector(),
+                }
+            ),
             user_input,
         )
         return self.async_show_form(step_id="switch", data_schema=schema, errors=errors)

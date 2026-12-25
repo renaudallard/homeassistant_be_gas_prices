@@ -295,7 +295,11 @@
         "title": "Einen Vertragswechsel erfassen",
         "description": "Geben Sie den ersten Liefertag des neuen Vertrags ein. Eine Verlängerung ist ein neuer Vertrag, auch für dasselbe Produkt. Die aktuellen Einstellungen bleiben als früherer Vertrag bis zum Vortag erhalten, nach den Karten seines Lieferanten berechnet, und die nächsten Schritte richten den neuen Vertrag ein.",
         "data": {
-          "switch_date": "Erster Tag des neuen Vertrags"
+          "switch_date": "Erster Tag des neuen Vertrags",
+          "renewed": "Der Vertrag, den ich verlasse, war eine Verlängerung"
+        },
+        "data_description": {
+          "renewed": "Die meisten Karten berechnen einem neuen Kunden, der früh wechselt, sechs Monate oder ein ganzes Jahr der Grundgebühr. Was davon noch geschuldet ist, wird am letzten Tag des Vertrags hinzugerechnet, wenn der Vertrag ein Startdatum hat. Ankreuzen, wenn dieser Vertrag verlängert worden war: Dann wird nichts hinzugerechnet, außer bei den Festpreisverträgen von Mega und OCTA+, die jedes begonnene Vertragsjahr berechnen. Auch ankreuzen, wenn Sie von einem anderen Produkt desselben Lieferanten kamen, aber nicht bei Dots, Elegant, Mega, OCTA+ oder, bei einem seit November 2026 unterzeichneten Vertrag, Belvus: Sie zählen ab jedem Vertrag."
         }
       },
       "remove_switch": {

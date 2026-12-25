@@ -69,8 +69,11 @@ Module: `custom_components/be_gas_prices/providers/frank.py`. Tests:
   (incl. btw)", 35 and 110); from October 2026 only JN does (35). A snapshot
   has no field for it, so it is not read.
 - Plus, from November 2026, prints the standard tier's formula and 2,92 a
-  month. Its card and HV's charge six months of subscription for a contract
-  ended in its first six, which is not read.
+  month. Its card, HV's, JN's and, since September 2026, Korting's
+  charge a new customer six months of subscription for a contract ended in
+  its first six
+  (`minimum_fee`, [the pricing
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - The November 2026 JN card prints its subscription as "0,00*": "Gedurende
   de eerste 12 maanden van het contract ontvang je een maandelijkse korting
   op de abonnementskosten, waardoor deze worden verlaagd naar € 0,00 per

@@ -74,6 +74,9 @@ most of it Home Assistant and the recorder.
   brands on one template, `test_belvus.py` the Belvus copy of it.
 - `test_pricing.py`, `test_running_costs.py`: the bill of a month, the tier,
   the excise slices, the year and the rolling year.
+- `test_minimum_fee.py`: the clause on leaving early off each supplier's
+  card, the share of the fee a contract left early owes over its dates, and
+  its last bill and cost history.
 - `test_parity_features.py`: the signing card, typed rates, the custom
   supplier, earlier contracts, the comparison and the daily ranking.
 - `test_config_flow.py`, `test_ha_setup.py`: the wizard and options menu, and

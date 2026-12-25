@@ -95,6 +95,10 @@ takes about 10 s per card on a Raspberry Pi 4 (`sweep_cost_s`).
   first, then the price (c€/kWh). The column positions were checked on the
   page: 90,00 sits under "Redevance fixe (€/an)" and 8,45 under
   "Consommation (c€/kWh)".
+- A new customer who leaves pays at least six months of the yearly fee on a
+  variable card and the first year on a fixed one
+  (`minimum_fee`, [the pricing
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - Variable energy:
   - `7,41 Tarif mensuel` is the estimate made with the Vlaamse Nutsregulator
     method (`8.03`, with a dot, on the October 2026 myEssential card). It is not stored while the indicative price below is printed.

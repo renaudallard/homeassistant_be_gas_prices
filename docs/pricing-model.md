@@ -229,6 +229,52 @@ window) and the comparisons use it; a comparison quotes a card it reads as
 a new customer signing on it this month, and the household's own row on its
 own window.
 
+### The fee of a contract left early
+
+Most cards set a minimum on their yearly fee for a customer who leaves
+early. `providers/_minimum_fee.py` reads the clause into
+`SupplierSnapshot.minimum_fee`, a `MinimumFee`:
+
+| Owed at least | Counted from | Cards |
+| --- | --- | --- |
+| 6 months | the contract | Belvus since November 2026, Dots, Elegant Flex and ComfortFlex, Mega variable since April 2025, OCTA+ variable |
+| 6 months | the first day as a customer (`new_customer`) | Belvus before, the Energy Together brands, energie.be variable, Eneco variable, Frank HV, JN, Plus and, since September 2026, Korting, Luminus variable, Mega variable before, TotalEnergies variable |
+| 12 months | the first day as a customer (`new_customer`) | Bolt, energie.be, Eneco, Luminus and TotalEnergies fixed |
+| 12 months | the contract, another Elegant contract included (`on_change`) | Elegant Zeker Vast |
+| every contract year begun (`each_year`) | the contract, another product of the supplier included (`on_change`) | Mega and OCTA+ fixed |
+
+Bolt's variable cards, EBEM, Ecofix, EnergyVision, Engie, Frank Variabel and
+Slim, Sparki and Trevion set none.
+
+`contract_periods.owed_fee_share` turns the signing card's minimum into the
+share of a year's fee an earlier contract still owed when it was left: the
+months of the term less the days it ran, each a 365th or a 366th as the days
+are billed. `bill_month` adds it to the fixed costs of the contract's last
+month (`MonthBill.fee_owed`) at the fee that month is billed at, and the cost
+history puts it on the last day. It is 0:
+
+- without a start date, or with a signing card not held;
+- once the term is over. A term from the 31st, or from 29 February, ends on
+  the 1st of the next month where its last month is too short;
+- for a contract signed from 1 January 2027 on: the law of 12 July 2026 has
+  a household pay the fee by the day whatever the card says. It reaches the
+  open-ended contracts signed before then on 1 January 2028, which is not
+  applied;
+- when the next contract is with the same supplier, unless the card says it
+  is owed then too, and when the same product billed per year begun is
+  renewed;
+- when it was left for the social tariff, which the household's own supplier
+  applies;
+- over the months the signing card waives.
+
+`new_customer` counts from the first of the recorded contracts held with the
+supplier without a break. A contract recorded as a renewal (`renewed` on the
+period) was not the first, and since when the household was a customer is not
+known, so it owes nothing but a year begun. A term counted from the contract
+owes nothing after a renewal either, and runs on through a change recorded to
+the same product, but on Elegant Zeker Vast: its card charges for a new
+Elegant contract, so each counts from its own start.
+
 ## The running costs
 
 `running_costs` walks the window (1 January, or the contract start when the

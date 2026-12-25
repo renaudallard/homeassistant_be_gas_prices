@@ -126,6 +126,7 @@ from custom_components.be_gas_prices.providers.base import (
     CardNotListedError,
     CardNotReadableError,
     ExtractorError,
+    MinimumFee,
     SupplierSnapshot,
 )
 from custom_components.be_gas_prices.running_costs import Household
@@ -1317,6 +1318,50 @@ async def test_an_earlier_contract_signed_on_a_waiving_card_pays_no_fee_from_its
     assert [(b.first, b.days) for b in september] == [(date(2026, 9, 1), 9), (date(2026, 9, 10), 6)]
     assert september[0].fixed_cost == pytest.approx(140.93 * 9 / 365)
     assert september[1].fixed_cost == pytest.approx(140.93 * 6 / 365)
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_a_contract_left_early_owes_the_rest_of_its_fee(
+    hass: HomeAssistant, fetch: AsyncMock
+) -> None:
+    """A year of FLOW's 50 is owed from 1 September, and the contract was
+    left on the 9th after nine days: the rest of it is in the month's and the
+    year's cost, named beside the fixed part, and in the projection once."""
+
+    async def shown(minimum: MinimumFee | None) -> dict[str, Any]:
+        fetch.return_value = replace(fetch.return_value, minimum_fee=minimum)
+        earlier = {
+            CONF_SUPPLIER: "engie",
+            CONF_CONTRACT: "engie_easy_fixed",
+            CONF_REGION: REGION_WALLONIA,
+            CONF_DSO: DSO_ORES,
+            CONF_CONTRACT_START_DATE: "2026-09-01",
+            "until": "2026-09-09",
+        }
+        days = {date(2025, 1, 1) + timedelta(days=n): 10.0 for n in range(623)}
+        data = {**DATA, CONF_CONTRACT_START_DATE: "2026-09-10", CONF_PREVIOUS_CONTRACTS: [earlier]}
+        with patch(
+            "custom_components.be_gas_prices.coordinator.GasCoordinator._read_meter",
+            AsyncMock(return_value=("energy", days)),
+        ):
+            entry = await _setup(hass, data)
+        states = {
+            key: hass.states.get(f"sensor.engie_flow_{key}")
+            for key in ("current_year_cost", "current_month_cost")
+        }
+        coordinator_data = entry.runtime_data.data
+        assert await hass.config_entries.async_remove(entry.entry_id)
+        return {**states, "end": coordinator_data.projected_year_end_cost}
+
+    before = await shown(None)
+    after = await shown(MinimumFee(months=12, each_year=True, on_change=True))
+    rest = 50 * (1 - 9 / 365)
+    for key in ("current_year_cost", "current_month_cost"):
+        assert float(after[key].state) - float(before[key].state) == pytest.approx(rest, abs=0.02)
+    assert after["end"] - before["end"] == pytest.approx(rest)
+    attributes = after["current_year_cost"].attributes["months"]
+    assert [m["left_early_eur"] for m in attributes if "left_early_eur" in m] == [round(rest, 2)]
+    assert all("left_early_eur" not in m for m in before["current_year_cost"].attributes["months"])
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")

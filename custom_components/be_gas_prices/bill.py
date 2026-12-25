@@ -48,6 +48,8 @@ The rules this encodes:
 - A card may waive its supplier fee for the first months of a contract
   signed on it (``SupplierSnapshot.fee_waived_months``): those days of the
   contract accrue no supplier fee, whichever card prices the month.
+- A contract left early may owe more of the supplier's fee than its days
+  (``contract_periods.owed_fee_share``), which its last month is billed.
 """
 
 from __future__ import annotations
@@ -222,6 +224,7 @@ class MonthBill:
     energy_cost: float
     network_cost: float
     taxes_cost: float
+    # What the contract owed for leaving early (``fee_owed``) included.
     fixed_cost: float
     index: IndexValue | None
     # True while the energy price is not yet the one the month settles at:
@@ -229,6 +232,9 @@ class MonthBill:
     # the card's own estimate because the supplier publishes no value at all,
     # and a variable price the card sets by a formula on such an index.
     provisional: bool
+    # The supplier's fee a contract left early owed on its last day, beside
+    # the days it ran.
+    fee_owed: float = 0.0
 
     @property
     def total(self) -> float:
@@ -249,6 +255,7 @@ def bill_month(
     days_in_year: int,
     first: date | None = None,
     fee_waived: tuple[date, date] | None = None,
+    owed_share: float = 0.0,
 ) -> MonthBill:
     """Bill ``kwh`` used over ``days`` days of ``month``, from ``first`` on,
     the 1st when not given.
@@ -258,7 +265,8 @@ def bill_month(
     at the residential VAT rate of ``month`` (vat_rates.py). The supplier's
     fixed fee follows the energy leg, since it is part of the offer the
     household signed. The billed days that fall in ``fee_waived``
-    (:func:`fee_waiver`) accrue none of it.
+    (:func:`fee_waiver`) accrue none of it. ``owed_share`` is the share of a
+    year's fee owed on the last of them by a contract left early.
     """
     year, number = (int(part) for part in month.split("-"))
     start = date(year, number, 1)
@@ -272,6 +280,7 @@ def bill_month(
         since, until = fee_waived
         waived = (min(begin + timedelta(days=days), until) - max(begin, since)).days
         fixed -= costs.supplier * max(waived, 0) / days_in_year
+    owed = costs.supplier * owed_share
     return MonthBill(
         month=month,
         kwh=kwh,
@@ -281,9 +290,10 @@ def bill_month(
         energy_cost=kwh * breakdown.energy,
         network_cost=kwh * breakdown.network,
         taxes_cost=kwh * breakdown.taxes,
-        fixed_cost=fixed,
+        fixed_cost=fixed + owed,
         index=index,
         provisional=is_provisional(card, energy, index, month),
+        fee_owed=owed,
     )
 
 

@@ -64,6 +64,13 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
   - Flex and Flex One: the fee alone ("65,00"), then "7,76 Geschatte
     jaarprijs", then "7,67 Maandprijs". `price` is the Maandprijs. Cards
     before 2025 put a ">" before each label; both forms are read.
+  - The fee is "forfaitair en integraal verschuldigd vanaf levering tenzij
+    de wetgeving beperkingen oplegt", with no term. `_minimum_fee` reads it
+    as [Eneco's page on its
+    prices](https://eneco.be/nl/contact/alles-over-je-energietarief/) puts
+    it: a new customer pays six months of a variable product's fee, and
+    twelve of a fixed one's, when leaving before then ([the pricing
+    model](../pricing-model.md#the-fee-of-a-contract-left-early)).
   - Formula: "(0,1 X TTFDAW-RLP-M + 1,074) X 1,06". The multiplier is the
     VAT and is applied once: factor = 0,1 x 1,06 / 100, base = 1,074 x 1,06 /
     100 (EUR/kWh, index in EUR/MWh). Any index name other than TTFDAW-RLP-M

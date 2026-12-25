@@ -305,6 +305,9 @@ MANUAL_RATE_KEYS: Final = (CONF_MANUAL_PRICE, CONF_MANUAL_FACTOR, CONF_MANUAL_BA
 MANUAL_FACTOR_MAX: Final = 0.5
 CONF_PREVIOUS_CONTRACTS: Final = "previous_contracts"
 CONF_SWITCH_DATE: Final = "switch_date"
+# Kept on an earlier contract: it was a renewal, so the household was its
+# supplier's customer before the start date it gives.
+CONF_RENEWED: Final = "renewed"
 
 # Whether this entry may read the card archive (CARD_ARCHIVE_URL) for a past
 # month its supplier no longer serves, and its VAT, law and network tables

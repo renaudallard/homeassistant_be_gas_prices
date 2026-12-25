@@ -75,6 +75,7 @@ import aiohttp
 from homeassistant.util import dt as dt_util
 
 from ..const import DSO_RESA, REGION_FLANDERS, REGION_WALLONIA, VAT_RATE_REDUCED
+from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
     METERING,
@@ -426,6 +427,7 @@ def parse_snapshot(
         source_url=source_url or _card_url(contract, code),
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
+        minimum_fee=minimum_fee(text),
     )
 
 
@@ -600,6 +602,7 @@ def parse_older(
         source_url=source_url or _card_url(contract, code),
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
+        minimum_fee=minimum_fee(text),
     )
 
 

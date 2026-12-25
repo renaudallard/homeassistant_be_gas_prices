@@ -76,6 +76,7 @@ from custom_components.be_gas_prices.const import (
     CONF_POSTCODE,
     CONF_PREVIOUS_CONTRACTS,
     CONF_REGION,
+    CONF_RENEWED,
     CONF_STATION,
     CONF_SUPPLIER,
     CONF_SWITCH_DATE,
@@ -1779,15 +1780,17 @@ async def test_options_switch_keeps_the_earlier_contract(hass: HomeAssistant) ->
     )
     # The day it is saved without touching the field is the one it shows.
     assert result["data_schema"] is not None
-    assert result["data_schema"]({}) == {CONF_SWITCH_DATE: "2026-09-15"}
+    assert result["data_schema"]({}) == {CONF_SWITCH_DATE: "2026-09-15", CONF_RENEWED: False}
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_SWITCH_DATE: "2026-10-01"}
+        result["flow_id"], {CONF_SWITCH_DATE: "2026-10-01", CONF_RENEWED: True}
     )
     assert result["errors"] == {CONF_SWITCH_DATE: "switch_date_invalid"}
-    # A date refused stays in the form.
+    # What was answered stays in the form when the date is refused.
     assert result["data_schema"] is not None
-    (field,) = result["data_schema"].schema
-    assert field.description == {"suggested_value": "2026-10-01"}
+    assert [field.description for field in result["data_schema"].schema] == [
+        {"suggested_value": "2026-10-01"},
+        {"suggested_value": True},
+    ]
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_SWITCH_DATE: "2026-06-01"}
     )
@@ -1826,6 +1829,7 @@ async def test_options_switch_keeps_the_earlier_contract(hass: HomeAssistant) ->
     [previous] = entry.data[CONF_PREVIOUS_CONTRACTS]
     assert previous[CONF_CONTRACT] == "engie_flow"
     assert previous["until"] == "2026-05-31"
+    assert CONF_RENEWED not in previous
     assert entry.data[CONF_CONTRACT] == "engie_easy_fixed"
     assert entry.data[CONF_CONTRACT_START_DATE] == "2026-06-01"
     assert entry.title == "Engie Easy Fixe"
@@ -1848,7 +1852,7 @@ async def test_a_renewal_of_the_same_product_is_recorded_as_a_switch(hass: HomeA
     flow_id = result["flow_id"]
     for answer in (
         {"next_step_id": "switch"},
-        {CONF_SWITCH_DATE: "2026-06-01"},
+        {CONF_SWITCH_DATE: "2026-06-01", CONF_RENEWED: True},
         {CONF_SUPPLIER: "engie"},
         {
             CONF_CONTRACT: "engie_flow",
@@ -1862,6 +1866,8 @@ async def test_a_renewal_of_the_same_product_is_recorded_as_a_switch(hass: HomeA
     assert result["type"] is FlowResultType.CREATE_ENTRY
     [before] = entry.data[CONF_PREVIOUS_CONTRACTS]
     assert (before[CONF_CONTRACT], before["until"]) == ("engie_flow", "2026-05-31")
+    assert before[CONF_RENEWED] is True
+    assert CONF_RENEWED not in entry.data
     assert signing_day(before) == date(2025, 5, 12)
     assert entry.data[CONF_CONTRACT] == "engie_flow"
     assert entry.data[CONF_CONTRACT_START_DATE] == "2026-06-01"

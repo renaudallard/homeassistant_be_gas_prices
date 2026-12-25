@@ -25,9 +25,8 @@
 
 """Bolt gas tariff card extractor.
 
-Bolt prints one gas card per product for all three regions, all on the
-listing page https://www.boltenergie.be/fr/listes-des-prix, which is how
-:func:`fetch` finds the current one.
+Bolt prints one gas card per product for all three regions, all linked on
+https://www.boltenergie.be/fr/listes-des-prix, where :func:`fetch` looks.
 
 Since 18 December 2026 the listing links each card on Bolt's CDN, once per
 region and dated by its name, which holds the current cards alone:
@@ -38,8 +37,7 @@ files.boltenergie.be, linked before, still serves the cards of December
 2026 and before under the names below, and answers for those months; a
 later month is the card archive's, or the current card's while in force.
 
-The fixed products, Bolt Fixe and Plenty Fixe, rolled monthly there under a
-YYYYMM suffix:
+The fixed products, Bolt Fixe and Plenty Fixe, rolled monthly there:
 
     https://files.boltenergie.be/pricelists/fix/<fix|plenty_fix>_res_ng_fr_<YYYYMM>.pdf
 
@@ -74,8 +72,7 @@ per month, under no name; it matches OCTA+'s "TTF RLP Mois" (EGSI day-ahead
 weighted by the RLP) to 0,03 EUR/MWh from September 2025 to September 2026.
 The series also holds forward values for the running month and the ones
 after, which :func:`fetch_index` leaves out. A household whose daily values
-reach Bolt is billed on its own daily profile, which the monthly mean only
-approximates.
+reach Bolt is billed on its own profile, which the mean only approximates.
 
 The fee is billed per month and kept here per year. Every figure is VAT
 inclusive ("TTC") except the formula, and no rate is stated; the residential
@@ -109,6 +106,7 @@ from ..const import (
     REGIONS,
     VAT_RATE_REDUCED,
 )
+from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
     METERING,
@@ -564,6 +562,7 @@ def parse_snapshot(
         publication_label=f"{card_month:%Y-%m}",
         # A variable card is in force until Bolt publishes the next.
         valid_until=end_of_month(card_month.year, card_month.month) if fixed else None,
+        minimum_fee=minimum_fee(text),
     )
 
 
@@ -909,6 +908,7 @@ def _parse_older(
         source_url=source_url,
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
+        minimum_fee=minimum_fee(text),
     )
 
 

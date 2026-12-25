@@ -91,6 +91,7 @@ import aiohttp
 from homeassistant.util import dt as dt_util
 
 from ..const import DSO_RESA, REGION_FLANDERS, REGION_WALLONIA
+from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
     FLUVIUS_MERGED,
@@ -363,6 +364,7 @@ def parse_snapshot(
         source_url=source_url,
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
+        minimum_fee=minimum_fee(text),
     )
 
 

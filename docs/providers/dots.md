@@ -83,7 +83,10 @@ month-ahead price (Engie's ZTP101 for November and December).
 - Month: "Tariefkaart september 2026".
 - Energy: the "Gas ... ZTP ... + 0,9 7,873" line (formula up to its adder,
   then the price, on the same line: a price wrapped off it refuses the card
-  rather than reading the adder); a formula naming another index is refused; fee "€5,3/maand/EAN" x 12.
+  rather than reading the adder); a formula naming another index is refused; fee "€5,3/maand/EAN" x 12,
+  six months of it at least for a contract left early
+  (`minimum_fee`, [the pricing
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - Unit of the price: the heading of its block, "Energiekost (in c€/kWh)",
   two lines above the formula's and looked for within 300 characters ahead
   of the price (it starts 121 ahead on the cards of September to November

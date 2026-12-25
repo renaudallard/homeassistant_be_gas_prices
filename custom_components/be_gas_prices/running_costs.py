@@ -186,6 +186,7 @@ def running_costs(
     energy_for: LegFor,
     table: IndexTable | None,
     fee_waived: tuple[date, date] | None = None,
+    owed_share: float = 0.0,
     spread_days: Mapping[date, float] | None = None,
 ) -> RunningCosts:
     """Bill every month from ``window_start`` to ``today`` on its own card.
@@ -195,10 +196,12 @@ def running_costs(
     ``months_on_current_card``. ``energy_for`` picks the energy leg a card
     bills this household on: its own, or the signing card's.
     ``fee_waived`` is the days the contract pays no supplier fee
-    (``bill.fee_waiver``). ``spread_days`` is what the rolling year and the
-    year-end projection read instead of ``kwh_days``: the same days with
-    the gas of each outage shared out over it (``spread_outages``). The
-    months are billed as the meter recorded them.
+    (``bill.fee_waiver``), ``owed_share`` the share of a year's one that a
+    contract left on ``today`` still owes, billed that day. ``spread_days``
+    is what the rolling year and the year-end projection read instead of
+    ``kwh_days``: the same days with the gas of each outage shared out over
+    it (``spread_outages``). The months are billed as the meter recorded
+    them.
     """
     if spread_days is None:
         spread_days = kwh_days
@@ -235,6 +238,7 @@ def running_costs(
                 days_in_year=days_in_year(first.year),
                 first=first,
                 fee_waived=fee_waived,
+                owed_share=owed_share if month == current_month else 0.0,
             )
 
         bill: MonthBill | None = None

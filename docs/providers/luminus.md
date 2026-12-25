@@ -59,7 +59,10 @@ Module: `custom_components/be_gas_prices/providers/luminus.py`. Tests:
   into `card_vat_rate`, and the multiplier for the formulas. Mandatory.
 - Energy: "Énergie (c€/kWh) 7,00" under "Prix du jour", and "Redevance fixe
   (€/an) 50,00". The "Estimation annuelle" row below is a 12-month forecast
-  and is not read.
+  and is not read. A new customer who leaves pays at least six months of the
+  fee on a variable card and the first year on a fixed one
+  (`minimum_fee`, [the pricing
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - Formula, on the whitespace-collapsed text after "Index (HTVA)":
   - ComfyFlex: "0,1004 x TTF DAHW + 0,0000 x TTF 1-0-3 + 2,0204". The TTF
     1-0-3 term must be weighted zero or the parse fails, since one index

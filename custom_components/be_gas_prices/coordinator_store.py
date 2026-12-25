@@ -32,7 +32,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -64,8 +64,9 @@ def _digest(value: Any) -> str:
 
 
 def _card_digest(card: SupplierSnapshot) -> str:
-    """A card's figures, digested."""
-    return _digest(snapshot_to_json(card))
+    """A card's figures, digested, less what leaving its contract early
+    owes, which prices nothing while it runs."""
+    return _digest(snapshot_to_json(replace(card, minimum_fee=None)))
 
 
 class _StoreMixin:

@@ -84,7 +84,7 @@ Paths relative to `custom_components/be_gas_prices/`.
 | `network_archive.py` | What each DSO's network sheet gave each month, read daily from the card archive's `network.json` by an entry with a contract taking its network from a sheet that lets the archive be read, and kept in its Store; `network_sheet.held_network` bills it only for a month no sheet held covers. |
 | `archive_table.py` | The daily read of those three tables, a failure waiting six hours. |
 | `month_cards.py` | The card of a past month: the card archive in be_price_cards, then the supplier's archive. `current_card`: the card a contract is priced on now, the card archive's OCR reading standing in for a card published as images. |
-| `contract_periods.py` | Contracts the household held earlier in the year, recorded at a switch, billed on their own suppliers' cards. |
+| `contract_periods.py` | Contracts the household held earlier in the year, recorded at a switch, billed on their own suppliers' cards, with what one left early owed of its yearly fee. |
 | `manual_rate.py` | Figures the household typed from its own contract, laid over the signing card. |
 | `compare.py`, `compare_table.py`, `daily_ranking.py` | Quoting other contracts for the household, the ranked table, and the daily ranking behind `potential_saving`. |
 | `backfill.py` | The price sensors' hourly statistics back to the start of the year's window. |

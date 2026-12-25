@@ -269,7 +269,11 @@ energy leg a contract signed on it is priced on (Smart Fixed of November 2024:
   cards only with direct debit or with a direct-debit supplement. Prepaid
   grants none. It is not part of the tariff and is not read.
 - The fee is owed for every contract year begun, however long the supply
-  lasted. It is accrued by the day.
+  lasted, on the fixed cards. The variable ones bill six months at least,
+  counted from the contract since April 2025 and from the first day as a
+  customer before. It is accrued by the day, and what a contract left early
+  still owes is added (`minimum_fee`, [the pricing
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - CO2 compensation is an option at 0,15 c€/kWh excluding VAT, not priced.
 
 ## Tests

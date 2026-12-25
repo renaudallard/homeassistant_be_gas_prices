@@ -70,6 +70,7 @@ import aiohttp
 
 from ..const import REGION_FLANDERS
 from . import mega
+from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
     METERING,
@@ -235,6 +236,7 @@ def parse_snapshot(contract_id: str, region: str, text: str, source_url: str) ->
         source_url=source_url,
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
+        minimum_fee=minimum_fee(text),
     )
 
 

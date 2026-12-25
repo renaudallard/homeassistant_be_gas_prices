@@ -216,8 +216,10 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
 
 ## Known quirks and card errors
 
-- The fixed cards bill the fee per contract year begun, Basic Online by the
-  day with six months at least. It is accrued by the day.
+- The fixed cards bill the fee per contract year begun, the variable ones by
+  the day with six months at least. It is accrued by the day, and what a
+  contract left early still owes is added (`minimum_fee`, [the pricing
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - Energy contribution: the cards since August 2026 print 0,1058
   c€/kWh on the first excise slice and 0,00 on the second; June and July
   printed 0,1058 on both. The law zeroed it from 1 August 2026. The card is

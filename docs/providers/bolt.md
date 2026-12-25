@@ -115,7 +115,11 @@ The cards say gas is supplied only with Bolt's electricity contract
   card is in force until the next version, so its `valid_until` is None. The
   August 2026 card spells it "Aôut", which folds to "aout".
 - Energy: "Prix mensuel 8,02" (c€/kWh TTC) and "€ 8,99 / mois", times 12 for
-  `yearly_fixed_fee`.
+  `yearly_fixed_fee`. A new customer pays the whole first year of a fixed
+  card's fee (`minimum_fee`, [the pricing
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)). The column
+  beside the sentence can break it up in the text, so only "année entière
+  doivent être payés" is looked for.
 - Units of the fixed price: read from the legend of the chart the price
   sits in, "Gaz provenant du marché de gros (c€/kWh)", looked for within 300
   characters either side of the figure. Every fixed card from April to

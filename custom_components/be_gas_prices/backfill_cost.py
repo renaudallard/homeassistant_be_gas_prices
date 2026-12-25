@@ -94,9 +94,13 @@ def cost_rows(
         span_hours = [hour for day in span for hour in days.get(day, [])]
         if not span_hours:
             continue
+        daily = (bill.fixed_cost - bill.fee_owed) / bill.days
         for day in span:
             if day in days:
-                cost[days[day][0]] += bill.fixed_cost / bill.days
+                cost[days[day][0]] += daily
+        if span[-1] in days:
+            # Owed the day the contract was left, not over its month.
+            cost[days[span[-1]][0]] += bill.fee_owed
         variable = bill.total - bill.fixed_cost
         units = sum(weight[hour] for hour in span_hours)
         if units == 0.0:

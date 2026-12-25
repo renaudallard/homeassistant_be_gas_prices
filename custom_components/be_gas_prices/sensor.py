@@ -144,6 +144,8 @@ def _year_attributes(data: CoordinatorData) -> dict[str, Any]:
                 "taxes_eur": round(bill.taxes_cost, 2),
                 "fixed_eur": round(bill.fixed_cost, 2),
                 "provisional": bill.provisional,
+                # Within the fixed part, on a contract left early alone.
+                **({"left_early_eur": round(bill.fee_owed, 2)} if bill.fee_owed else {}),
             }
             for bill in data.months
         ],

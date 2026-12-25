@@ -295,7 +295,11 @@
         "title": "Een contractwissel vastleggen",
         "description": "Geef de eerste dag waarop het nieuwe contract leverde. Een verlenging is een nieuw contract, ook voor hetzelfde product. De huidige instellingen blijven bewaard als het vorige contract tot de dag ervoor, berekend volgens de kaarten van die leverancier, en de volgende stappen stellen het nieuwe contract in.",
         "data": {
-          "switch_date": "Eerste dag van het nieuwe contract"
+          "switch_date": "Eerste dag van het nieuwe contract",
+          "renewed": "Het contract dat ik verlaat was een verlenging"
+        },
+        "data_description": {
+          "renewed": "De meeste kaarten rekenen een nieuwe klant die vroeg vertrekt zes maanden of een volledig jaar van de vaste vergoeding aan. Wat daarvan nog verschuldigd is, wordt op de laatste dag van het contract toegevoegd als het contract een startdatum heeft. Vink dit aan als dat contract verlengd was: dan wordt niets toegevoegd, behalve bij de vaste contracten van Mega en OCTA+, die elk begonnen contractjaar aanrekenen. Vink het ook aan als je van een ander product van dezelfde leverancier kwam, maar niet bij Dots, Elegant, Mega, OCTA+ of, voor een contract getekend sinds november 2026, Belvus: zij tellen vanaf elk contract."
         }
       },
       "remove_switch": {

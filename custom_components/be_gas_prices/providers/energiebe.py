@@ -98,6 +98,7 @@ import aiohttp
 
 from ..const import REGION_FLANDERS, VAT_RATE_REDUCED
 from . import trevion
+from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
     METERING,
@@ -320,6 +321,7 @@ def parse_snapshot(
         source_url=source_url,
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
+        minimum_fee=minimum_fee(text),
     )
 
 

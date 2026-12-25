@@ -36,18 +36,21 @@ they are. A blob of a newer schema, or one below the floor, is refused.
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import date
 from typing import Any
 
 from .providers._parse import finite_number
 from .providers._rates import EnergyRates, FixedRates, IndexedRates, VariableRates
-from .providers.base import DsoOverlay, DsoTier, SupplierSnapshot, TaxOverlay
+from .providers.base import DsoOverlay, DsoTier, MinimumFee, SupplierSnapshot, TaxOverlay
 
 # Bumped whenever a field is added, removed or changes meaning. A field added
 # is read with a default from an older blob, which still prices: the card it
 # holds is fetched again at once and kept only while no fetch succeeds.
 # 3: fee_waived_months, the supplier fee a card waives for a contract's
 # first months, which Frank's November 2026 JN card read as no fee at all.
+# minimum_fee came without a bump: an older release leaves it out and prices
+# as it did, where it refuses the rows of a newer schema altogether.
 SNAPSHOT_SCHEMA_VERSION = 3
 # The oldest schema still read. Raised to the version only by a bump that
 # changes what a stored field means, or that refuses a card an older release
@@ -88,6 +91,20 @@ def _waived_months(value: Any) -> int:
     ):
         raise SnapshotDecodeError(f"not a count of waived months: {str(value)[:40]!r}")
     return value
+
+
+def _minimum_fee(value: Any) -> MinimumFee | None:
+    if value is None:
+        return None
+    months = value.get("months")
+    if isinstance(months, bool) or not isinstance(months, int) or not 1 <= months <= 12:
+        raise SnapshotDecodeError(f"not a minimum fee's months: {str(months)[:40]!r}")
+    return MinimumFee(
+        months=months,
+        each_year=value.get("each_year") is True,
+        new_customer=value.get("new_customer") is True,
+        on_change=value.get("on_change") is True,
+    )
 
 
 # The fields of an indexed leg a parser may gross by an assumed VAT rate.
@@ -214,6 +231,9 @@ def snapshot_to_json(snapshot: SupplierSnapshot) -> dict[str, Any]:
     if snapshot.fee_waived_months:
         # Only a card that waives its fee carries it.
         out["fee_waived_months"] = snapshot.fee_waived_months
+    if snapshot.minimum_fee is not None:
+        # Only a card that sets one does.
+        out["minimum_fee"] = asdict(snapshot.minimum_fee)
     if snapshot.network_from_sheet:
         # Only a custom card taking its network off the sheets does.
         out["network_from_sheet"] = True
@@ -240,6 +260,7 @@ def snapshot_from_json(blob: Any) -> SupplierSnapshot:
             publication_label=str(blob.get("publication_label", "")),
             valid_until=None if valid_until is None else date.fromisoformat(valid_until),
             fee_waived_months=_waived_months(blob.get("fee_waived_months", 0)),
+            minimum_fee=_minimum_fee(blob.get("minimum_fee")),
             network_from_sheet=bool(blob.get("network_from_sheet", False)),
         )
     except (KeyError, IndexError, TypeError, ValueError, AttributeError) as err:

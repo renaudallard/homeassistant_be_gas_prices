@@ -70,7 +70,10 @@ moves the statistics to the new id.
   reading of it when the entry lets the archive be read
   (`month_cards.current_card`), and a † the household's own product no
   longer sold, as the product list marks it.
-- **Record a change of contract**: the first day of the new contract; the
+- **Record a change of contract**: the first day of the new contract, and
+  whether the contract left was a renewal, kept on it as `renewed` for the
+  fee it owes when left early ([the pricing
+  model](pricing-model.md#the-fee-of-a-contract-left-early)); the
   current settings become an earlier contract ending the day before
   (`contract_periods.record_switch`) and the supplier steps set up the new
   one, without the old contract's tariff card date, end date or typed figures.

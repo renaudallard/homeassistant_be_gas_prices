@@ -127,6 +127,26 @@ class TaxOverlay:
 
 
 @dataclass(frozen=True, kw_only=True)
+class MinimumFee:
+    """The yearly fee a card has a customer who leaves early pay, however few
+    the days supplied: OCTA+'s "sauf si le contrat prend fin endéans les 6
+    premiers mois qui suivent son commencement, auquel cas la redevance est
+    facturée pour une période de 6 mois"."""
+
+    # The months of it owed once supply began.
+    months: int
+    # Owed again from every anniversary: Mega's "payée par année de contrat
+    # entamée".
+    each_year: bool = False
+    # Counted from the household's first contract with the supplier, "dat men
+    # klant is" at energie.be, not from the start of this one.
+    new_customer: bool = False
+    # Owed for another contract with the supplier too: Elegant's "eveneens
+    # verschuldigd indien de Klant een nieuwe overeenkomst aangaat".
+    on_change: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
 class SupplierSnapshot:
     """Everything read from one supplier's tariff card for one contract."""
 
@@ -144,6 +164,9 @@ class SupplierSnapshot:
     # The months from its start a contract signed on this card pays no
     # supplier fee for; the energy leg's fee is the one billed after them.
     fee_waived_months: int = 0
+    # What a contract signed on this card that is left early owes of its
+    # yearly fee at least; None on a card billing it by the day.
+    minimum_fee: MinimumFee | None = None
     # A custom entry's network taken off its DSO's tariff sheet of each
     # delivery year rather than the figures typed (network_sheet.py).
     network_from_sheet: bool = False

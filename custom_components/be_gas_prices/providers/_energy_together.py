@@ -92,6 +92,7 @@ from ..const import (
     TIER_T2,
     VAT_RATE_REDUCED,
 )
+from ._minimum_fee import minimum_fee
 from ._network import T1_FIXED, T1_PROP, T2_FIXED, T2_PROP, dso_overlay, excise_bands
 from ._parse import fold_accents, in_tag, month_date, split_row, to_float
 from ._pdf import MONTH_NAMES, NL_MONTHS
@@ -342,4 +343,5 @@ def parse_card(
         source_url=source_url,
         publication_label=f"{month:%Y-%m}",
         valid_until=end_of_month(month.year, month.month),
+        minimum_fee=minimum_fee(text),
     )

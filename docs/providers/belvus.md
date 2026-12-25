@@ -32,6 +32,10 @@ reader does). Tests: `tests/test_belvus.py`, fixtures in
 - FlexOnlinePro_GAS and SmartPlusPro_GAS are professional cards and are not
   read. FlowPlus_GAS is listed until March 2026 only. Dynamisch has no gas
   card.
+- The fee is due for six months at least: counted from the contract on the
+  cards since November 2026, from the first day as a customer before
+  (`minimum_fee`, [the pricing
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 
 ## Two layouts, one reader
 

@@ -146,6 +146,7 @@ from .base import (
     DsoOverlay,
     ExtractorError,
     IndexTable,
+    MinimumFee,
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
@@ -316,6 +317,7 @@ def parse_snapshot(contract_id: str, region: str, text: str, source_url: str) ->
             source_url=source_url,
             publication_label=f"{card_month:%Y-%m}",
             valid_until=end_of_month(card_month.year, card_month.month),
+            minimum_fee=_minimum_fee(text, contract),
         )
     return SupplierSnapshot(
         supplier="eneco",
@@ -326,7 +328,22 @@ def parse_snapshot(contract_id: str, region: str, text: str, source_url: str) ->
         source_url=source_url,
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
+        minimum_fee=_minimum_fee(text, contract),
     )
+
+
+# "Deze vaste vergoeding is forfaitair en integraal verschuldigd vanaf levering
+# tenzij de wetgeving beperkingen oplegt of anders bepaalt."
+_WHOLE_FEE_RE = re.compile(r"integraal\s+verschuldigd\s+vanaf\s+levering", re.I)
+
+
+def _minimum_fee(text: str, contract: _ContractDef) -> MinimumFee | None:
+    """What the clause above has a new customer who leaves early pay: the
+    first year of a fixed product and six months of a variable one, as
+    Eneco's page on its fee puts it. The card names no term."""
+    if _WHOLE_FEE_RE.search(text) is None:
+        return None
+    return MinimumFee(months=12 if contract.kind == "fixed" else 6, new_customer=True)
 
 
 _TITLE_RE = re.compile(r"\s*(Eneco Aardgas[^\n]*)")

@@ -40,7 +40,11 @@ DSO labels from their figures.
   `<maand> <jaar>` Particulier ...". The name and "Particulier" must match
   the contract: Flex and ComfortFlex print the same figures, so nothing
   else tells the two cards apart.
-- Fee: "Vaste vergoeding (€/jaar)(1) 75,00".
+- Fee: "Vaste vergoeding (€/jaar)(1) 75,00". Its footnote has a customer
+  leaving within six months pay six months of it, and on Zeker Vast a year
+  within twelve, another Elegant contract included
+  (`minimum_fee`, [the pricing
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - Price: "(c€/kWh) 7,20 Maandelijkse prijzen". The "Geschatte jaarprijs"
   line below it (the VREG estimate) is not read.
 - Formula: "(1,0250 x TTFDAM + 0,470) x 1,06" in c€/kWh against the index

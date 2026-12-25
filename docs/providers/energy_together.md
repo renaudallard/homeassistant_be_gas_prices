@@ -78,7 +78,9 @@ Comfortflex (Marktflex), Smappee's Lite, Smart and Sunplus (Variabel Smiles).
   (`card_month`). `publication_label` and `valid_until` come from it.
 - Fee: "Jaarlijkse abonnementskost €96", VAT inclusive under "Alle prijzen
   zijn inclusief BTW tenzij anders vermeld" (the one-page APEX card omits the
-  sentence).
+  sentence). A new customer pays six months of it at least
+  (`minimum_fee`, [the pricing
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - Two prices, both "excl. BTW": "*€c7,74/kWh" the VNR estimate for the next
   twelve months and "**€c7,67/kWh" the formula at the last known month
   ("laatst gekende waarde van TTF-DAM 8/2026: €61,72903/MWh"). `price` is the

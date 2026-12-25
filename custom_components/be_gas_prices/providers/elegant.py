@@ -84,6 +84,7 @@ from urllib.parse import quote
 import aiohttp
 
 from ..const import DSO_FLUVIUS_MIDDEN_VLAANDEREN, REGION_FLANDERS
+from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
     T1_FIXED,
@@ -396,6 +397,7 @@ def parse_snapshot(
         source_url=source_url,
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
+        minimum_fee=minimum_fee(text),
     )
 
 

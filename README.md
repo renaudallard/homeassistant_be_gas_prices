@@ -135,6 +135,19 @@ this integration prices like any other.
   recorded on the wrong day can be removed and recorded again. A renewal is
   recorded the same way, even for the same product: it has a card of its own,
   and the months before it stay on the card you had.
+- **Left a contract early?** Most cards bill at least six months of the
+  supplier's yearly fee, or a whole year of it, to a household that leaves
+  before then. What its days left unpaid of that is added on the last day of
+  the contract, once a change of contract is recorded and the contract left
+  has a start date. Tick *The contract I am leaving was a renewal* when it
+  was one: then only Mega's and OCTA+'s fixed contracts, which bill every
+  contract year begun, still add it. Most of these minimums are for a new
+  customer, so tick it too when you came from another product of the same
+  supplier, but not at Dots, Elegant, Mega, OCTA+ or, for a contract signed
+  since November 2026, Belvus, which count from each contract. A contract
+  signed from 1 January 2027 on is billed by the day, as the law then says.
+  A change recorded before the form asked this counts as no renewal: remove
+  it and record it again if it was one.
 - **Price history backfill**: the price sensors' statistics are filled back to
   1 January the first time an entry runs in a year, or to the contract start
   when the year counts from it, or to a change of contract recorded this
@@ -292,7 +305,7 @@ All sensors share one device per entry, named after the contract.
 | `fixed_costs_eur_per_year` | Supplier fee, distribution fixed term, metering and Brussels levy for a year, as billed today: without a supplier fee the card your contract was signed on still waives. |
 | `supplier_fixed_fee_eur_per_year` | The supplier's part alone, 0 while the fee is waived. |
 | `conversion_factor` | The kWh a cubic metre is worth this month, and where it comes from. |
-| `current_year_cost` | The year's running bill, each month on its own card, fixed costs accrued by the day from 1 January (or the contract start when the year counts from it), with a per-month breakdown attribute and the earlier contracts of the year that could not be priced, which leave it unknown until they are. `TOTAL` and monetary, so the Energy dashboard can use it. |
+| `current_year_cost` | The year's running bill, each month on its own card, fixed costs accrued by the day from 1 January (or the contract start when the year counts from it), with a per-month breakdown attribute (`left_early_eur` is the part of a month's fixed costs owed for leaving a contract early) and the earlier contracts of the year that could not be priced, which leave it unknown until they are. `TOTAL` and monetary, so the Energy dashboard can use it. |
 | `current_month_cost` | The running month's bill, unknown while an earlier contract that supplied part of the month cannot be priced, which it names. |
 | `year_to_date_consumption` | kWh the meter recorded this year, from the contract start when the year counts from it, an earlier contract that could not be priced included. |
 | `projected_year_cost` | Shown as *Rolling year cost*. The volume of the 365 days before today at today's price plus a year of fixed costs: roughly what a year on this contract costs. Short of a year of meter history, the yearly consumption entered at setup stands in; the `volume_basis` attribute says `measured` or `entered`. |
@@ -489,7 +502,8 @@ name an Eneco bill to check.
 
 When your contract is renewed, record it with *Record a change of contract
 this year*, on the first day of the renewal, even if the product stays the
-same. A year without a change recorded is billed on one contract, so new
+same, and tick the box when the contract it ends was a renewal itself. A
+year without a change recorded is billed on one contract, so new
 dates or figures under *Edit settings* price the months before the renewal
 on the new card too. A contract renewed or changed on 1 January is set there
 all the same, since no change can be recorded on that day. An entry installed
@@ -874,10 +888,11 @@ sensor are redacted, so the file can be attached to an issue as it is.
 - **Welcome credits are not deducted.** Mega's first-year ristourne, OCTA+'s
   credit note after a year, Luminus's new-customer discounts and Frank's
   cashbacks are not read, so the running cost is the bill before them.
-- **A contract left early may owe more of the supplier's fee.** The fee is
-  accrued by the day. Most cards bill at least six months of it, or a whole
-  year (Mega and OCTA+'s fixed cards for each contract year begun), to a
-  household that leaves before then, which is not added.
+- **The fee owed for leaving early is read off the card, not the contract.**
+  Eneco's cards name no term, so the one its website gives is used: a year on
+  a fixed product, six months on the others. Nothing is added for a contract
+  without a start date, one left for the social tariff, or one left on
+  1 January, whose last bill is the year before's.
 - **A Bolt gas contract needs Bolt's electricity too**, as its card says. The
   comparison ranks it like any other.
 - **In the first days of January** a contract whose January card is not out
