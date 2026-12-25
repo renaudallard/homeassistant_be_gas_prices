@@ -80,8 +80,9 @@ keep what they show.
   and the fee; empty otherwise), `provisional_months`
   and each month's `kwh`, `days`, `energy`, `network`, `taxes`, `fixed` and
   `total`. The Eneco integration reads `cost` and `covered`, and adds
-  `months_on_stand_in_card` and `signing_month_not_read` to the reason it
-  gives for a bill not covered.
+  `months_on_stand_in_card`, `signing_month_not_read` and, from its
+  2026.12.10 on, `months_on_own_card` to the reason it gives for a bill not
+  covered.
 - `be_gas_prices.energy_rate` (`entry_id`, `start`, `end`), response only
   and admin only (`energy_rate.py`): the energy price of each month from
   `start`'s to `end`'s, VAT included, up to 14 months after this one, as
@@ -93,7 +94,7 @@ keep what they show.
   `months_on_own_card` as `bill_cost` gives it, but for a fee not typed,
   which no rate holds. The Eneco integration reads `month` and
   `eur_per_kwh`, and takes no rate where `signing_month_not_read` names a
-  month.
+  month or, from its 2026.12.10 on, `months_on_own_card` any.
 
 ## Repairs
 
