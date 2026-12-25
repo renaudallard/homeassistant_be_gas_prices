@@ -293,9 +293,10 @@ serves the card of a month over.
   is one in the future.
   `clear: true` deletes a sensor's statistics in full right before its rows
   are written, and requires an `entry_id`: a run that fails or is stopped
-  before deletes nothing. A sensor with an hour left out, as in a month
-  before the window whose card is not read just now, is only overwritten and
-  named in the answer (`not_cleared`). The last day is written once more at
+  before deletes nothing. A sensor with an hour from the start date on left
+  out, an earlier contract's or in a month before the window whose card is
+  not read just now, is only overwritten and named in the answer
+  (`not_cleared`). The last day is written once more at
   the end, since a clear also takes an hour the recorder compiled on the way.
   The service also rewrites the year's cost over the year's window, whatever
   the start date, and a clear leaves it alone: deleting it would take the

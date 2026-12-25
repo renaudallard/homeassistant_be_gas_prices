@@ -170,9 +170,9 @@ async def backfill_prices(
     left out.
     ``clear`` deletes a sensor's statistics right before its rows are
     written, whole: whatever sat before ``start`` is gone too. One with an
-    hour left out, as in a month before the window whose card is not read
-    just now, is only overwritten, since nothing would give that hour back,
-    and is named in ``not_cleared``.
+    hour from ``start`` on left out, an earlier contract's or in a month
+    before the window whose card is not read just now, is only overwritten,
+    since nothing would give that hour back, and is named in ``not_cleared``.
     """
     if "recorder" not in hass.config.components:
         return {}
@@ -184,6 +184,7 @@ async def backfill_prices(
     )
     from homeassistant.components.recorder.statistics import async_import_statistics
 
+    asked = dt_util.as_utc(dt_util.start_of_local_day(start))
     began = coordinator.contract_day()
     if began is not None and began > date(dt_util.now().year, 1, 1):
         # A start date of this year without a change recorded leaves the days
@@ -225,6 +226,7 @@ async def backfill_prices(
                     str(coordinator._data[CONF_DSO]),
                     year,
                 )
+    earlier = len(_hours(asked, begin))
     rows: dict[str, list[Any]] = {key: [] for key in present}
     prices: dict[str, tuple[PriceBreakdown, float | None] | None] = {}
     for n, hour in enumerate(hours, 1):
@@ -245,13 +247,16 @@ async def backfill_prices(
     counts: dict[str, int] = {}
     for key, sid in present.items():
         counts[sid] = len(rows[key])
-        if clear and counts[sid] == len(hours):
+        unpriced = len(hours) - counts[sid]
+        if clear and not earlier and not unpriced:
             # Not before everything is priced: a run that fails or is
             # stopped on the way deletes nothing.
             get_instance(hass).async_clear_statistics([sid])
         elif clear:
-            left_out = len(hours) - counts[sid]
-            kept = f"{sid}: {left_out} of its {len(hours)} hours could not be priced"
+            left_out = ((earlier, "are an earlier contract's"), (unpriced, "could not be priced"))
+            kept = f"{sid}: " + " and ".join(
+                f"{n} of its {earlier + len(hours)} hours {why}" for n, why in left_out if n
+            )
             _LOGGER.warning("price history not cleared, %s", kept)
             if not_cleared is not None:
                 not_cleared.append(kept)

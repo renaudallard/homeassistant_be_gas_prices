@@ -541,7 +541,7 @@
         },
         "clear": {
           "name": "Effacer d'abord",
-          "description": "Efface entièrement les statistiques des capteurs de prix avant d'écrire ; nécessite une entrée. Celles d'un capteur dont une heure ne peut pas être calculée sont seulement réécrites. Le coût de l'année est réécrit, pas effacé."
+          "description": "Efface entièrement les statistiques des capteurs de prix avant d'écrire ; nécessite une entrée. Celles d'un capteur dont une heure, à partir de la date de début, relève d'un contrat précédent ou ne peut pas être calculée sont seulement réécrites. Le coût de l'année est réécrit, pas effacé."
         }
       }
     },

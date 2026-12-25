@@ -55,7 +55,7 @@ keep what they show.
 - `be_gas_prices.backfill_statistics` (`entry_id`, `start_date`, `clear`),
   returning the rows written per statistic, `current_year_cost`'s included,
   and as `not_cleared` the price sensors a `clear` only overwrote, with how
-  many of their hours could not be priced.
+  many of their hours are an earlier contract's or could not be priced.
   It is registered with `async_register_admin_service`, so a user who is not
   an administrator is refused; an automation, which has no user, is not.
 - `be_gas_prices.bill_cost` (`entry_id`, `start`, `end`), response only and

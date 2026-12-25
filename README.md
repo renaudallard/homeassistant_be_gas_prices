@@ -769,12 +769,12 @@ data:
 
 `backfill_statistics` also rewrites `current_year_cost`'s statistics over the
 year's window, whatever the start date. `clear` leaves them alone: deleting
-them would take the years before with them. A price sensor with an hour that
-cannot be priced, as in a month before the window whose card is not read just
-now, is not cleared either but only overwritten, since nothing would give that
-hour back, and the answer names it (`not_cleared`). Only an administrator can
-call it, as with Home Assistant's own statistics actions; an automation can
-too.
+them would take the years before with them. A price sensor with an hour from
+the start date on that is not written again is not cleared either but only
+overwritten, since nothing would give that hour back, and the answer names it
+(`not_cleared`): an hour of an earlier contract, or one in a month before the
+window whose card is not read just now. Only an administrator can call it, as
+with Home Assistant's own statistics actions; an automation can too.
 The same holds for `refresh`, which fetches from the supplier every time it
 is called; the button is there for everyone else.
 

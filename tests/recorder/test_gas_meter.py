@@ -884,6 +884,71 @@ async def test_a_sensor_with_an_hour_left_out_is_not_cleared(
 
 
 @pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
+@pytest.mark.parametrize("asked", ["before_the_switch", "no_start_date", "the_day_of_the_switch"])
+async def test_a_clear_keeps_the_hours_of_the_contract_before(
+    recorder_mock: Any,
+    hass: HomeAssistant,
+    enable_custom_integrations: None,
+    caplog: pytest.LogCaptureFixture,
+    asked: str,
+) -> None:
+    """Asked from before a recorded switch, or from no day, it deleted the
+    hours up to the switch and wrote none of them again."""
+    await _zone(hass)
+    period = {
+        "region": "wallonia",
+        CONF_SUPPLIER: "engie",
+        CONF_CONTRACT: "engie_flow",
+        CONF_DSO: DSO_ORES,
+        "annual_consumption_kwh": 17_000.0,
+        "conversion_mode": "manual",
+        "conversion_factor": 11.5,
+        "until": "2026-09-12",
+    }
+    entry = await _setup_entry(hass, extra={CONF_PREVIOUS_CONTRACTS: [period]})
+    kwh, day = "sensor.engie_flow_current_price", date(2026, 9, 10)
+    start = dt_util.as_utc(dt_util.start_of_local_day(day))
+    async_import_statistics(
+        hass,
+        StatisticMetaData(
+            mean_type=StatisticMeanType.ARITHMETIC,
+            has_sum=False,
+            name=None,
+            source="recorder",
+            statistic_id=kwh,
+            unit_class=None,
+            unit_of_measurement="EUR/kWh",
+        ),
+        [
+            StatisticData(start=start + timedelta(hours=n), mean=9.0, min=9.0, max=9.0)
+            for n in range(130)
+        ],
+    )
+    assert await _priced_hours(hass, day) == 130
+    data: dict[str, Any] = {"entry_id": entry.entry_id, "clear": True}
+    if asked != "no_start_date":
+        data["start_date"] = day if asked == "before_the_switch" else date(2026, 9, 13)
+    answer = await hass.services.async_call(
+        DOMAIN, "backfill_statistics", data, blocking=True, return_response=True
+    )
+    assert answer is not None
+    rows = answer["rows"]
+    assert isinstance(rows, dict) and rows[kwh] == 58
+    if asked == "the_day_of_the_switch":
+        # Nothing asked for is left out: cleared whole, as it says it does.
+        assert "not_cleared" not in answer
+        assert await _priced_hours(hass, day) == 58
+        return
+    # From 1 January, summer time from 29 March on.
+    before, whole = (72, 130) if asked == "before_the_switch" else (6119, 6177)
+    kept = f"{kwh}: {before} of its {whole} hours are an earlier contract's"
+    not_cleared = answer["not_cleared"]
+    assert isinstance(not_cleared, list) and kept in not_cleared
+    assert f"price history not cleared, {kept}" in caplog.text
+    assert await _priced_hours(hass, day) == 130
+
+
+@pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
 async def test_an_hour_compiled_before_the_clear_is_written_again(
     recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
 ) -> None:
