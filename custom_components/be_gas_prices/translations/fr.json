@@ -299,7 +299,7 @@
           "renewed": "Le contrat que je quitte était un renouvellement"
         },
         "data_description": {
-          "renewed": "La plupart des cartes facturent à un nouveau client qui part trop tôt six mois ou une année entière de la redevance fixe. Le solde encore dû est ajouté au dernier jour du contrat, si celui-ci a une date de début. Cochez si ce contrat avait été renouvelé : rien n'est alors ajouté, sauf pour les contrats fixes de Mega et d'OCTA+, qui facturent chaque année de contrat entamée. Cochez aussi si vous veniez d'un autre produit du même fournisseur, mais pas chez Dots, Elegant, Mega, OCTA+ ou, pour un contrat signé depuis novembre 2026, Belvus : ils comptent à partir de chaque contrat."
+          "renewed": "La plupart des cartes facturent à un nouveau client qui part trop tôt six mois ou une année entière de la redevance fixe. Le solde encore dû est ajouté au dernier jour du contrat, si celui-ci a une date de début. Cochez si ce contrat avait été renouvelé : rien n'est alors ajouté, sauf pour les contrats fixes de Mega et d'OCTA+, qui facturent chaque année de contrat entamée. Cochez aussi si vous veniez d'un autre produit du même fournisseur, mais pas chez Dots, Elegant, Mega, OCTA+ ou, pour un contrat signé depuis novembre 2026, Belvus : ils comptent à partir de chaque contrat. Ne cochez pas pour un Elegant Zeker & Vast qui en remplaçait un autre dont les douze mois n'étaient pas écoulés."
         }
       },
       "remove_switch": {

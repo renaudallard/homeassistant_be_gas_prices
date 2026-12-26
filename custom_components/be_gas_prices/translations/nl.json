@@ -299,7 +299,7 @@
           "renewed": "Het contract dat ik verlaat was een verlenging"
         },
         "data_description": {
-          "renewed": "De meeste kaarten rekenen een nieuwe klant die vroeg vertrekt zes maanden of een volledig jaar van de vaste vergoeding aan. Wat daarvan nog verschuldigd is, wordt op de laatste dag van het contract toegevoegd als het contract een startdatum heeft. Vink dit aan als dat contract verlengd was: dan wordt niets toegevoegd, behalve bij de vaste contracten van Mega en OCTA+, die elk begonnen contractjaar aanrekenen. Vink het ook aan als je van een ander product van dezelfde leverancier kwam, maar niet bij Dots, Elegant, Mega, OCTA+ of, voor een contract getekend sinds november 2026, Belvus: zij tellen vanaf elk contract."
+          "renewed": "De meeste kaarten rekenen een nieuwe klant die vroeg vertrekt zes maanden of een volledig jaar van de vaste vergoeding aan. Wat daarvan nog verschuldigd is, wordt op de laatste dag van het contract toegevoegd als het contract een startdatum heeft. Vink dit aan als dat contract verlengd was: dan wordt niets toegevoegd, behalve bij de vaste contracten van Mega en OCTA+, die elk begonnen contractjaar aanrekenen. Vink het ook aan als je van een ander product van dezelfde leverancier kwam, maar niet bij Dots, Elegant, Mega, OCTA+ of, voor een contract getekend sinds november 2026, Belvus: zij tellen vanaf elk contract. Vink het niet aan voor een Elegant Zeker & Vast die een andere verving waarvan de twaalf maanden nog niet voorbij waren."
         }
       },
       "remove_switch": {

@@ -299,7 +299,7 @@
           "renewed": "The contract I am leaving was a renewal"
         },
         "data_description": {
-          "renewed": "Most cards charge a new customer who leaves early six months or a full year of the yearly fee. What is still owed of it is added on the contract's last day, if the contract has a start date. Tick this if that contract had been renewed: nothing is added then, except on Mega's and OCTA+'s fixed contracts, which charge every contract year begun. Tick it too if you came from another product of the same supplier, but not at Dots, Elegant, Mega, OCTA+ or, for a contract signed since November 2026, Belvus: they count from each contract."
+          "renewed": "Most cards charge a new customer who leaves early six months or a full year of the yearly fee. What is still owed of it is added on the contract's last day, if the contract has a start date. Tick this if that contract had been renewed: nothing is added then, except on Mega's and OCTA+'s fixed contracts, which charge every contract year begun. Tick it too if you came from another product of the same supplier, but not at Dots, Elegant, Mega, OCTA+ or, for a contract signed since November 2026, Belvus: they count from each contract. Do not tick it for an Elegant Zeker & Vast that replaced another one whose twelve months were not over."
         }
       },
       "remove_switch": {

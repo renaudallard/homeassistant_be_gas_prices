@@ -144,7 +144,9 @@ this integration prices like any other.
   contract year begun, still add it. Most of these minimums are for a new
   customer, so tick it too when you came from another product of the same
   supplier, but not at Dots, Elegant, Mega, OCTA+ or, for a contract signed
-  since November 2026, Belvus, which count from each contract. A contract
+  since November 2026, Belvus, which count from each contract. Do not tick
+  it for an Elegant Zeker & Vast that replaced another one whose twelve
+  months were not over: its card charges for the new contract too. A contract
   signed from 1 January 2027 on is billed by the day, as the law then says.
   The box is left out when the contract began on a change from another
   supplier already recorded, since it cannot be a renewal then.
