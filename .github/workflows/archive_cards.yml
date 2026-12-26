@@ -355,8 +355,7 @@ jobs:
 
       - name: Report rows the replay could not replay
         # Such a row stays as it was read, so a parser fix never reaches it
-        # and nothing else says so: the rows known to be so by design are
-        # left out by the script. The same rows posted once a week at most.
+        # and nothing else says so. The same rows posted once a week at most.
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

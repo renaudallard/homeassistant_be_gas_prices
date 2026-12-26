@@ -2960,30 +2960,6 @@ def test_the_rows_the_replay_removed_are_filed_by_the_ocr_job(tmp_path: Path) ->
     assert not (work / "filed_label.txt").exists()
 
 
-def test_the_rows_known_not_to_replay_are_left_out_of_the_list(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Dots's rows read off its page before November 2026 cannot be replayed
-    offline by design, and stay out of what is filed; any other row is
-    listed, a row with no capture day under its row label too."""
-    known = "dots/dots_connect_digital/flanders/2026-09: ExtractorError: a replay is offline"
-    other = "dots/dots_connect_digital/flanders/2026-11: ExtractorError: a replay is offline"
-    assert ac.unreplayable_to_file([known, other]) == [other]
-    path = tmp_path / "cards" / "acme" / "acme_fix" / "wallonia" / "2026-09.json"
-    assert ac._row_label(path) == "acme/acme_fix/wallonia/2026-09"
-    summary = ac._Summary(stored=1, unreplayable=[known, other])
-
-    async def archive(_out: Path, **_kwargs: Any) -> Any:
-        return summary
-
-    report = tmp_path / "unreplayable.txt"
-    monkeypatch.setattr(ac, "archive", archive)
-    argv = ["archive_cards.py", "--out", str(tmp_path), "--unreplayable", str(report)]
-    monkeypatch.setattr(sys, "argv", argv)
-    assert ac.main() == 0
-    assert report.read_text() == other + "\n"
-
-
 def test_the_rows_the_replay_could_not_replay_are_filed_by_the_ocr_job(tmp_path: Path) -> None:
     """Handed over beside the removed rows and filed the same way, under a
     label of their own; past a hundred rows the body names how many more."""

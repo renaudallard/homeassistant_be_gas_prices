@@ -84,10 +84,9 @@ captured and no supplier contacted, and rewritten where the parse came out
 differently. A card whose text other readers, render code or OCR engine made
 is read again from its kept bytes, so a render fix, a reader upgrade and a
 new glyph library reach them as well. ``--removed-rows FILE`` lists the rows
-the replay removed, ``--unreplayable FILE`` those it could not replay but the
-ones known to be so, and ``--ocr-failures FILE`` the cards the OCR engine could
-not read, a removed row read off an image among them, for the workflow to
-file.
+the replay removed, ``--unreplayable FILE`` those it could not replay, and
+``--ocr-failures FILE`` the cards the OCR engine could not read, a removed row
+read off an image among them, for the workflow to file.
 
 ``--backfill N`` also asks every supplier that keeps an archive of its own for
 the N closed months before this one, through the ``fetch_for_month`` the
@@ -123,7 +122,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any, Final
+from typing import Any
 
 import aiohttp
 from freezegun import freeze_time
@@ -1470,28 +1469,6 @@ def _row_label(path: Path) -> str:
     return "/".join((*path.parts[-4:-1], path.stem))
 
 
-# Rows the replay cannot replay by design, left out of what is filed (the
-# owner's choice): Dots read its cards off a page before November 2026 and
-# off an API since, which an offline replay cannot answer, so these rows stay
-# as read. TotalEnergies' Impact Variable, withdrawn from December 2026, is
-# replayed off the copies kept of each month, and its rows of September to
-# November 2026 hold only the cards read at the live address.
-_KNOWN_UNREPLAYABLE: Final = frozenset(
-    {
-        "dots/dots_connect_digital/flanders/2026-09",
-        "dots/dots_connect_digital/flanders/2026-10",
-        "totalenergies/totalenergies_impact_variable/wallonia/2026-09",
-        "totalenergies/totalenergies_impact_variable/wallonia/2026-10",
-        "totalenergies/totalenergies_impact_variable/wallonia/2026-11",
-    }
-)
-
-
-def unreplayable_to_file(lines: Iterable[str]) -> list[str]:
-    """The rows the replay could not replay, less those known to be so."""
-    return [line for line in lines if line.partition(":")[0] not in _KNOWN_UNREPLAYABLE]
-
-
 async def _replay_row(
     path: Path,
     registry: dict[str, SupplierExtractor],
@@ -2007,7 +1984,7 @@ def main() -> int:
         type=Path,
         default=None,
         metavar="FILE",
-        help="write the rows the replay could not replay, but those known to be so, to FILE",
+        help="write the rows the replay could not replay to FILE",
     )
     parser.add_argument(
         "--index-only",
@@ -2041,7 +2018,7 @@ def main() -> int:
     if args.removed_rows is not None:
         _write_lines(args.removed_rows, summary.refused)
     if args.unreplayable is not None:
-        _write_lines(args.unreplayable, unreplayable_to_file(summary.unreplayable))
+        _write_lines(args.unreplayable, summary.unreplayable)
     return 0 if summary.stored or summary.unchanged else 1
 
 
