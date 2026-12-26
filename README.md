@@ -146,6 +146,8 @@ this integration prices like any other.
   supplier, but not at Dots, Elegant, Mega, OCTA+ or, for a contract signed
   since November 2026, Belvus, which count from each contract. A contract
   signed from 1 January 2027 on is billed by the day, as the law then says.
+  The box is left out when the contract began on a change from another
+  supplier already recorded, since it cannot be a renewal then.
   A change recorded before the form asked this counts as no renewal: remove
   it and record it again if it was one.
 - **Price history backfill**: the price sensors' statistics are filled back to
@@ -502,13 +504,13 @@ name an Eneco bill to check.
 
 When your contract is renewed, record it with *Record a change of contract
 this year*, on the first day of the renewal, even if the product stays the
-same, and tick the box when the contract it ends was a renewal itself. A
-year without a change recorded is billed on one contract, so new
-dates or figures under *Edit settings* price the months before the renewal
-on the new card too. A contract renewed or changed on 1 January is set there
-all the same, since no change can be recorded on that day. An entry installed
-after a change later in the year is set up with the contract you had, then the
-change is recorded.
+same, and tick the box, if the form has it, when the contract it ends was a
+renewal itself. A year without a change recorded is billed on one contract,
+so new dates or figures under *Edit settings* price the months before the
+renewal on the new card too. A contract renewed or changed on 1 January is
+set there all the same, since no change can be recorded on that day. An entry
+installed after a change later in the year is set up with the contract you
+had, then the change is recorded.
 
 ## Checking an Eneco bill
 

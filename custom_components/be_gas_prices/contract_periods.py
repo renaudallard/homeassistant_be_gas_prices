@@ -247,6 +247,20 @@ def switch_day(data: Mapping[str, Any]) -> date | None:
     return date.fromisoformat(str(periods[-1]["until"])) + timedelta(days=1)
 
 
+def came_from_another_supplier(data: Mapping[str, Any]) -> bool:
+    """Whether the current contract began on a recorded change from another
+    supplier, so that it cannot be a renewal. The social tariff and a typed
+    card do not name theirs, and with the same supplier before only the
+    household knows how its contract was signed."""
+    began = parse_date(data.get(CONF_CONTRACT_START_DATE))
+    return (
+        began is not None
+        and began == switch_day(data)
+        and previous_contracts(data)[-1][CONF_SUPPLIER]
+        not in (data.get(CONF_SUPPLIER), SUPPLIER_SOCIAL, SUPPLIER_CUSTOM)
+    )
+
+
 def contract_day(data: Mapping[str, Any]) -> date | None:
     """The first day the current contract supplied: its start date, or the
     last change recorded where the entry names no later one. A contract

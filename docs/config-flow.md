@@ -73,10 +73,13 @@ moves the statistics to the new id.
 - **Record a change of contract**: the first day of the new contract, and
   whether the contract left was a renewal, kept on it as `renewed` for the
   fee it owes when left early ([the pricing
-  model](pricing-model.md#the-fee-of-a-contract-left-early)); the
-  current settings become an earlier contract ending the day before
-  (`contract_periods.record_switch`) and the supplier steps set up the new
-  one, without the old contract's tariff card date, end date or typed figures.
+  model](pricing-model.md#the-fee-of-a-contract-left-early)). That is not
+  asked of a contract that began on a recorded change from another supplier,
+  which cannot be a renewal; it is after the social tariff or a typed card,
+  which do not say whose they were. The current settings become an earlier
+  contract ending the day before (`contract_periods.record_switch`) and the
+  supplier steps set up the new one, without the old contract's tariff card
+  date, end date or typed figures.
   A renewal is recorded the same way, for the same product too: under *Edit
   settings* a new date reprices the months before it.
   The date must be after 1 January, the current contract's start and the

@@ -52,6 +52,7 @@ from custom_components.be_gas_prices.const import (
 )
 from custom_components.be_gas_prices.contract_periods import (
     PeriodBilling,
+    came_from_another_supplier,
     owed_fee_share,
     previous_contracts,
     record_switch,
@@ -435,6 +436,13 @@ def test_a_new_elegant_contract_owes_its_own_year() -> None:
     # Elsewhere the term runs on through it.
     assert shares[1] == pytest.approx([0.0, 0.5 - 151 / 365])
     assert _left("2026-03-01", "2026-06-01", YEAR_CHANGE, renewed=True) == 0.0
+    # Renewed once its year was over, which only the household can tell from
+    # signing again, so the form asks it.
+    data = record_switch(ENTRY | {CONF_CONTRACT_START_DATE: "2025-03-01"}, date(2026, 3, 1))
+    assert not came_from_another_supplier(data)
+    data = record_switch(data, date(2026, 6, 1), renewed=True)
+    data |= {CONF_SUPPLIER: "bolt", CONF_CONTRACT: "bolt_fix"}
+    assert owed_fee_share(data, previous_contracts(data)[-1], _card(YEAR_CHANGE), None) == 0.0
 
 
 async def _bill(data: dict[str, Any], card: SupplierSnapshot) -> tuple[RunningCosts, list[Any]]:

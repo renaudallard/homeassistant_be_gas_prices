@@ -1875,6 +1875,61 @@ async def test_a_renewal_of_the_same_product_is_recorded_as_a_switch(hass: HomeA
 
 
 @pytest.mark.freeze_time("2026-09-15 12:00:00+02:00")
+@pytest.mark.parametrize(
+    ("supplier", "until", "start", "asked"),
+    [
+        ("bolt", "2026-02-28", "2026-03-01", False),
+        # A change of last year tells as well.
+        ("bolt", "2025-10-31", "2025-11-01", False),
+        # The same supplier's can be a renewal, and neither the social tariff
+        # nor a typed card says whose it was.
+        ("engie", "2026-02-28", "2026-03-01", True),
+        ("social", "2026-02-28", "2026-03-01", True),
+        ("custom", "2026-02-28", "2026-03-01", True),
+        # The start date was moved since, or cleared.
+        ("bolt", "2026-02-28", "2026-04-01", True),
+        ("bolt", "2026-02-28", None, True),
+        ("bolt", None, "2026-03-01", True),
+        ("bolt", None, None, True),
+    ],
+)
+async def test_a_contract_come_from_another_supplier_is_not_asked_about(
+    hass: HomeAssistant, supplier: str, until: str | None, start: str | None, asked: bool
+) -> None:
+    entry = _entry(hass)
+    data = {k: v for k, v in entry.data.items() if k != CONF_CONTRACT_START_DATE}
+    if until is not None:
+        data[CONF_PREVIOUS_CONTRACTS] = [{**_EARLIER, CONF_SUPPLIER: supplier, "until": until}]
+    if start is not None:
+        data[CONF_CONTRACT_START_DATE] = start
+    hass.config_entries.async_update_entry(entry, data=data)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    flow_id = result["flow_id"]
+    result = await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "switch"})
+    assert result["data_schema"] is not None
+    assert (CONF_RENEWED in result["data_schema"].schema) is asked
+    # Nor once the date was refused.
+    result = await hass.config_entries.options.async_configure(
+        flow_id, {CONF_SWITCH_DATE: "2026-10-01"}
+    )
+    assert result["errors"] == {CONF_SWITCH_DATE: "switch_date_invalid"}
+    assert result["data_schema"] is not None
+    assert (CONF_RENEWED in result["data_schema"].schema) is asked
+    for answer in (
+        {CONF_SWITCH_DATE: "2026-06-01"},
+        {CONF_SUPPLIER: "engie"},
+        {CONF_CONTRACT: "engie_easy_fixed", CONF_CONTRACT_START_DATE: "2026-06-01"},
+        {CONF_DSO: DSO_ORES},
+    ):
+        result = await hass.config_entries.options.async_configure(flow_id, answer)
+    result = await _household_options(hass, flow_id)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    left = entry.data[CONF_PREVIOUS_CONTRACTS][-1]
+    assert left["until"] == "2026-05-31"
+    assert CONF_RENEWED not in left
+
+
+@pytest.mark.freeze_time("2026-09-15 12:00:00+02:00")
 async def test_a_switch_recorded_this_year_can_be_removed(hass: HomeAssistant) -> None:
     entry = _entry(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)

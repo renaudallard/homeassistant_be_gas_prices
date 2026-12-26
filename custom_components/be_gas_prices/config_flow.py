@@ -88,6 +88,7 @@ from .const import (
     SUPPLIER_SOCIAL,
 )
 from .contract_periods import (
+    came_from_another_supplier,
     parse_date,
     previous_contracts,
     record_switch,
@@ -478,9 +479,9 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
         switch, and the steps that follow set up the new one."""
         errors: dict[str, str] = {}
         today = dt_util.now().date()
+        data = self.config_entry.data
         if user_input is not None:
             switched = date.fromisoformat(str(user_input[CONF_SWITCH_DATE]))
-            data = self.config_entry.data
             # The contract the change closes must have supplied a day of this
             # year: from 1 January, the day after the last change recorded,
             # or its own start, whichever comes last.
@@ -497,19 +498,16 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
                 errors[CONF_SWITCH_DATE] = "switch_date_invalid"
             else:
                 self._data = record_switch(
-                    dict(self.config_entry.data), switched, renewed=user_input[CONF_RENEWED]
+                    dict(data), switched, renewed=user_input.get(CONF_RENEWED, False)
                 )
                 self._candidates = self._postcode_dsos()
                 return await self.async_step_supplier()
-        schema = self.add_suggested_values_to_schema(
-            vol.Schema(
-                {
-                    vol.Required(CONF_SWITCH_DATE, default=today.isoformat()): DateSelector(),
-                    vol.Required(CONF_RENEWED, default=False): BooleanSelector(),
-                }
-            ),
-            user_input,
-        )
+        fields: dict[Any, Any] = {
+            vol.Required(CONF_SWITCH_DATE, default=today.isoformat()): DateSelector()
+        }
+        if not came_from_another_supplier(data):
+            fields[vol.Required(CONF_RENEWED, default=False)] = BooleanSelector()
+        schema = self.add_suggested_values_to_schema(vol.Schema(fields), user_input)
         return self.async_show_form(step_id="switch", data_schema=schema, errors=errors)
 
     async def async_step_remove_switch(
