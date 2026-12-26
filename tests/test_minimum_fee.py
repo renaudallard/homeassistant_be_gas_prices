@@ -30,7 +30,8 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from datetime import date, datetime, timedelta
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -42,6 +43,7 @@ from custom_components.be_gas_prices.const import (
     CONF_CALIBER,
     CONF_CONTRACT,
     CONF_CONTRACT_START_DATE,
+    CONF_CUSTOM_SUPPLIER,
     CONF_DSO,
     CONF_REGION,
     CONF_SUPPLIER,
@@ -49,6 +51,7 @@ from custom_components.be_gas_prices.const import (
     DSO_ORES,
     REGION_FLANDERS,
     REGION_WALLONIA,
+    SUPPLIER_CUSTOM,
 )
 from custom_components.be_gas_prices.contract_periods import (
     PeriodBilling,
@@ -58,7 +61,7 @@ from custom_components.be_gas_prices.contract_periods import (
     record_switch,
     remove_last_switch,
 )
-from custom_components.be_gas_prices.coordinator_store import _card_digest
+from custom_components.be_gas_prices.coordinator_store import _card_digest, _StoreMixin
 from custom_components.be_gas_prices.month_cards import MonthCardCache
 from custom_components.be_gas_prices.providers import (
     belvus,
@@ -443,6 +446,63 @@ def test_a_new_elegant_contract_owes_its_own_year() -> None:
     data = record_switch(data, date(2026, 6, 1), renewed=True)
     data |= {CONF_SUPPLIER: "bolt", CONF_CONTRACT: "bolt_fix"}
     assert owed_fee_share(data, previous_contracts(data)[-1], _card(YEAR_CHANGE), None) == 0.0
+
+
+@pytest.mark.parametrize(
+    ("minimum", "named", "owes"),
+    [
+        (YEAR_NEW, "engie", False),
+        (YEAR_NEW, "bolt", True),
+        (YEAR_NEW, None, True),
+        # A card that charges whoever changes within the supplier too.
+        (YEAR_CHANGE, "engie", True),
+    ],
+)
+def test_a_contract_left_for_a_typed_card_of_the_same_supplier(
+    minimum: MinimumFee, named: str | None, owes: bool
+) -> None:
+    data = record_switch(ENTRY, date(2026, 6, 1))
+    data |= {CONF_SUPPLIER: SUPPLIER_CUSTOM, CONF_CONTRACT: "custom_fixed"}
+    data |= {} if named is None else {CONF_CUSTOM_SUPPLIER: named}
+    assert came_from_another_supplier(data) is (named != "engie")
+    share = owed_fee_share(data, previous_contracts(data)[-1], _card(minimum), None)
+    assert share == pytest.approx(1 - 92 / 365 if owes else 0.0)
+
+
+@pytest.mark.parametrize(
+    ("named", "owes", "asked"),
+    [("engie", False, True), ("bolt", True, False), (None, True, True)],
+)
+def test_who_comes_from_a_typed_card_of_the_supplier_is_no_new_customer(
+    named: str | None, owes: bool, asked: bool
+) -> None:
+    typed = {**ENTRY, CONF_SUPPLIER: SUPPLIER_CUSTOM, CONF_CONTRACT: "custom_fixed"}
+    typed |= {CONF_CONTRACT_START_DATE: "2024-01-01"}
+    typed |= {} if named is None else {CONF_CUSTOM_SUPPLIER: named}
+    data = record_switch(typed, date(2026, 3, 1))
+    # The name was the typed card's: it goes with it, and comes back with it.
+    assert CONF_CUSTOM_SUPPLIER not in data
+    assert remove_last_switch(data).get(CONF_CUSTOM_SUPPLIER) == named
+    data |= {CONF_SUPPLIER: "engie", CONF_CONTRACT: "engie_flow"}
+    assert came_from_another_supplier(data) is not asked
+    data = record_switch(data, date(2026, 6, 1))
+    data |= {CONF_SUPPLIER: "bolt", CONF_CONTRACT: "bolt_fix"}
+    period = previous_contracts(data)[-1]
+    share = owed_fee_share(data, period, _card(YEAR_NEW), None)
+    assert share == pytest.approx(1 - 92 / 365 if owes else 0.0)
+    # The product is another one, so a term of its own starts with it.
+    share = owed_fee_share(data, period, _card(SIX_CONTRACT), None)
+    assert share == pytest.approx(0.5 - 92 / 365)
+
+
+def test_naming_a_typed_card_s_supplier_draws_the_cost_history_again() -> None:
+    """It can take the rest of a fee off the contract left for it."""
+    data = {**ENTRY, CONF_SUPPLIER: SUPPLIER_CUSTOM}
+    named = {**data, CONF_CUSTOM_SUPPLIER: "engie"}
+    stamps = {
+        _StoreMixin._settings_digest(cast(Any, SimpleNamespace(_data=d))) for d in (data, named)
+    }
+    assert len(stamps) == 2
 
 
 async def _bill(data: dict[str, Any], card: SupplierSnapshot) -> tuple[RunningCosts, list[Any]]:

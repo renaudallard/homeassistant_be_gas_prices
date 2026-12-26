@@ -117,7 +117,11 @@
         "description": "Geef de cijfers van je contract zoals je kaart of factuur ze vermeldt, inclusief btw. Jij houdt ze actueel: er is geen kaart om te vernieuwen.",
         "data": {
           "custom_price": "Energieprijs (c€/kWh, incl. btw)",
-          "custom_fee": "Vaste vergoeding leverancier (€ per jaar, incl. btw)"
+          "custom_fee": "Vaste vergoeding leverancier (€ per jaar, incl. btw)",
+          "custom_supplier": "Leverancier van dit contract (optioneel)"
+        },
+        "data_description": {
+          "custom_supplier": "Geeft aan of je bij dezelfde leverancier blijft wanneer je een contractwissel van of naar dit contract vastlegt: sommige tariefkaarten rekenen iets aan wie vroeg bij een leverancier vertrekt. Het verandert niets aan de prijzen van dit contract. Laat leeg als je leverancier niet in de lijst staat."
         }
       },
       "custom_network": {
@@ -321,7 +325,11 @@
         "description": "Geef de cijfers van je contract zoals je kaart of factuur ze vermeldt, inclusief btw. Jij houdt ze actueel: er is geen kaart om te vernieuwen.",
         "data": {
           "custom_price": "Energieprijs (c€/kWh, incl. btw)",
-          "custom_fee": "Vaste vergoeding leverancier (€ per jaar, incl. btw)"
+          "custom_fee": "Vaste vergoeding leverancier (€ per jaar, incl. btw)",
+          "custom_supplier": "Leverancier van dit contract (optioneel)"
+        },
+        "data_description": {
+          "custom_supplier": "Geeft aan of je bij dezelfde leverancier blijft wanneer je een contractwissel van of naar dit contract vastlegt: sommige tariefkaarten rekenen iets aan wie vroeg bij een leverancier vertrekt. Het verandert niets aan de prijzen van dit contract. Laat leeg als je leverancier niet in de lijst staat."
         }
       },
       "custom_network": {

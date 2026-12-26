@@ -377,6 +377,10 @@ CONF_CUSTOM_NETWORK_FROM_SHEET: Final = "custom_network_from_sheet"
 CONF_CUSTOM_CONTRIBUTION: Final = "custom_contribution"
 CONF_CUSTOM_CONNECTION_FEE: Final = "custom_connection_fee"
 CONF_CUSTOM_LEVY: Final = "custom_levy"
+# Whose contract the typed card is, if the household says: it prices nothing,
+# and tells whether a change of contract left the supplier
+# (contract_periods.real_supplier).
+CONF_CUSTOM_SUPPLIER: Final = "custom_supplier"
 CUSTOM_KEYS: Final = (
     CONF_CUSTOM_PRICE,
     CONF_CUSTOM_FEE,
@@ -392,6 +396,7 @@ CUSTOM_KEYS: Final = (
     CONF_CUSTOM_CONTRIBUTION,
     CONF_CUSTOM_CONNECTION_FEE,
     CONF_CUSTOM_LEVY,
+    CONF_CUSTOM_SUPPLIER,
 )
 
 # --- Social tariff -----------------------------------------------------------

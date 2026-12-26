@@ -117,7 +117,11 @@
         "description": "Type the figures of your contract as your card or bill prints them, including VAT. You keep them current: there is no card to refresh.",
         "data": {
           "custom_price": "Energy price (c€/kWh, incl. VAT)",
-          "custom_fee": "Supplier fixed fee (€ a year, incl. VAT)"
+          "custom_fee": "Supplier fixed fee (€ a year, incl. VAT)",
+          "custom_supplier": "Supplier of this contract (optional)"
+        },
+        "data_description": {
+          "custom_supplier": "Says whether you stay with the same supplier when you record a change of contract from or to this one: some tariff cards charge whoever leaves a supplier early. It does not change the prices of this contract. Leave it empty if your supplier is not listed."
         }
       },
       "custom_network": {
@@ -321,7 +325,11 @@
         "description": "Type the figures of your contract as your card or bill prints them, including VAT. You keep them current: there is no card to refresh.",
         "data": {
           "custom_price": "Energy price (c€/kWh, incl. VAT)",
-          "custom_fee": "Supplier fixed fee (€ a year, incl. VAT)"
+          "custom_fee": "Supplier fixed fee (€ a year, incl. VAT)",
+          "custom_supplier": "Supplier of this contract (optional)"
+        },
+        "data_description": {
+          "custom_supplier": "Says whether you stay with the same supplier when you record a change of contract from or to this one: some tariff cards charge whoever leaves a supplier early. It does not change the prices of this contract. Leave it empty if your supplier is not listed."
         }
       },
       "custom_network": {

@@ -117,7 +117,11 @@
         "description": "Indiquez les chiffres de votre contrat tels que votre carte ou votre facture les imprime, TVA comprise. C'est à vous de les tenir à jour : il n'y a pas de carte à actualiser.",
         "data": {
           "custom_price": "Prix de l'énergie (c€/kWh, TVA comprise)",
-          "custom_fee": "Redevance fixe du fournisseur (€ par an, TVA comprise)"
+          "custom_fee": "Redevance fixe du fournisseur (€ par an, TVA comprise)",
+          "custom_supplier": "Fournisseur de ce contrat (facultatif)"
+        },
+        "data_description": {
+          "custom_supplier": "Indique si vous restez chez le même fournisseur lorsque vous enregistrez un changement de contrat depuis ou vers celui-ci : certaines cartes tarifaires facturent un montant à qui quitte tôt un fournisseur. Cela ne change pas les prix de ce contrat. Laissez vide si votre fournisseur n'est pas dans la liste."
         }
       },
       "custom_network": {
@@ -321,7 +325,11 @@
         "description": "Indiquez les chiffres de votre contrat tels que votre carte ou votre facture les imprime, TVA comprise. C'est à vous de les tenir à jour : il n'y a pas de carte à actualiser.",
         "data": {
           "custom_price": "Prix de l'énergie (c€/kWh, TVA comprise)",
-          "custom_fee": "Redevance fixe du fournisseur (€ par an, TVA comprise)"
+          "custom_fee": "Redevance fixe du fournisseur (€ par an, TVA comprise)",
+          "custom_supplier": "Fournisseur de ce contrat (facultatif)"
+        },
+        "data_description": {
+          "custom_supplier": "Indique si vous restez chez le même fournisseur lorsque vous enregistrez un changement de contrat depuis ou vers celui-ci : certaines cartes tarifaires facturent un montant à qui quitte tôt un fournisseur. Cela ne change pas les prix de ce contrat. Laissez vide si votre fournisseur n'est pas dans la liste."
         }
       },
       "custom_network": {

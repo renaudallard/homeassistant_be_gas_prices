@@ -62,6 +62,7 @@ from custom_components.be_gas_prices.const import (
     CONF_CUSTOM_METERING,
     CONF_CUSTOM_NETWORK_FROM_SHEET,
     CONF_CUSTOM_PRICE,
+    CONF_CUSTOM_SUPPLIER,
     CONF_CUSTOM_T1_FIXED,
     CONF_CUSTOM_T1_PROP,
     CONF_CUSTOM_T2_FIXED,
@@ -360,7 +361,8 @@ async def test_the_custom_card_takes_a_decimal_comma(hass: HomeAssistant) -> Non
     schema = result["data_schema"]
     assert schema is not None
     assert {str(key): key.description for key in schema.schema} == {
-        key: {"suggested_value": value} for key, value in typed.items()
+        **{key: {"suggested_value": value} for key, value in typed.items()},
+        CONF_CUSTOM_SUPPLIER: None,
     }
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_CUSTOM_PRICE: "8,25", CONF_CUSTOM_FEE: "60"}
@@ -402,6 +404,70 @@ def test_a_stored_figure_is_shown_as_the_field_reads_it(stored: Any, shown: str 
     assert flow_steps._decimal_text(stored) == shown
     if shown is not None:
         assert flow_steps._decimal(shown, 0.0, 100.0) == float(stored)
+
+
+async def test_the_custom_card_can_name_its_supplier(hass: HomeAssistant) -> None:
+    """Asked, not required, kept with the entry and emptied like any field."""
+
+    async def energy_step(result: Any, *answers: dict[str, Any]) -> Any:
+        for answer in answers:
+            result = await hass.config_entries.options.async_configure(result["flow_id"], answer)
+        assert result["step_id"] == "custom_energy"
+        return result
+
+    def suggested(result: Any) -> Any:
+        field = next(key for key in result["data_schema"].schema if key == CONF_CUSTOM_SUPPLIER)
+        return (field.description or {}).get("suggested_value")
+
+    async def finish(result: Any, energy: dict[str, Any]) -> None:
+        result = await hass.config_entries.options.async_configure(result["flow_id"], energy)
+        assert result["step_id"] == "custom_network"
+        typed = {
+            str(key): "1"
+            for key in result["data_schema"].schema
+            if key != CONF_CUSTOM_NETWORK_FROM_SHEET
+        }
+        result = await hass.config_entries.options.async_configure(result["flow_id"], typed)
+        result = await _household_options(hass, result["flow_id"])
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+
+    entry = _entry(hass)
+    figures = {CONF_CUSTOM_PRICE: "8", CONF_CUSTOM_FEE: "60"}
+    settings: tuple[dict[str, Any], ...] = (
+        {"next_step_id": "settings"},
+        {},
+        {CONF_REGION: REGION_WALLONIA},
+        {CONF_SUPPLIER: SUPPLIER_CUSTOM},
+        {CONF_CONTRACT: CUSTOM_CONTRACT},
+        {CONF_DSO: DSO_ORES},
+    )
+    result = await energy_step(
+        await hass.config_entries.options.async_init(entry.entry_id), *settings
+    )
+    schema = result["data_schema"]
+    offered = [option["value"] for option in schema.schema[CONF_CUSTOM_SUPPLIER].config["options"]]
+    assert "bolt" in offered
+    assert not {SUPPLIER_CUSTOM, SUPPLIER_SOCIAL} & set(offered)
+    # Kept on a form shown again for a figure that is none.
+    result = await energy_step(
+        result, {**figures, CONF_CUSTOM_PRICE: "x", CONF_CUSTOM_SUPPLIER: "bolt"}
+    )
+    assert suggested(result) == "bolt"
+    await finish(result, {**figures, CONF_CUSTOM_SUPPLIER: "bolt"})
+    assert entry.data[CONF_CUSTOM_SUPPLIER] == "bolt"
+    result = await energy_step(
+        await hass.config_entries.options.async_init(entry.entry_id), *settings
+    )
+    assert suggested(result) == "bolt"
+    await finish(result, figures)
+    assert CONF_CUSTOM_SUPPLIER not in entry.data
+    # One the list no longer has is not put back in the form, which would
+    # refuse it.
+    hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_CUSTOM_SUPPLIER: "gone"})
+    result = await energy_step(
+        await hass.config_entries.options.async_init(entry.entry_id), *settings
+    )
+    assert suggested(result) is None
 
 
 async def test_a_custom_entry_s_volume_stays_within_the_tiers_it_types(

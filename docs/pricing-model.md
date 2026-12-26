@@ -267,6 +267,9 @@ history puts it on the last day. It is 0:
   applies;
 - over the months the signing card waives.
 
+A typed card counts as the contract of the supplier the household named on it
+(`contract_periods.real_supplier`), and of none of them when it named none.
+
 `new_customer` counts from the first of the recorded contracts held with the
 supplier without a break. A contract recorded as a renewal (`renewed` on the
 period) was not the first, and since when the household was a customer is not

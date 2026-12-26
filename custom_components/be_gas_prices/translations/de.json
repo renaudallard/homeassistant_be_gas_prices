@@ -117,7 +117,11 @@
         "description": "Geben Sie die Zahlen Ihres Vertrags so ein, wie Ihre Karte oder Rechnung sie druckt, inklusive MwSt. Sie halten sie selbst aktuell: es gibt keine Karte zum Aktualisieren.",
         "data": {
           "custom_price": "Energiepreis (c€/kWh, inkl. MwSt.)",
-          "custom_fee": "Grundgebühr des Lieferanten (€ pro Jahr, inkl. MwSt.)"
+          "custom_fee": "Grundgebühr des Lieferanten (€ pro Jahr, inkl. MwSt.)",
+          "custom_supplier": "Lieferant dieses Vertrags (optional)"
+        },
+        "data_description": {
+          "custom_supplier": "Gibt an, ob Sie beim selben Lieferanten bleiben, wenn Sie einen Vertragswechsel von oder zu diesem Vertrag erfassen: Manche Tarifkarten berechnen einen Betrag, wenn man einen Lieferanten früh verlässt. An den Preisen dieses Vertrags ändert es nichts. Leer lassen, wenn Ihr Lieferant nicht in der Liste steht."
         }
       },
       "custom_network": {
@@ -321,7 +325,11 @@
         "description": "Geben Sie die Zahlen Ihres Vertrags so ein, wie Ihre Karte oder Rechnung sie druckt, inklusive MwSt. Sie halten sie selbst aktuell: es gibt keine Karte zum Aktualisieren.",
         "data": {
           "custom_price": "Energiepreis (c€/kWh, inkl. MwSt.)",
-          "custom_fee": "Grundgebühr des Lieferanten (€ pro Jahr, inkl. MwSt.)"
+          "custom_fee": "Grundgebühr des Lieferanten (€ pro Jahr, inkl. MwSt.)",
+          "custom_supplier": "Lieferant dieses Vertrags (optional)"
+        },
+        "data_description": {
+          "custom_supplier": "Gibt an, ob Sie beim selben Lieferanten bleiben, wenn Sie einen Vertragswechsel von oder zu diesem Vertrag erfassen: Manche Tarifkarten berechnen einen Betrag, wenn man einen Lieferanten früh verlässt. An den Preisen dieses Vertrags ändert es nichts. Leer lassen, wenn Ihr Lieferant nicht in der Liste steht."
         }
       },
       "custom_network": {

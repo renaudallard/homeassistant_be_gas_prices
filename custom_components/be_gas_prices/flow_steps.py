@@ -78,6 +78,7 @@ from .const import (
     CONF_CUSTOM_METERING,
     CONF_CUSTOM_NETWORK_FROM_SHEET,
     CONF_CUSTOM_PRICE,
+    CONF_CUSTOM_SUPPLIER,
     CONF_CUSTOM_T1_FIXED,
     CONF_CUSTOM_T1_PROP,
     CONF_CUSTOM_T2_FIXED,
@@ -578,9 +579,11 @@ class _FlowSteps:
         boxes: tuple[str, ...] = (),
         user_input: dict[str, Any] | None = None,
         errors: dict[str, str] | None = None,
+        *,
+        named: bool = False,
     ) -> ConfigFlowResult:
         """The custom card's figures, shown again as typed when one is
-        refused."""
+        refused, and with ``named`` whose card it is."""
         retyped = user_input if errors and user_input is not None else None
         fields: dict[Any, Any] = {
             vol.Optional(
@@ -590,13 +593,22 @@ class _FlowSteps:
             for box in boxes
         }
         fields.update({vol.Required(key): _decimal_selector() for key in keys})
-        schema = self.add_suggested_values_to_schema(
-            vol.Schema(fields),
-            {
-                key: retyped.get(key) if retyped is not None else _decimal_text(self._data.get(key))
-                for key in keys
-            },
-        )
+        shown = {
+            key: retyped.get(key) if retyped is not None else _decimal_text(self._data.get(key))
+            for key in keys
+        }
+        if named:
+            options = [
+                option
+                for option in _suppliers_for(self._data[CONF_REGION])
+                if option["value"] not in (SUPPLIER_CUSTOM, SUPPLIER_SOCIAL)
+            ]
+            fields[vol.Optional(CONF_CUSTOM_SUPPLIER)] = _select(options)
+            # A supplier no longer listed would refuse the form as it stands.
+            supplier = (retyped if retyped is not None else self._data).get(CONF_CUSTOM_SUPPLIER)
+            if any(option["value"] == supplier for option in options):
+                shown[CONF_CUSTOM_SUPPLIER] = supplier
+        schema = self.add_suggested_values_to_schema(vol.Schema(fields), shown)
         return self.async_show_form(step_id=step_id, data_schema=schema, errors=errors or {})
 
     async def async_step_custom_energy(
@@ -610,8 +622,12 @@ class _FlowSteps:
             )
             if not errors:
                 self._data.update(values)
+                if named := user_input.get(CONF_CUSTOM_SUPPLIER):
+                    self._data[CONF_CUSTOM_SUPPLIER] = named
+                else:
+                    self._data.pop(CONF_CUSTOM_SUPPLIER, None)
                 return await self.async_step_custom_network()
-        return self._custom_form("custom_energy", keys, (), user_input, errors)
+        return self._custom_form("custom_energy", keys, (), user_input, errors, named=True)
 
     async def async_step_custom_network(
         self, user_input: dict[str, Any] | None = None
@@ -636,7 +652,12 @@ class _FlowSteps:
             )
             if not errors:
                 for key in CUSTOM_KEYS:
-                    if key in (CONF_CUSTOM_PRICE, CONF_CUSTOM_FEE, CONF_CUSTOM_NETWORK_FROM_SHEET):
+                    if key in (
+                        CONF_CUSTOM_PRICE,
+                        CONF_CUSTOM_FEE,
+                        CONF_CUSTOM_SUPPLIER,
+                        CONF_CUSTOM_NETWORK_FROM_SHEET,
+                    ):
                         continue
                     value = values.get(key)
                     if value is None:

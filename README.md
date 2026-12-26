@@ -150,6 +150,10 @@ this integration prices like any other.
   signed from 1 January 2027 on is billed by the day, as the law then says.
   The box is left out when the contract began on a change from another
   supplier already recorded, since it cannot be a renewal then.
+  Changing to or from a contract typed for the expert custom supplier counts
+  as leaving the supplier, unless you pick whose it is under *Supplier of
+  this contract*. If you left it for another one already, remove the change,
+  pick the supplier under *Edit settings*, then record the change again.
   A change recorded before the form asked this counts as no renewal: remove
   it and record it again if it was one.
 - **Price history backfill**: the price sensors' statistics are filled back to
@@ -462,12 +466,14 @@ runtime dependencies; Home Assistant installs them from the manifest.
    gives too. Its cards before April 2022 are not read.
 3. **Network operator**, only asked without a postcode and outside
    Brussels. The expert custom supplier then asks for the figures of your
-   card: the energy price and fee, then your network operator's terms, the
-   excise and, in Brussels, the per-meter levy. The energy contribution and
-   the Walloon connection fee are the law's. Tick **Take them from my
-   operator's published tariff sheet** to take the T1 and T2 terms and the
-   metering off the regulator's sheet of each delivery year instead,
-   Fluvius's for your area, Brugel's or the CWaPE's grid for ORES or RESA:
+   card: the energy price and fee and, if you like, whose contract it is,
+   which only tells whether a change of contract left the supplier, then your
+   network operator's terms, the excise and, in Brussels, the per-meter levy.
+   The energy contribution and the Walloon connection fee are the law's. Tick
+   **Take them from my operator's published tariff sheet** to take the T1 and
+   T2 terms and the metering off the regulator's sheet of each delivery year
+   instead, Fluvius's for your area, Brugel's or the CWaPE's grid for ORES or
+   RESA:
    they follow each 1 January change by themselves, a month whose own
    year's sheet is not read takes what the project's card archive kept of
    it, then last year's sheet, and what you typed only stands in until one

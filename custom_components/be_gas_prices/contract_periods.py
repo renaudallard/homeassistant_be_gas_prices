@@ -51,6 +51,7 @@ from .const import (
     CONF_CONTRACT_END_DATE,
     CONF_CONTRACT_START_DATE,
     CONF_CUSTOM_PRICE,
+    CONF_CUSTOM_SUPPLIER,
     CONF_DSO,
     CONF_PREVIOUS_CONTRACTS,
     CONF_REGION,
@@ -106,8 +107,14 @@ PERIOD_KEYS = (
 )
 
 # What a contract was signed on or typed from, which the next one does not
-# share: its card month, end date and typed figures.
-SIGNED_TERMS = (CONF_TARIFF_CARD_DATE, CONF_CONTRACT_END_DATE, *MANUAL_RATE_KEYS)
+# share: its card month, end date and typed figures, and whose typed card it
+# was.
+SIGNED_TERMS = (
+    CONF_TARIFF_CARD_DATE,
+    CONF_CONTRACT_END_DATE,
+    *MANUAL_RATE_KEYS,
+    CONF_CUSTOM_SUPPLIER,
+)
 
 # A household's contract signed from this day on is billed its supplier's fee
 # by the day until it ends, whatever its card says: the law of 12 July 2026.
@@ -247,17 +254,26 @@ def switch_day(data: Mapping[str, Any]) -> date | None:
     return date.fromisoformat(str(periods[-1]["until"])) + timedelta(days=1)
 
 
+def real_supplier(data: Mapping[str, Any]) -> str | None:
+    """Who supplies the contract in ``data``: on a typed card the supplier
+    the household named, ``SUPPLIER_CUSTOM`` where it named none."""
+    supplier: str | None = data.get(CONF_SUPPLIER)
+    if supplier == SUPPLIER_CUSTOM:
+        return data.get(CONF_CUSTOM_SUPPLIER) or supplier
+    return supplier
+
+
 def came_from_another_supplier(data: Mapping[str, Any]) -> bool:
     """Whether the current contract began on a recorded change from another
-    supplier, so that it cannot be a renewal. The social tariff and a typed
-    card do not name theirs, and with the same supplier before only the
-    household knows how its contract was signed."""
+    supplier, so that it cannot be a renewal. The social tariff does not name
+    its own and a typed card may not, and with the same supplier before only
+    the household knows how its contract was signed."""
     began = parse_date(data.get(CONF_CONTRACT_START_DATE))
     return (
         began is not None
         and began == switch_day(data)
-        and previous_contracts(data)[-1][CONF_SUPPLIER]
-        not in (data.get(CONF_SUPPLIER), SUPPLIER_SOCIAL, SUPPLIER_CUSTOM)
+        and real_supplier(previous_contracts(data)[-1])
+        not in (real_supplier(data), SUPPLIER_SOCIAL, SUPPLIER_CUSTOM)
     )
 
 
@@ -350,16 +366,19 @@ def _months_on(since: date, months: int) -> date:
 
 
 def _held_since(
-    period: Mapping[str, Any], before: list[dict[str, Any]], same: tuple[str, ...]
+    period: Mapping[str, Any], before: list[dict[str, Any]], *, same_product: bool
 ) -> date | None:
     """The first day of ``period``'s contract, or of the first of the ones
-    in ``before`` it follows without a break and shares ``same`` with. None
-    without a start date, and for a renewal: the household was a customer
-    before it, since when is not known."""
+    in ``before`` it follows without a break with the same supplier, and for
+    ``same_product`` on the same product. None without a start date, and for
+    a renewal: the household was a customer before it, since when is not
+    known."""
     for earlier in reversed(before):
         ended = date.fromisoformat(str(earlier["until"]))
-        if parse_date(period.get(CONF_CONTRACT_START_DATE)) != ended + timedelta(days=1) or any(
-            period.get(key) != earlier.get(key) for key in same
+        if (
+            parse_date(period.get(CONF_CONTRACT_START_DATE)) != ended + timedelta(days=1)
+            or real_supplier(period) != real_supplier(earlier)
+            or (same_product and period.get(CONF_CONTRACT) != earlier.get(CONF_CONTRACT))
         ):
             break
         period = earlier
@@ -396,15 +415,14 @@ def owed_fee_share(
     after = held[at + 1] if at + 1 < len(held) else data
     if after.get(CONF_SUPPLIER) == SUPPLIER_SOCIAL:
         return 0.0
-    if after.get(CONF_SUPPLIER) == period[CONF_SUPPLIER] and (
+    if real_supplier(after) == real_supplier(period) and (
         not owed.on_change or (owed.each_year and after.get(CONF_CONTRACT) == period[CONF_CONTRACT])
     ):
         return 0.0
     left = date.fromisoformat(str(period["until"])) + timedelta(days=1)
     since: date | None = began
     if not owed.on_change:
-        same = (CONF_SUPPLIER,) if owed.new_customer else (CONF_SUPPLIER, CONF_CONTRACT)
-        since = _held_since(period, held[:at], same)
+        since = _held_since(period, held[:at], same_product=not owed.new_customer)
     elif period.get(CONF_RENEWED) and not owed.each_year:
         since = None
     if since is None or since >= left:
