@@ -270,7 +270,9 @@ this integration prices like any other.
 > just closed stays provisional until the 3rd. Bolt issues
 > a new variable card on no fixed schedule and a contract keeps the card it
 > was signed on, so a month with no card of its own takes the one in force
-> then.
+> then. Bolt's first card for January 2027 is for Flanders alone: an entry in
+> a region it prints no card for keeps the last one read, 2026's network
+> tariffs included, and the `extractor_card_missing` Repairs card says so.
 
 **Not supported, and why:**
 

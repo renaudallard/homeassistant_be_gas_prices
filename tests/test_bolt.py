@@ -78,6 +78,8 @@ _VAR_13 = "bolt_res_ng_fr_13.pdf"
 # from its text.
 _VAR_12 = "bolt_res_ng_fr_12.pdf"
 _VAR_11 = "bolt_res_ng_fr_11.pdf"
+# The first card printed for one region, on Bolt's CDN since 21 December 2026.
+_ONLINE_202701 = "online_res_ng_fr_vlg_20270101.pdf"
 _VAR_URL = "https://files.boltenergie.be/pricelists/var/bolt_res_ng_fr_{}.pdf"
 _LISTING_202610 = "listing_fr_20261007.html"
 _BELGIUM = ZoneInfo("Europe/Brussels")
@@ -113,8 +115,20 @@ def test_bolt_fixe_price_and_monthly_fee() -> None:
 
 @pytest.mark.parametrize(
     "line",
-    ["Carte Tarifaire x " * 8000, "Carte Tarifaire x" + " " * 64000 + "y"],
-    ids=["many headings", "a long run of spaces"],
+    [
+        "Carte Tarifaire x " * 8000,
+        "Carte Tarifaire x" + " " * 64000 + "y",
+        "Carte tarifaire de consommation x " * 8000,
+        "Carte tarifaire de consommation x" + " " * 64000 + "y",
+        "Carte tarifaire de consommation x Flandres Gaz Résidentiel" + " " * 64000 + "y",
+    ],
+    ids=[
+        "many headings",
+        "a long run of spaces",
+        "many headings of one region",
+        "a long run of spaces after the product",
+        "a long run of spaces after the region",
+    ],
 )
 def test_a_crafted_heading_line_is_read_past_in_time(line: str) -> None:
     """The heading pattern once tried every "Carte Tarifaire" of a line, and
@@ -637,6 +651,41 @@ async def test_fetch_takes_no_cdn_card_ahead_of_its_day(now: datetime, stamp: st
     assert head.call_args.args[1] == f"{_CDN}bolt_res_ng_fr_vlg_{stamp}.pdf"
 
 
+@freeze_time("2027-01-05 12:00:00+01:00")
+async def test_january_2027_is_read_off_the_flemish_card_in_flanders_alone() -> None:
+    """The first card of one region, linked beside December's: the current
+    card and the month's in Flanders. Wallonia is offered the same card, the
+    one linked, and has none of its own."""
+    listing = "".join(
+        f'<a href="{_CDN}online_res_ng_fr_vlg_{day}.pdf">' for day in ("20261201", "20270101")
+    )
+    with (
+        patch.object(bolt, "fetch_text", AsyncMock(return_value=listing)),
+        patch.object(
+            bolt,
+            "fetch_pdf_text",
+            AsyncMock(return_value=fixture_text("bolt", _ONLINE_202701, "plain")),
+        ),
+        patch.object(bolt, "fetch_pdf_text_layout", AsyncMock(return_value=_card(_ONLINE_202701))),
+    ):
+        current = await bolt.fetch(AsyncMock(), "bolt_variable_online", REGION_FLANDERS)
+        month = await bolt.fetch_for_month(
+            AsyncMock(), "bolt_variable_online", REGION_FLANDERS, date(2027, 1, 1)
+        )
+        signed = await bolt.fetch_on_day(
+            AsyncMock(), "bolt_variable_online", REGION_FLANDERS, date(2027, 1, 3)
+        )
+        with pytest.raises(CardNotListedError, match="the card is for flanders, not wallonia"):
+            await bolt.fetch(AsyncMock(), "bolt_variable_online", REGION_WALLONIA)
+        walloon = await bolt.fetch_for_month(
+            AsyncMock(), "bolt_variable_online", REGION_WALLONIA, date(2027, 1, 1)
+        )
+    assert current.source_url == f"{_CDN}online_res_ng_fr_vlg_20270101.pdf"
+    assert current.publication_label == "2027-01"
+    assert month == signed == current
+    assert walloon is None
+
+
 async def test_a_cdn_card_linked_only_ahead_of_its_day_is_no_current_card() -> None:
     # A card not listed yet, which is a card missing, not a layout changed.
     listing = f'<a href="{_CDN}bolt_res_ng_fr_vlg_20270101.pdf">'
@@ -1092,6 +1141,144 @@ def test_only_a_june_2026_card_may_miss_its_printed_price_by_more() -> None:
     with pytest.raises(ExtractorError, match=r"not the 5\.16 printed"):
         bolt.parse_snapshot(
             "bolt_variable", REGION_WALLONIA, text.replace("Juin 2026", "Juillet 2026")
+        )
+
+
+def test_a_card_of_one_region_is_read_whole() -> None:
+    """January 2027's card: "€ 5,99/ mois 10,04 c€/kWh", "7,861 c€/kWh 1,054
+    × TTF + 1,190" excluding VAT, 2027's network and the excise alone."""
+    snap = bolt.parse_snapshot("bolt_variable_online", REGION_FLANDERS, _card(_ONLINE_202701))
+    energy = _indexed(snap)
+    assert energy.index == "TTF"
+    assert energy.formula == "1,054 × TTF + 1,190"
+    assert energy.factor == pytest.approx(1.054 / 1000 * 1.06)
+    # In c€/kWh, 11,90 €/MWh.
+    assert energy.base == pytest.approx(11.90 / 1000 * 1.06)
+    assert energy.price == pytest.approx(0.1004)
+    assert energy.at(78.61) == pytest.approx(energy.price, abs=0.00005)
+    assert energy.yearly_fixed_fee == pytest.approx(5.99 * 12)
+    assert snap.publication_label == "2027-01"
+    assert snap.valid_until is None
+    assert snap.minimum_fee is None
+    assert set(snap.dsos) == FLUVIUS_KEYS
+    # "Fluvius Antwerpen 2,218 15,20 0,908 80,69 0,1654 19,59"
+    antwerpen = snap.dsos["fluvius_antwerpen"]
+    assert antwerpen.tiers[TIER_T1].proportional == pytest.approx(0.02218)
+    assert antwerpen.tiers[TIER_T1].fixed_per_year == pytest.approx(15.20)
+    assert antwerpen.tiers[TIER_T2].proportional == pytest.approx(0.00908)
+    assert antwerpen.tiers[TIER_T2].fixed_per_year == pytest.approx(80.69)
+    assert antwerpen.metering_per_year == pytest.approx(19.59)
+    assert _single_rate(snap.taxes) == pytest.approx(0.0109286)
+    assert snap.taxes.energy_contribution == 0.0
+    assert snap.taxes.connection_fee == 0.0
+
+
+@pytest.mark.parametrize("region", [REGION_WALLONIA, REGION_BRUSSELS])
+def test_a_card_of_another_region_is_no_card_of_this_one(region: str) -> None:
+    """No layout changed: the listing links no card for the region."""
+    with pytest.raises(CardNotListedError, match=f"the card is for flanders, not {region}"):
+        bolt.parse_snapshot("bolt_variable_online", region, _card(_ONLINE_202701))
+
+
+def test_a_card_of_one_region_is_held_to_its_product() -> None:
+    with pytest.raises(ExtractorError, match="the card is for Bolt Variable Online"):
+        bolt.parse_snapshot("bolt_variable", REGION_FLANDERS, _card(_ONLINE_202701))
+
+
+def test_a_walloon_card_of_one_region_prints_its_own_levies() -> None:
+    """As January's card would read for Wallonia: its networks, and the
+    connection fee it has to print."""
+    text = _card(_ONLINE_202701)
+    network = _card(_VAR_14)
+    rows = network[
+        network.index("Distribution et transport") : network.index("Taxes et redevances")
+    ]
+    start, end = text.index("Distribution et transport"), text.index("Taxes et redevances")
+    text = (text[:start] + rows + text[end:]).replace("Flandres Gaz", "Wallonie Gaz")
+    with pytest.raises(ExtractorError, match="Redevance de raccordement"):
+        bolt.parse_snapshot("bolt_variable_online", REGION_WALLONIA, text)
+    excise = "Accise fédérale (c€/kWh)"
+    assert text.count(excise) == 1
+    text = text.replace(excise, f"Redevance de raccordement (c€/kWh)\n 0,00750\n{excise}")
+    snap = bolt.parse_snapshot("bolt_variable_online", REGION_WALLONIA, text)
+    assert set(snap.dsos) == {DSO_ORES, DSO_RESA}
+    assert snap.taxes.connection_fee == pytest.approx(0.0000750)
+    assert _single_rate(snap.taxes) == pytest.approx(0.0109286)
+
+
+def test_a_brussels_card_of_one_region_has_to_print_its_levy_table() -> None:
+    """As January's card would read for Brussels."""
+    text = _card(_ONLINE_202701)
+    earlier = _card(_VAR_14)
+    rows = earlier[
+        earlier.index("Distribution et transport") : earlier.index("Taxes et redevances")
+    ]
+    start, end = text.index("Distribution et transport"), text.index("Taxes et redevances")
+    text = (text[:start] + rows + text[end:]).replace("Flandres Gaz", "Bruxelles Gaz")
+    with pytest.raises(ExtractorError, match="Brussels levy table not found"):
+        bolt.parse_snapshot("bolt_variable_online", REGION_BRUSSELS, text)
+    levy = earlier[earlier.index("Obligations de service publique") :]
+    levy = levy[: levy.index("Informations sur les éléments")]
+    heading = "Informations sur les composantes"
+    assert text.count(heading) == 1
+    text = text.replace(heading, levy + heading)
+    snap = bolt.parse_snapshot("bolt_variable_online", REGION_BRUSSELS, text)
+    assert set(snap.dsos) == {DSO_SIBELGA}
+    assert snap.taxes.osp_by_caliber is not None
+    assert len(snap.taxes.osp_by_caliber) == 8
+    assert snap.taxes.osp_by_caliber["q10_gt5000"] == pytest.approx(12.54)
+
+
+def test_a_card_of_one_region_may_print_the_energy_contribution() -> None:
+    """January's leaves the row out; one that prints it is read or refused."""
+    text = _card(_ONLINE_202701)
+    excise = "Accise fédérale (c€/kWh)"
+    assert text.count(excise) == 1
+
+    def printing(value: str) -> TaxOverlay:
+        row = f"Contribution sur l'énergie (c€/kWh)\n{value}\n{excise}"
+        return bolt.parse_snapshot(
+            "bolt_variable_online", REGION_FLANDERS, text.replace(excise, row)
+        ).taxes
+
+    assert printing(" 0,1058").energy_contribution == pytest.approx(0.001058)
+    assert printing(" -").energy_contribution == 0.0
+    with pytest.raises(ExtractorError, match="Contribution"):
+        printing("")
+
+
+def test_a_fixed_card_of_one_region_reads_its_price_and_ends_with_its_month() -> None:
+    """January's card as a fixed product would print it: no such card was out
+    when the layout was read."""
+    text = _card(_ONLINE_202701).replace("Bolt Variable Online", "Bolt Fixe")
+    snap = bolt.parse_snapshot("bolt_fix", REGION_FLANDERS, text)
+    assert _fixed(snap) == pytest.approx((0.1004, 5.99 * 12))
+    assert snap.valid_until == date(2027, 1, 31)
+
+
+@pytest.mark.parametrize(
+    ("printed", "restated", "refusal"),
+    [
+        # The formula restated in €/MWh as the cards before, and its base alone.
+        ("7,861 c€/kWh", "78,61 €/MWh", "formula not found"),
+        ("TTF + 1,190", "TTF + 11,90", "not the 10.04 printed"),
+        ("TTF + 1,190", "TTF + 0,119", "not the 10.04 printed"),
+        ("TTF + 1,190", "TTF - 1,190", "not the 10.04 printed"),
+        ("1,054 × TTF", "0,1054 × TTF", "not the 10.04 printed"),
+        # Including VAT, the formula would be grossed a second time.
+        ("Formule tarifaire (HTVA)", "Formule tarifaire (TTC)", "formula basis 'TTC'"),
+        ("Formule tarifaire (HTVA)", "Formule tarifaire", "formula basis None"),
+        ("10,04 c€/kWh", "0,1004 €/kWh", "price or platform fee not found"),
+    ],
+)
+def test_a_card_of_one_region_stating_another_scale_is_refused(
+    printed: str, restated: str, refusal: str
+) -> None:
+    text = _card(_ONLINE_202701)
+    assert text.count(printed) == 1
+    with pytest.raises(ExtractorError, match=refusal):
+        bolt.parse_snapshot(
+            "bolt_variable_online", REGION_FLANDERS, text.replace(printed, restated)
         )
 
 

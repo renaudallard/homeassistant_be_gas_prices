@@ -25,7 +25,8 @@
 
 """Bolt gas tariff card extractor.
 
-Bolt prints one gas card per product for all three regions, all linked on
+Bolt prints one gas card per product for all three regions, and in the layout
+of January 2027 for one region, all linked on
 https://www.boltenergie.be/fr/listes-des-prix, where :func:`fetch` looks.
 
 Since 18 December 2026 the listing links each card on Bolt's CDN, once per
@@ -105,7 +106,7 @@ from ..const import (
     REGION_WALLONIA,
     REGIONS,
 )
-from ._bolt_energy import FEE_RE, INDEX, fixed_rates, indexed_rates
+from ._bolt_energy import FEE_RE, INDEX, fixed_rates, indexed_rates, region_card_rates
 from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
@@ -139,7 +140,7 @@ from ._pdf import (
     head_or_raise,
     is_not_filed_error,
 )
-from ._rates import Contract, FixedRates, TariffKind
+from ._rates import Contract, FixedRates, IndexedRates, TariffKind
 from ._validity import belgium_zone, card_or_none, day_card, end_of_month, made_by, month_card
 from .base import (
     CardNotListedError,
@@ -544,13 +545,22 @@ def parse_snapshot(
     if _OLDER_TITLE_RE.search(text) is not None and _HEADING_START_RE.search(text) is None:
         return _parse_older(contract, region, text, source_url)
     card_month = _card_month(text, contract)
+    own = _card_region(text)
+    if own is not None and own != region:
+        # The one linked where the listing has none for the region.
+        raise CardNotListedError(f"Bolt: the card is for {own}, not {region}")
     fixed = contract.kind == "fixed"
+    energy: FixedRates | IndexedRates
+    if own is not None:
+        energy = region_card_rates(text, fixed=fixed)
+    else:
+        energy = fixed_rates(text) if fixed else indexed_rates(text, card_month)
     return SupplierSnapshot(
         supplier="bolt",
         contract=contract_id,
-        energy=fixed_rates(text) if fixed else indexed_rates(text, card_month),
+        energy=energy,
         dsos=_dsos(text, region),
-        taxes=_taxes(text, region),
+        taxes=_taxes(text, region, own),
         source_url=source_url,
         publication_label=f"{card_month:%Y-%m}",
         # A variable card is in force until Bolt publishes the next.
@@ -569,20 +579,47 @@ def parse_snapshot(
 # name begins after all the spaces that follow "Carte Tarifaire": one that
 # began with a space was no product's, and refused all the same.
 _HEADING_START_RE = re.compile(r"Carte Tarifaire\s+")
-_HEADING_RE = re.compile(r"(.*?\S)\s+(\S+)\s+(\d{4})\s*/Résidentiel\s*/Gaz")
+_HEADING_RE = re.compile(
+    r"(?P<product>.*?\S)\s+(?P<month>\S+)\s+(?P<year>\d{4})\s*/Résidentiel\s*/Gaz"
+)
+# The layout of January 2027's first card, for one region: "Carte tarifaire de
+# consommation / Bolt Variable Online / Flandres Gaz Résidentiel /
+# Caractéristiques / Mois de souscription : Janvier 2027". pypdf puts the
+# product and the region on one line. The other two regions are named as the
+# earlier cards head their levies; no card of theirs has been seen. The product
+# ends on a character that is no space and the spaces after it are taken whole,
+# so that a long run of them is read once rather than from each place in it.
+_REGION_HEADING_RE = re.compile(
+    r"Carte tarifaire de consommation\s+(?P<product>\S(?:[^\n]{0,60}?\S)??)\s++"
+    r"(?P<region>Flandres|Wallonie|Bruxelles)\s+Gaz\s+Résidentiel\s+Caractéristiques\s+"
+    r"Mois de souscription\s*:\s*(?P<month>\S+)\s+(?P<year>\d{4})"
+)
+_REGION_NAMES = {
+    "Flandres": REGION_FLANDERS,
+    "Wallonie": REGION_WALLONIA,
+    "Bruxelles": REGION_BRUSSELS,
+}
+
+
+def _card_region(text: str) -> str | None:
+    """The region a card is printed for, None on a card of every region."""
+    heading = _REGION_HEADING_RE.search(text)
+    return None if heading is None else _REGION_NAMES[heading["region"]]
 
 
 def _card_month(text: str, contract: _ContractDef) -> date:
     """The month of the card's title, once the title names this product."""
-    match = search_once_per_line(text, _HEADING_START_RE, _HEADING_RE)
+    match = _REGION_HEADING_RE.search(text) or search_once_per_line(
+        text, _HEADING_START_RE, _HEADING_RE
+    )
     if match is None:
         raise ExtractorError("Bolt: card title not found")
-    if match.group(1) != contract.heading:
-        raise ExtractorError(f"Bolt {contract.contract_id}: the card is for {match.group(1)}")
-    month = MONTH_NAMES.get(fold_accents(match.group(2)))
+    if match["product"] != contract.heading:
+        raise ExtractorError(f"Bolt {contract.contract_id}: the card is for {match['product']}")
+    month = MONTH_NAMES.get(fold_accents(match["month"]))
     if month is None:
-        raise ExtractorError(f"Bolt: card month {match.group(2)!r} not understood")
-    return month_date(match.group(3), month, "Bolt")
+        raise ExtractorError(f"Bolt: card month {match['month']!r} not understood")
+    return month_date(match["year"], month, "Bolt")
 
 
 # Per tier the proportional term then the fixed one, then transport and the
@@ -637,14 +674,22 @@ def _tax_cell(text: str, label: str, columns: tuple[str, ...], region: str) -> f
     return cell_value(match.group(1 + columns.index(region)))
 
 
-def _taxes(text: str, region: str) -> TaxOverlay:
-    columns = _tax_columns(text)
+_CONTRIBUTION = r"Contribution sur l.énergie \(c€/kWh\)"
+
+
+def _taxes(text: str, region: str, own: str | None) -> TaxOverlay:
+    """The levies for ``region``, ``own`` being the one region of a card
+    printed for one, whose rows hold a single value."""
+    columns = _tax_columns(text) if own is None else (own,)
     excise = _tax_cell(text, r"Accise fédérale \(c€/kWh\)", columns, region)
     if excise is None:
         raise ExtractorError("Bolt: no excise for the region")
     # A dash is the card saying no contribution, which the law made so from
-    # August 2026; the row itself is still required.
-    contribution = _tax_cell(text, r"Contribution sur l.énergie \(c€/kWh\)", columns, region)
+    # August 2026; the row itself is still required, except on a card of one
+    # region, which leaves it out.
+    contribution = None
+    if own is None or re.search(_CONTRIBUTION, text) is not None:
+        contribution = _tax_cell(text, _CONTRIBUTION, columns, region)
     connection_fee = 0.0
     if region == REGION_WALLONIA:
         fee = _tax_cell(text, r"Redevance de raccordement \(c€/kWh\)", columns, region)

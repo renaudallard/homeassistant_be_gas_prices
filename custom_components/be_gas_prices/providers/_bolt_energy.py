@@ -127,24 +127,86 @@ def indexed_rates(text: str, card_month: date) -> IndexedRates:
     if unit != _FORMULA_UNIT:
         raise ExtractorError(f"Bolt: formula unit {unit!r}, expected {_FORMULA_UNIT!r}")
     price, fee = _price_and_fee(text)
+    return _held_to_price(
+        price,
+        fee,
+        formula.group(2),
+        factor=to_float(formula.group(3)),
+        base=parse_sign(formula.group(4)) * to_float(formula.group(5)),
+        value=to_float(formula.group(1)),
+        tolerance=_JUNE_2026_TOLERANCE if card_month == _JUNE_2026 else _FORMULA_TOLERANCE,
+    )
+
+
+def _held_to_price(
+    price: float,
+    fee: float,
+    formula: str,
+    *,
+    factor: float,
+    base: float,
+    value: float,
+    tolerance: float = _FORMULA_TOLERANCE,
+) -> IndexedRates:
+    """The rates of a formula printed excluding VAT, ``base`` and the TTF
+    ``value`` the ``price`` is set at in EUR/MWh, once it gives that price."""
     # The card states no VAT rate; the residential one the law sets is what
     # reproduces its printed price. EUR/MWh to EUR/kWh, grossed.
     vat = 1.0 + VAT_RATE_REDUCED
-    base = parse_sign(formula.group(4)) * to_float(formula.group(5))
     rates = IndexedRates(
-        factor=to_float(formula.group(3)) / 1000.0 * vat,
+        factor=factor / 1000.0 * vat,
         base=base / 1000.0 * vat,
         index=INDEX,
         price=price,
         yearly_fixed_fee=fee,
-        formula=formula.group(2),
+        formula=formula,
         vat_grossed=("factor", "base"),
     )
-    value = to_float(formula.group(1))
-    tolerance = _JUNE_2026_TOLERANCE if card_month == _JUNE_2026 else _FORMULA_TOLERANCE
     if not formula_gives(price, rates.factor, value, rates.base, tolerance=tolerance):
         raise ExtractorError(
             f"Bolt: {rates.formula} gives {rates.at(value) * 100:.2f} c€/kWh at TTF "
             f"{value} €/MWh, not the {price * 100:.2f} printed"
         )
     return rates
+
+
+# ---- the cards of one region, from January 2027 ----------------------------
+
+# "€ 5,99/ mois 10,04 c€/kWh" under "Frais de plateforme + Prix de
+# consommation": each figure with its own unit.
+_FEE_AND_PRICE_RE = re.compile(r"€\s*(\d+(?:,\d+)?)\s*/\s*mois\s+(\d+,\d+)\s*c€/kWh")
+# "7,861 c€/kWh 1,054 × TTF + 1,190" under "TTF Formule tarifaire (HTVA)",
+# where the earlier cards print "TTF *1,049 + 10,10" in €/MWh. The value and
+# the base are in c€/kWh, a tenth of their figures in €/MWh. The heading gives
+# the VAT basis alone; a base on another scale misses the printed price.
+_REGION_FORMULA_RE = re.compile(
+    r"^(\d+,\d+)\s*c€/kWh\s+"
+    r"((\d+,\d+)\s*×\s*TTF\s*([" + SIGN_CHARS + r"])\s*(\d+,\d+))\s*$",
+    re.MULTILINE,
+)
+_REGION_FORMULA_BASIS = "HTVA"
+
+
+def region_card_rates(text: str, *, fixed: bool) -> FixedRates | IndexedRates:
+    """The energy price of a card printed for one region."""
+    printed = _FEE_AND_PRICE_RE.search(text)
+    if printed is None:
+        raise ExtractorError("Bolt: price or platform fee not found")
+    fee = to_float(printed.group(1)) * 12.0
+    price = to_float(printed.group(2)) / 100.0
+    if fixed:
+        return FixedRates(price=price, yearly_fixed_fee=fee)
+    formula = _REGION_FORMULA_RE.search(text)
+    if formula is None:
+        raise ExtractorError("Bolt: variable card formula not found")
+    basis = stated_unit(text, _FORMULA_UNIT_RE, formula.span(3), before=_FORMULA_UNIT_REACH)
+    if basis != _REGION_FORMULA_BASIS:
+        raise ExtractorError(f"Bolt: formula basis {basis!r}, expected {_REGION_FORMULA_BASIS!r}")
+    return _held_to_price(
+        price,
+        fee,
+        formula.group(2),
+        factor=to_float(formula.group(3)),
+        base=parse_sign(formula.group(4)) * to_float(formula.group(5)) * 10.0,
+        value=to_float(formula.group(1)) * 10.0,
+    )

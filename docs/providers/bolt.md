@@ -83,11 +83,13 @@ The cards say gas is supplied only with Bolt's electricity contract
 | `bolt_plenty_variable` | Bolt Plenty Variable | plenty | Plenty Variable | indexed (TTF) | 8,34 c€/kWh, 3,99 €/month |
 | `bolt_plenty_variable_online` | Bolt Plenty Variable Online | plenty_online | Plenty Variable Online | indexed (TTF) | 8,34 c€/kWh, 0,99 €/month |
 
-- Regions: flanders, wallonia and brussels for all six, the cards printing
-  every region's rows. The listing shows Bolt Fixe, Bolt Variable, Bolt
+- Regions: flanders, wallonia and brussels for all six, the cards of 2026
+  printing every region's rows ([January 2027's](#the-cards-of-one-region-from-january-2027)
+  prints one region's). The listing shows Bolt Fixe, Bolt Variable, Bolt
   Variable Online and Plenty Variable Online in Flanders alone (17 and 22
   December 2026), so the ranking leaves those four out in Wallonia and
-  Brussels (`Contract.unranked`); a household on one is priced there.
+  Brussels (`Contract.unranked`); a household on one is priced there, on
+  the last card read once its card is Flanders's alone.
 - The two fixed cards print the same price and tables. Plenty Fixe charges
   the lower platform fee and "vous devez détenir au moins une part de la
   coopérative de 250 euros auprès de Plenty Coop SC".
@@ -189,6 +191,41 @@ The cards say gas is supplied only with Bolt's electricity contract
 - Brussels levy, "Obligations de service publique (Bruxelles) €/an": "6 of 10
   m3/h 4 3,56", "6 of 10 m3/h 5 12,54", then 16, 25, 40, 65, 100 and 160
   m3/h. Eight amounts, passed to `osp_table` in row order.
+
+### The cards of one region, from January 2027
+
+Bolt Variable Online's January card, `online_res_ng_fr_vlg_20270101.pdf`,
+was on the CDN on 28 December 2026 (uploaded on the 21st), before the
+listing linked it. It is the only one read so far: the five other products,
+and `wal` and `bru`, answered 403.
+
+- Heading: "Carte tarifaire de consommation / Bolt Variable Online / Flandres
+  Gaz Résidentiel / Caractéristiques / Mois de souscription : Janvier 2027".
+  The card names its region (`_card_region`) and is refused for another one.
+  The listing's card for another region (`_cdn_card`) still stands in where a
+  region has no link of its own, so with the Flemish card alone linked
+  Wallonia and Brussels have no card, which raises the card missing repair
+  rather than a layout changed (`CardNotListedError`). "Wallonie" and
+  "Bruxelles" are the earlier cards' words, not seen on such a heading yet.
+- Energy (`region_card_rates`): "€ 5,99/ mois 10,04 c€/kWh", the fee then the
+  price with its unit.
+- Formula: "7,861 c€/kWh 1,054 × TTF + 1,190" under "TTF Formule tarifaire
+  (HTVA)". The TTF value and the base are in c€/kWh, a tenth of their figures
+  in €/MWh, where the earlier cards print both in €/MWh. The heading states
+  the VAT basis and no unit, so the formula is held to the printed price like
+  the earlier ones: (7,861 x 1,054 + 1,190) x 1,06 = 10,04.
+- Network: the same columns, read by the same code, for the card's region
+  alone. The eight Fluvius rows are Fluvius's 2027 tariffs plus 6%.
+- Levies: one value a row. The card prints the excise, "Accise fédérale
+  (c€/kWh) 1,09286", and leaves the energy contribution out, which is read as
+  none. A Walloon card has to print the connection fee and a Brussels one the
+  levy table, as before.
+- "Durée : 1 an", renewed a year at a time, where the earlier variable cards
+  had no end. No minimum on the fee of a contract left early. From
+  1 January 2028 the card passes on the cost of emission allowances (ETS2).
+- The fixed products are read the same way without a formula, which no real
+  card has confirmed yet, nor that a clause on leaving early keeps the words
+  `minimum_fee` looks for.
 
 ## The index
 
@@ -427,6 +464,11 @@ pays pdfplumber's 45 s on a Raspberry Pi):
   one version asks for no upload date.
 - Version 12: refused in Flanders, read in Wallonia and Brussels off its
   two-column levy table.
+- January 2027's card of one region: price, fee, formula, network and levies
+  in Flanders, refused elsewhere and for another product; read as the current
+  card, the month's and a signing day's; the formula, the price or the VAT
+  basis restated refused; a Walloon card, a Brussels one, one printing the
+  energy contribution and a fixed one made from it.
 - The index: the October listing's months up to September, September's
   forward value left out on the 29 September listing, a listing without the
   series refused, `fetch_index` on Home Assistant's clock, the months read in
