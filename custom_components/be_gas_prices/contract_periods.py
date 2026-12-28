@@ -598,29 +598,27 @@ class PeriodBilling:
 
     def sheet_cards(self, data: dict[str, Any], today: date) -> list[tuple[SupplierSnapshot, str]]:
         """The earlier contracts of the year whose card may take its network
-        off its DSO's sheet, as that card and DSO, for
-        ``network_sheet.takes_network_sheet`` to decide: a custom one's typed
-        card, and a withdrawn one's last card where it is held, which bills
-        the months after it was last sold."""
+        off its DSO's sheet, as a card and DSO, for
+        ``network_sheet.reads_network_sheet`` to decide: a custom one's typed
+        card, and where it is held another's last card, a withdrawn one's
+        billing the months after it was last sold."""
         from .providers import get as get_extractor
 
         out: list[tuple[SupplierSnapshot, str]] = []
-        for period, _start, _end in periods_this_year(data, today):
+        for period, _start, end in periods_this_year(data, today):
             try:
                 extractor = get_extractor(str(period[CONF_SUPPLIER]))
             except ExtractorError:
                 continue
-            contract = str(period[CONF_CONTRACT])
-            card = None
+            dso = str(period[CONF_DSO])
             if extractor.id == SUPPLIER_CUSTOM:
-                card = build_custom_snapshot(period)
-            elif (
-                last := last_month_sold(extractor, contract, region := str(period[CONF_REGION]))
-            ) is not None:
-                row = self._months.get(extractor.id, contract, region, last)
-                card = None if row is None else row.snapshot
-            if card is not None:
-                out.append((card, str(period[CONF_DSO])))
+                out.append((build_custom_snapshot(period), dso))
+                continue
+            contract, region = str(period[CONF_CONTRACT]), str(period[CONF_REGION])
+            last = last_month_sold(extractor, contract, region) or month_key(end)
+            row = self._months.get(extractor.id, contract, region, last)
+            if row is not None and row.snapshot is not None:
+                out.append((row.snapshot, dso))
         return out
 
     def priced_from(self, data: dict[str, Any], today: date) -> list[Any]:

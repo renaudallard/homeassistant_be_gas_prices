@@ -190,11 +190,15 @@ the card was printed for:
   typed card with the box ticked, in every month, and the last card of a
   contract its supplier withdrew, in a month of a year after the card's own
   (the year of its `valid_until`, else of the month its `publication_label`
-  names), since the network it prints is that year's. They come off the
+  names), since the network it prints is that year's; and Belvus's card of
+  January to April, in every month it bills, since those of 2026 reprinted
+  the 2025 table and nothing on a card says which year's it is
+  (`Contract.earlier_network_cards`). They come off the
   regulator's sheet of the delivery year, put on the month's VAT
   (`network_sheet.held_network`: the year's own sheet, else the card
   archive's `network.json` row of the month, else the latest earlier sheet
-  held), and a DSO none is held for keeps the card's figures. The transport,
+  held, but on a card of the month's own year, whose table may be the right
+  one), and a DSO none is held for keeps the card's figures. The transport,
   which no sheet prints, and the Brussels levy stay the card's. The months
   of a withdrawn contract's last card's own year are billed as printed.
 - The Walloon connection fee, 0,000075 EUR/kWh (0,0075 c EUR/kWh) below

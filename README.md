@@ -224,7 +224,7 @@ this integration prices like any other.
 
 | Supplier | Contracts | Source |
 | --- | --- | --- |
-| **Belvus** | Flex Online · Smart Plus *(monthly TTF_RLP)* | Flanders only · [`belvus.py`](./custom_components/be_gas_prices/providers/belvus.py) · [notes](./docs/providers/belvus.md) |
+| **Belvus** | Flex Online · Smart Plus *(monthly TTF_RLP)*, a month on a card of January to April billed on Fluvius's network sheet of its year, since such a card may print the year before's table | Flanders only · [`belvus.py`](./custom_components/be_gas_prices/providers/belvus.py) · [notes](./docs/providers/belvus.md) |
 | **Bolt** | Bolt Fixe · Bolt Plenty Fixe · Bolt Variable · Bolt Variable Online · Bolt Plenty Variable · Bolt Plenty Variable Online *(TTF day by day, priced on the monthly RLP-weighted mean Bolt publishes; see the note below the table)* | All three regions · [`bolt.py`](./custom_components/be_gas_prices/providers/bolt.py) · [notes](./docs/providers/bolt.md) |
 | **Dots Energy** | Connect - Digital *(a monthly price set on ZTP; Dots publishes no index values, so each month is priced at Mega's value of the index it names and stays provisional)*; its card repeats the small tier's term as Fluvius Limburg's mid tier, so a Limburg household above 5 000 kWh gets a pricing error rather than a bill 1,257 c€/kWh too high on distribution until Dots corrects it | Flanders only · [`dots.py`](./custom_components/be_gas_prices/providers/dots.py) · [notes](./docs/providers/dots.md) |
 | **EBEM** | Aardgas Variabel · G@S+ *(monthly ZTP-RLP0)* | Flanders only · [`ebem.py`](./custom_components/be_gas_prices/providers/ebem.py) · [notes](./docs/providers/ebem.md) |
@@ -673,8 +673,10 @@ Every hour, each entry runs one refresh:
   years too. A failure waits six hours; a sheet listed that gives no fee is
   logged as a warning.
 - **Your operator's network sheet** of this year, once, for a custom entry
-  taking its network from it, or a withdrawn contract past its last card's
-  year (an earlier such contract of the year included): Fluvius's for your
+  taking its network from it, a withdrawn contract past its last card's
+  year or a Belvus one (an earlier such contract of the year included), and
+  for the ranking where it quotes a Belvus card of January to April:
+  Fluvius's for your
   area, Brugel's, or the CWaPE's grid for ORES or RESA, the year before's
   standing in until the year's is published, and the CWaPE's listing again
   every six hours for a grid revised during the year. `bill_cost` and the

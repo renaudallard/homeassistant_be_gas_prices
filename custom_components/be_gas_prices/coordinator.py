@@ -456,8 +456,9 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, _RefreshBase):
                 # price history of one is per kWh.
                 await fluvius.ensure_tariff_sheet(self._session, dt_util.now().year)
             # The network a card takes off its DSO's tariff sheet, a custom
-            # one's or a withdrawn contract's last, for this year: the
-            # backfill and bill_cost read their earlier years' themselves.
+            # one's, a withdrawn contract's last or a Belvus one's, for this
+            # year: the backfill and bill_cost read their earlier years'
+            # themselves.
             await network_sheet.ensure_network_sheet(
                 self._session, self._snapshot, str(self._data[CONF_DSO]), dt_util.now().year
             )

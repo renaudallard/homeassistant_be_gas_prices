@@ -269,11 +269,12 @@ def resolve_network(
 
 
 def resolve_network_sheet(
-    dsos: dict[str, DsoOverlay], taxes: TaxOverlay, delivery: date
+    dsos: dict[str, DsoOverlay], taxes: TaxOverlay, delivery: date, *, stand_in: bool
 ) -> dict[str, DsoOverlay]:
     """``dsos`` with each DSO's T1 and T2 terms and metering as its tariff
     sheet held for ``delivery`` gives them (network_sheet.py), for a card
-    taking its network off the sheet.
+    taking its network off the sheet, an earlier year's sheet included with
+    ``stand_in``.
 
     The sheets are excluding VAT and a residential card includes it, so they
     are put on the VAT of the month (:func:`vat_factor`). The transport
@@ -283,7 +284,7 @@ def resolve_network_sheet(
     factor = vat_factor(taxes, delivery) if taxes.vat_rate == 0.0 else 1.0
     out: dict[str, DsoOverlay] = {}
     for key, overlay in dsos.items():
-        sheet = network_sheet.held_network(delivery, key)
+        sheet = network_sheet.held_network(delivery, key, stand_in=stand_in)
         out[key] = (
             overlay
             if sheet is None
@@ -336,7 +337,14 @@ def resolve_for_delivery(snapshot: SupplierSnapshot, delivery: date) -> Supplier
     taxes = resolve_federal_levies(snapshot.taxes, delivery, protected=social)
     dsos = snapshot.dsos if social else resolve_network(snapshot.dsos, snapshot.taxes, delivery)
     if network_sheet.takes_network_sheet(snapshot, delivery.year):
-        dsos = resolve_network_sheet(dsos, snapshot.taxes, delivery)
+        # A card of the month's own year may print the right table after all:
+        # it keeps it rather than take the year before's sheet.
+        dsos = resolve_network_sheet(
+            dsos,
+            snapshot.taxes,
+            delivery,
+            stand_in=network_sheet.card_year(snapshot) != delivery.year,
+        )
     return replace(
         snapshot,
         dsos=dsos,

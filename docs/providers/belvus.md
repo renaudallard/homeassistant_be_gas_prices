@@ -99,6 +99,13 @@ reader does). Tests: `tests/test_belvus.py`, fixtures in
   month, only the page header "Tariefkaart Particulier Gas 1", so nothing
   holds it to the card asked for.
 - May 2026 on read.
+- January to April of a later year: a card that reads may still print the
+  table of the year before, in the layout of September 2026 with nothing to
+  tell it by. Such a card carries `network_from_sheet` and the contracts
+  `earlier_network_cards`: its T1 and T2 terms and its metering come off
+  Fluvius's sheet of the month's year (`network_sheet.py`), or the card
+  archive's row of it, and stay the card's until one is held. The year
+  before's sheet never stands in for them, since the card may be right.
 
 ## Known quirks and card errors
 

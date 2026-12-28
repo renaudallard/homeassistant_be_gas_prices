@@ -54,6 +54,7 @@ from datetime import date, timedelta
 
 import aiohttp
 
+from . import network_sheet
 from .bill import bill_month, card_leg, fee_waiver, month_key, resolve_energy_price
 from .const import SUPPLIER_CUSTOM, SUPPLIER_SOCIAL
 from .month_cards import current_card
@@ -187,6 +188,8 @@ async def quote_contract(
         except ExtractorError as err:
             return Quote(extractor.id, contract, label, None, None, None, False, False, str(err))
         waived = fee_waiver(card, first)
+    if network_sheet.takes_network_sheet(card, year):
+        await network_sheet.ensure_network_sheet(session, card, household.dso, year)
     table = await indices.table(session, extractor)
     # The quoted month's index value or, for an index known only after
     # delivery, the month before it, which most cards print at. An older

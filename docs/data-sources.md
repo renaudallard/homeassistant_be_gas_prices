@@ -173,8 +173,11 @@ its regulator's sheet of each delivery year (`network_sheet.py`), put on the
 month's VAT, instead of the figures typed, which only stand in while no
 sheet is held. The transport stays as typed: no sheet prints it. The last
 card of a contract its supplier withdrew takes them the same way in the
-years after its own, its transport and Brussels levy staying the card's
-(`network_sheet.takes_network_sheet`). Each sheet is read in the tick for
+years after its own, its transport and Brussels levy staying the card's, and
+so does a Belvus card of January to April, which may reprint the table of the
+year before (`network_sheet.takes_network_sheet`); an entry on a Belvus
+contract reads the sheet all year, for those months
+(`network_sheet.reads_network_sheet`). Each sheet is read in the tick for
 the current year, the year before's standing in until the year's is
 published, and for an earlier such contract of the year at its DSO;
 `bill_cost` reads each earlier year of its window, and the price history

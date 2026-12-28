@@ -47,7 +47,10 @@ those four months give their energy leg alone, the formula, its last price
 and the fee, which a contract signed on them is billed: Smart Plus's formula
 was (TTF_RLP x 1,1) + 13,98 EUR/MWh then, as now, and Flex Online's
 (TTF_RLP x 1,04) + 3,5. April's Smart Plus card names neither its product
-nor its month in its text and is refused.
+nor its month in its text and is refused. A later year's cards of those
+months may reprint the year before's table in a layout that reads, and
+nothing on a card says which year's it is, so they take the network off
+Fluvius's sheet of their own year (network_sheet.py).
 
 Belvus publishes no index values. The realised value of a month is printed
 on the next month's card, as the one its "**" price is computed on
@@ -61,7 +64,7 @@ the month it names is that month.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 import aiohttp
@@ -141,21 +144,25 @@ def _contract(contract_id: str, region: str) -> _ContractDef:
 
 # The cards whose distribution table is 2025's or mangled (module docstring).
 _NETWORK_UNREAD = frozenset(date(2026, month, 1) for month in range(1, 5))
+# The months of a year whose card may still print the year before's.
+_TABLE_MAY_BE_OLD = range(1, 5)
 
 
 def parse_snapshot(contract_id: str, region: str, text: str, source_url: str) -> SupplierSnapshot:
     """Parse one card's text as pypdf extracts it, in either layout."""
     contract = _contract(contract_id, region)
     month, _product = card_month(text, "Belvus")
-    return parse_card(
+    read = month not in _NETWORK_UNREAD
+    card = parse_card(
         text,
         supplier="belvus",
         label="Belvus",
         contract=contract_id,
         product=contract.file,
         source_url=source_url,
-        network=month not in _NETWORK_UNREAD,
+        network=read,
     )
+    return replace(card, network_from_sheet=read and month.month in _TABLE_MAY_BE_OLD)
 
 
 async def _read(
@@ -240,6 +247,7 @@ EXTRACTOR = SupplierExtractor(
             label=c.label,
             kind="indexed",
             regions=frozenset({REGION_FLANDERS}),
+            earlier_network_cards=True,
         )
         for c in _CONTRACTS
     ),

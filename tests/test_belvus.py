@@ -27,13 +27,21 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from dataclasses import replace
+from datetime import UTC, date, datetime
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from freezegun import freeze_time
 
+from custom_components.be_gas_prices import fluvius, network_sheet
+from custom_components.be_gas_prices.compare import IndexCache, quote_contract
 from custom_components.be_gas_prices.const import (
+    CONF_CONTRACT,
+    CONF_DSO,
+    CONF_REGION,
+    CONF_SUPPLIER,
     DSO_FLUVIUS_HALLE_VILVOORDE,
     DSO_FLUVIUS_LIMBURG,
     FLUVIUS_KEYS,
@@ -42,10 +50,18 @@ from custom_components.be_gas_prices.const import (
     TIER_T1,
     TIER_T2,
 )
+from custom_components.be_gas_prices.contract_periods import PeriodBilling, record_switch
+from custom_components.be_gas_prices.month_cards import MonthCard, MonthCardCache
 from custom_components.be_gas_prices.providers import belvus
 from custom_components.be_gas_prices.providers._energy_together import parse_card
 from custom_components.be_gas_prices.providers._rates import IndexedRates
-from custom_components.be_gas_prices.providers.base import ExtractorError, SupplierSnapshot
+from custom_components.be_gas_prices.providers._resolve import resolve_for_delivery
+from custom_components.be_gas_prices.providers.base import (
+    ExtractorError,
+    SheetNetwork,
+    SupplierSnapshot,
+)
+from custom_components.be_gas_prices.running_costs import Household
 from tests import fixture_page, fixture_text
 
 VAT = 1.06
@@ -203,6 +219,80 @@ def test_the_april_smart_plus_card_names_no_product_and_is_refused() -> None:
     Particulier Gas 1", so nothing holds it to the card asked for."""
     with pytest.raises(ExtractorError, match="card month not found"):
         _parse(APRIL_SMART, "belvus_smart_plus")
+
+
+def _january_2027() -> SupplierSnapshot:
+    """November's card as the January 2027 one reprinting its table."""
+    text = _card(NOVEMBER).replace("November 2026", "Januari 2027")
+    return belvus.parse_snapshot("belvus_flex_online", REGION_FLANDERS, text, "url")
+
+
+def test_a_card_early_in_the_year_is_billed_on_the_year_s_own_sheet() -> None:
+    """Belvus reprinted 2025's table until April 2026, in a layout that
+    showed it. Reprinted in today's it reads like any other, and January
+    2027 was billed on 2026's network."""
+    dso = "fluvius_antwerpen"
+    card, day = _january_2027(), date(2027, 1, 1)
+    assert card.publication_label == "2027-01"
+    assert card.network_from_sheet
+    assert not _parse(NOVEMBER).network_from_sheet
+    assert not _parse(JANUARY).network_from_sheet
+    # Until the sheet of its own year is read the card stands as printed: it
+    # may be right, and the year before's sheet is not.
+    terms = SheetNetwork(
+        t1_fixed=20.0,
+        t1_proportional=0.03,
+        t2_fixed=100.0,
+        t2_proportional=0.01,
+        metering_per_year=19.0,
+    )
+    fluvius._area[(2026, dso)] = terms
+    printed = card.dsos[dso]
+    assert resolve_for_delivery(card, day).dsos[dso].tiers == printed.tiers
+    fluvius._area[(2027, dso)] = terms
+    billed = resolve_for_delivery(card, day).dsos[dso]
+    assert billed.tiers[TIER_T1].fixed_per_year == pytest.approx(20.0 * VAT)
+    assert billed.tiers[TIER_T2].proportional == pytest.approx(0.01 * VAT)
+    assert billed.metering_per_year == pytest.approx(19.0 * VAT)
+    assert billed.transport == printed.transport
+
+
+async def test_the_sheet_a_january_card_is_billed_on_is_read_all_year() -> None:
+    """An entry in June has a June card in hand and January's to bill. The
+    comparison only reads the sheet for a card billed on it."""
+    january = _january_2027()
+    assert network_sheet.reads_network_sheet(_parse(NOVEMBER), 2027)
+    assert not network_sheet.takes_network_sheet(_parse(NOVEMBER), 2027)
+    # An earlier contract of the year, left on 1 March.
+    cards = MonthCardCache()
+    key = cards._key("belvus", "belvus_flex_online", REGION_FLANDERS, "2027-02")
+    cards._rows[key] = MonthCard(january, "supplier", datetime(2027, 3, 1, tzinfo=UTC))
+    left = {
+        CONF_SUPPLIER: "belvus",
+        CONF_CONTRACT: "belvus_flex_online",
+        CONF_REGION: REGION_FLANDERS,
+        CONF_DSO: "fluvius_antwerpen",
+    }
+    data = record_switch(left, date(2027, 3, 1))
+    assert PeriodBilling(cards).sheet_cards(data, date(2027, 6, 1)) == [
+        (january, "fluvius_antwerpen")
+    ]
+    household = Household(dso="fluvius_antwerpen", caliber="q10", annual_kwh=17_000.0)
+    asked: Any = network_sheet.ensure_network_sheet
+    for card, reads in ((_parse(NOVEMBER), 0), (january, 1)):
+        quote = await quote_contract(
+            AsyncMock(),
+            replace(belvus.EXTRACTOR, fetch_index=None),
+            "belvus_flex_online",
+            REGION_FLANDERS,
+            household,
+            "2027-01",
+            IndexCache(),
+            use_archive=False,
+            card=card,
+        )
+        assert quote.annual_cost is not None
+        assert asked.await_count == reads
 
 
 def test_card_of_another_product_is_refused() -> None:

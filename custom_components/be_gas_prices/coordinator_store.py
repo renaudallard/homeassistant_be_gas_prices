@@ -47,7 +47,7 @@ from .const import CONF_BILL_ENTITY, CONF_DSO, CONF_STATION, DOMAIN
 from .contract_periods import PeriodBilling, parse_date
 from .daily_ranking import DailyRanking
 from .month_cards import MonthCardCache
-from .network_sheet import held_network, takes_network_sheet
+from .network_sheet import held_network, reads_network_sheet
 from .providers._parse import finite_number
 from .providers._resolve import LAW_FIGURES, tier_for
 from .providers.base import IndexTable, SupplierExtractor, SupplierSnapshot
@@ -343,13 +343,13 @@ class _StoreMixin:
         await self._save_persistent()
 
     def _sheet_dsos(self, today: date) -> list[str]:
-        """The DSO of each contract of the year whose card takes its network
-        off that DSO's sheet this year (``takes_network_sheet``): the
+        """The DSO of each contract of the year with a card that takes its
+        network off that DSO's sheet this year (``reads_network_sheet``): the
         entry's own and the earlier ones recorded at a switch."""
         cards = self._periods.sheet_cards(self._data, today)
         if self._snapshot is not None:
             cards.insert(0, (self._snapshot, str(self._data.get(CONF_DSO, ""))))
-        return [dso for card, dso in cards if takes_network_sheet(card, today.year)]
+        return [dso for card, dso in cards if reads_network_sheet(card, today.year)]
 
     def _network_sheets_held(self, today: date) -> list[Any]:
         """What the network sheets held give each month of the year so far,

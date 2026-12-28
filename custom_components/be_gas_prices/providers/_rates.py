@@ -86,6 +86,10 @@ class Contract:
     # alone. The ranking leaves it out there, and with it the best saving;
     # it can still be chosen, quoted on its own and priced.
     unranked: frozenset[str] = frozenset()
+    # Some of its cards may reprint the network table of the year before
+    # their own, and are billed off the DSO's sheet of the month's year
+    # instead (network_sheet.py): Belvus's of January to April.
+    earlier_network_cards: bool = False
 
     def withdrawn_in(self, region: str | None) -> date | None:
         """The first day the supplier no longer sold this product in

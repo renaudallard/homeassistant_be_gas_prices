@@ -167,8 +167,9 @@ class SupplierSnapshot:
     # What a contract signed on this card that is left early owes of its
     # yearly fee at least; None on a card billing it by the day.
     minimum_fee: MinimumFee | None = None
-    # A custom entry's network taken off its DSO's tariff sheet of each
-    # delivery year rather than the figures typed (network_sheet.py).
+    # The network taken off the DSO's tariff sheet of each delivery year
+    # rather than the figures of the card (network_sheet.py): a custom
+    # entry's typed ones, or a table that may be the year before's.
     network_from_sheet: bool = False
 
 
