@@ -264,8 +264,8 @@ class _InputsMixin:
             # Nothing to fetch: the typed card is every month's.
             return
         use_archive = bool(self._data.get(CONF_CARD_ARCHIVE, DEFAULT_CARD_ARCHIVE))
-        # One fill reads a page or card once for all its months: Bolt's
-        # variable months each walk down the same versions of its card.
+        # One fill reads a page or card once for all its months: several of
+        # Bolt's variable months can be on one version of its card.
         with memoise_text_fetches({}):
             for month in months:
                 # The cache answers a held month at once, and asks again for

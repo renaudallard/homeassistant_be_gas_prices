@@ -735,14 +735,7 @@ def test_a_cdn_link_is_the_newest_of_its_region_and_dated_by_a_real_day() -> Non
 
 
 async def test_a_month_of_files_boltenergie_reads_there_whatever_the_listing() -> None:
-    """The listing names no version any more: the walk starts at the last
-    one filed there, and the fixed month is read by its name."""
-    snap, titles, layout = await _variable_month(
-        {14: _VAR_14, 13: _VAR_13}, date(2026, 9, 1), _LISTING_202612
-    )
-    assert snap is not None and snap.publication_label == "2026-09"
-    assert [c.args[1] for c in titles.call_args_list] == [_VAR_URL.format(14), _VAR_URL.format(13)]
-    assert layout.call_args.args[1] == _VAR_URL.format(13)
+    """The listing names no month any more: the fixed card is read by its name."""
     with (
         patch.object(
             bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202612))
@@ -923,26 +916,20 @@ async def test_a_variable_card_of_the_month_before_settles_no_day_of_a_running_m
     ("titled", "source"),
     [
         (_VAR_13, f"{_CDN}bolt_res_ng_fr_vlg_20260901.pdf"),
-        # Not in force in the month: the old host's walk answers.
+        # Not in force in the month: the old host's version answers.
         (_VAR_14, _VAR_URL.format(13)),
     ],
 )
-async def test_a_variable_month_the_listing_moved_asks_the_cdn_then_the_walk(
+async def test_a_variable_month_the_listing_moved_asks_the_cdn_then_the_versions(
     titled: str, source: str
 ) -> None:
     cdn = f"{_CDN}bolt_res_ng_fr_vlg_20260901.pdf"
-    walk = _versions({14: _VAR_14, 13: _VAR_13})
-
-    async def titles(session: object, url: str, **kw: object) -> str:
-        if url == cdn:
-            return fixture_text("bolt", titled, "plain")
-        return str(await walk(session, url, **kw))
-
+    titles = AsyncMock(return_value=fixture_text("bolt", titled, "plain"))
     layout = AsyncMock(return_value=_card(_VAR_13))
     with (
         patch.object(bolt, "_FILES_LAST_MONTH", date(2026, 9, 1)),
         patch.object(bolt, "fetch_text", AsyncMock(return_value=f'<a href="{cdn}">')),
-        patch.object(bolt, "fetch_pdf_text", AsyncMock(side_effect=titles)),
+        patch.object(bolt, "fetch_pdf_text", titles),
         patch.object(bolt, "fetch_pdf_text_layout", layout),
     ):
         month = await bolt.fetch_for_month(
@@ -1312,220 +1299,132 @@ async def test_probe_heads_the_linked_variable_card() -> None:
     )
 
 
-def _versions(served: dict[int, str | Exception]) -> AsyncMock:
-    """fetch_pdf_text serving each version's card read by pypdf, or raising."""
+async def _variable_card(
+    ask: date,
+    contract: str = "bolt_variable",
+    region: str = REGION_WALLONIA,
+    failing: str | None = None,
+) -> tuple[SupplierSnapshot | None, list[str]]:
+    """The card of ``ask``, a month where it is a 1st and a day otherwise,
+    and the addresses read for it, each failing with ``failing``."""
+    asked: list[str] = []
 
-    async def fetch(_session: object, url: str, **_kw: object) -> str:
-        for version, card in served.items():
-            if url == _VAR_URL.format(version):
-                if isinstance(card, Exception):
-                    raise card
-                return fixture_text("bolt", card, "plain")
-        raise ExtractorError(f"HTTP 404 fetching {url}")
+    async def layout(_session: object, url: str, **_kw: object) -> str:
+        asked.append(url)
+        if failing is not None:
+            raise ExtractorError(failing.format(url))
+        # The products of a version differ by their name and fee alone.
+        name = url.rsplit("/", 1)[1].replace("plenty", "bolt")
+        return _card(name).replace("Bolt Variable", bolt._CONTRACTS_BY_ID[contract].heading)
 
-    return AsyncMock(side_effect=fetch)
-
-
-async def _variable_month(
-    served: dict[int, str | Exception], year_month: date, listing: str = _LISTING_202610
-) -> tuple[SupplierSnapshot | None, AsyncMock, AsyncMock]:
-    titles = _versions(served)
-    layout = AsyncMock(side_effect=lambda _s, url, **_kw: _card(url.rsplit("/", 1)[1]))
+    read = bolt.fetch_for_month if ask.day == 1 else bolt.fetch_on_day
     with (
-        patch.object(bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", listing))),
-        patch.object(bolt, "fetch_pdf_text", titles),
-        patch.object(bolt, "fetch_pdf_text_layout", layout),
+        patch.object(bolt, "fetch_text", AsyncMock(side_effect=AssertionError("no listing"))),
+        patch.object(bolt, "fetch_pdf_text_layout", AsyncMock(side_effect=layout)),
     ):
-        snap = await bolt.fetch_for_month(AsyncMock(), "bolt_variable", REGION_WALLONIA, year_month)
-    return snap, titles, layout
+        return await read(AsyncMock(), contract, region, ask), asked
 
 
-async def test_past_month_is_the_newest_version_titled_for_it_or_before() -> None:
-    snap, titles, layout = await _variable_month(
-        {14: _VAR_14, 13: _VAR_13, 12: _VAR_12}, date(2026, 9, 1)
-    )
-    assert snap is not None
-    assert snap.publication_label == "2026-09"
-    # September's "Prix mensuel 6,18" at "Simple 45,91 €/MWh TTF *1,049 + 10,10".
-    assert _indexed(snap).price == pytest.approx(0.0618)
-    assert _indexed(snap).at(45.91) == pytest.approx(0.0618, abs=0.00005)
-    assert [c.args[1] for c in titles.call_args_list] == [_VAR_URL.format(14), _VAR_URL.format(13)]
-    assert layout.call_args.args[1] == _VAR_URL.format(13)
-
-
-async def test_a_month_without_a_card_of_its_own_takes_the_one_before() -> None:
-    """No card is titled July 2026: the June one was in force. A number Bolt
-    did not publish is passed over."""
-    snap, titles, layout = await _variable_month({14: _VAR_14, 12: _VAR_12}, date(2026, 7, 1))
-    assert snap is not None
-    assert snap.publication_label == "2026-06"
-    assert _indexed(snap).formula == "TTF * 1,09 + 10,90"
-    assert [c.args[1] for c in titles.call_args_list] == [
-        _VAR_URL.format(14),
-        _VAR_URL.format(13),
-        _VAR_URL.format(12),
-    ]
-    assert layout.call_args.args[1] == _VAR_URL.format(12)
+_FORMULAS = {
+    11: "TTF * 1,0302 + 9,013",
+    12: "TTF * 1,09 + 10,90",
+    13: "TTF *1,049 + 10,10",
+    14: "TTF *1,049 + 10,10",
+}
 
 
 @pytest.mark.parametrize(
-    ("day", "version", "formula"),
+    ("ask", "version"),
     [
-        (date(2026, 6, 2), 11, "TTF * 1,0302 + 9,013"),
-        (date(2026, 6, 10), 11, "TTF * 1,0302 + 9,013"),
-        (date(2026, 6, 21), 11, "TTF * 1,0302 + 9,013"),
-        (date(2026, 6, 22), 12, "TTF * 1,09 + 10,90"),
-        (date(2026, 6, 30), 12, "TTF * 1,09 + 10,90"),
+        # Titled June 2026 today, listed from February 2025.
+        (date(2025, 2, 1), 11),
+        (date(2025, 12, 1), 11),
+        (date(2026, 5, 1), 11),
+        (date(2025, 2, 16), 11),
+        (date(2026, 4, 22), 11),
+        # Two were in force in June: the month's is the second.
+        (date(2026, 6, 2), 11),
+        (date(2026, 6, 21), 11),
+        (date(2026, 6, 22), 12),
+        (date(2026, 6, 1), 12),
+        (date(2026, 7, 1), 12),
+        (date(2026, 7, 31), 12),
+        # Titled September, listed in August.
+        (date(2026, 8, 1), 13),
+        (date(2026, 8, 9), 13),
+        (date(2026, 9, 1), 13),
+        # Titled December.
+        (date(2026, 10, 1), 14),
+        (date(2026, 11, 20), 14),
     ],
 )
-async def test_a_signing_day_takes_the_version_uploaded_by_then(
-    day: date, version: int, formula: str
+async def test_a_past_day_takes_the_version_in_force_whatever_its_title(
+    ask: date, version: int
 ) -> None:
-    """Bolt issued two versions titled June 2026, version 11 on the 4th and
-    version 12 on the 22nd: a contract signed on the 10th was on version
-    11, one signed on the 25th on version 12, and one signed before the
-    first upload on the first."""
-    uploaded = {
-        _VAR_URL.format(12): "Mon, 22 Jun 2026 09:37:12 GMT",
-        _VAR_URL.format(11): "Thu, 04 Jun 2026 07:50:42 GMT",
-    }
-    # Bolt still serves version 10, of the older template, whose title is not
-    # read: it ends the walk below June's versions.
-    titles = _versions({14: _VAR_14, 13: _VAR_13, 12: _VAR_12, 11: _VAR_11, 10: _FIX_202609})
-    layout = AsyncMock(side_effect=lambda _s, url, **_kw: _card(url.rsplit("/", 1)[1]))
-    with (
-        patch.object(
-            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202610))
-        ),
-        patch.object(bolt, "fetch_pdf_text", titles),
-        patch.object(bolt, "fetch_pdf_text_layout", layout),
-        patch.object(bolt, "head_or_raise", AsyncMock(side_effect=lambda _s, url: uploaded[url])),
-    ):
-        snap = await bolt.fetch_on_day(AsyncMock(), "bolt_variable", REGION_WALLONIA, day)
+    """Bolt moves the title of a version on with the months, so a contract
+    signed in March 2026 found no card at all and one signed in August 2026
+    was billed on June's formula."""
+    snap, asked = await _variable_card(ask)
     assert snap is not None
-    assert _indexed(snap).formula == formula
-    assert layout.call_args.args[1] == _VAR_URL.format(version)
+    assert asked == [_VAR_URL.format(version)]
+    assert _indexed(snap).formula == _FORMULAS[version]
+    assert snap.publication_label == f"{ask:%Y-%m}"
+    assert snap.valid_until is None
 
 
-@pytest.mark.parametrize("day", [date(2026, 6, 25), date(2026, 8, 20)])
-async def test_a_flemish_signing_day_on_a_card_without_its_network_has_none(day: date) -> None:
-    """Version 12, June's second, prints no Flemish network, so it does not
-    parse in Flanders: a day signed on it has no card of its own, as a month
-    has, and is not asked again every hour for good."""
-    uploaded = {
-        _VAR_URL.format(12): "Mon, 22 Jun 2026 09:37:12 GMT",
-        _VAR_URL.format(11): "Thu, 04 Jun 2026 07:50:42 GMT",
-    }
-    titles = _versions({14: _VAR_14, 13: _VAR_13, 12: _VAR_12, 11: _VAR_11, 10: _FIX_202609})
-    layout = AsyncMock(side_effect=lambda _s, url, **_kw: _card(url.rsplit("/", 1)[1]))
-    with (
-        patch.object(
-            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202610))
-        ),
-        patch.object(bolt, "fetch_pdf_text", titles),
-        patch.object(bolt, "fetch_pdf_text_layout", layout),
-        patch.object(bolt, "head_or_raise", AsyncMock(side_effect=lambda _s, url: uploaded[url])),
-    ):
-        flanders = await bolt.fetch_on_day(AsyncMock(), "bolt_variable", REGION_FLANDERS, day)
-        wallonia = await bolt.fetch_on_day(AsyncMock(), "bolt_variable", REGION_WALLONIA, day)
-    assert flanders is None
-    assert wallonia is not None and _indexed(wallonia).formula == "TTF * 1,09 + 10,90"
+async def test_plenty_had_no_version_12() -> None:
+    snap, asked = await _variable_card(date(2026, 7, 1), "bolt_plenty_variable")
+    assert snap is not None
+    assert asked == [_VAR_URL.format(11).replace("/bolt_", "/plenty_")]
+    assert _indexed(snap).formula == _FORMULAS[11]
 
 
-async def test_a_signing_day_in_a_month_of_one_version_reads_it_unheaded() -> None:
-    """September 2026 has one version: it is read, and no upload date is
-    asked for."""
-    titles = _versions({14: _VAR_14, 13: _VAR_13, 12: _VAR_12})
-    layout = AsyncMock(side_effect=lambda _s, url, **_kw: _card(url.rsplit("/", 1)[1]))
-    head = AsyncMock()
-    with (
-        patch.object(
-            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202610))
-        ),
-        patch.object(bolt, "fetch_pdf_text", titles),
-        patch.object(bolt, "fetch_pdf_text_layout", layout),
-        patch.object(bolt, "head_or_raise", head),
-    ):
-        snap = await bolt.fetch_on_day(
-            AsyncMock(), "bolt_variable", REGION_WALLONIA, date(2026, 9, 9)
-        )
-        july = await bolt.fetch_on_day(
-            AsyncMock(), "bolt_variable", REGION_WALLONIA, date(2026, 7, 9)
-        )
-    assert snap is not None and snap.publication_label == "2026-09"
-    assert july is not None and july.publication_label == "2026-06"
-    head.assert_not_called()
+async def test_a_version_retitled_the_year_after_gives_its_energy_leg_alone() -> None:
+    """Version 11 as served prints 2026's network, which no month of 2025
+    is billed on; a contract signed then is billed its formula and fee."""
+    signed, _ = await _variable_card(date(2025, 8, 7))
+    assert signed is not None and signed.dsos == {}
+    assert _indexed(signed).yearly_fixed_fee == pytest.approx(10.99 * 12)
+    january, _ = await _variable_card(date(2026, 1, 1))
+    assert january is not None and DSO_ORES in january.dsos
 
 
-async def test_a_version_that_does_not_read_is_no_month_before_it() -> None:
-    """Version 12, June's, served as a web page: the month is not taken
-    off version 11, which would be kept for good, but has no answer and
-    is asked again; a number Bolt did not publish is still passed over."""
-    page = ExtractorError(f"expected a PDF at {_VAR_URL.format(12)}, got a web page")
-    snap, titles, layout = await _variable_month(
-        {14: _VAR_14, 12: page, 11: _VAR_11}, date(2026, 7, 1)
-    )
-    assert snap is None
-    assert [c.args[1] for c in titles.call_args_list] == [
-        _VAR_URL.format(14),
-        _VAR_URL.format(13),
-        _VAR_URL.format(12),
-    ]
-    layout.assert_not_called()
+async def test_no_version_is_known_before_february_2025() -> None:
+    """Version 10, of January 2025, is of the older template."""
+    assert await _variable_card(date(2025, 1, 1)) == (None, [])
+    assert await _variable_card(date(2025, 1, 31)) == (None, [])
+
+
+@pytest.mark.parametrize(
+    ("ask", "version"), [(date(2026, 6, 25), 12), (date(2026, 7, 1), 12), (date(2026, 8, 20), 13)]
+)
+async def test_version_12_prints_no_flemish_network(ask: date, version: int) -> None:
+    """It does not parse in Flanders: a day signed on it has no card of its
+    own, as a month has, and is not asked again every hour for good."""
+    snap, asked = await _variable_card(ask, region=REGION_FLANDERS)
+    assert (snap is None) is (version == 12)
+    assert asked == [_VAR_URL.format(version)]
+
+
+async def test_a_version_no_longer_served_is_no_month_of_another() -> None:
+    """A month whose card is gone has none and is asked again a day later;
+    another version's formula would be kept for good."""
+    for failing in ("HTTP 404 fetching {}", "expected a PDF at {}, got a web page"):
+        snap, asked = await _variable_card(date(2026, 9, 1), failing=failing)
+        assert snap is None
+        assert asked == [_VAR_URL.format(13)]
 
 
 async def test_a_signing_day_with_a_version_served_as_a_page_raises() -> None:
-    """Of June's two versions, the 22nd's does not read: a day signed then
-    is not priced on version 11 but fails, so the month cache asks again at
-    the next tick and the services name the month as not read."""
-    page = ExtractorError(f"expected a PDF at {_VAR_URL.format(12)}, got a web page")
-    titles = _versions({14: _VAR_14, 13: _VAR_13, 12: page, 11: _VAR_11, 10: _FIX_202609})
-    with (
-        patch.object(
-            bolt, "fetch_text", AsyncMock(return_value=fixture_page("bolt", _LISTING_202610))
-        ),
-        patch.object(bolt, "fetch_pdf_text", titles),
-        patch.object(bolt, "fetch_pdf_text_layout", layout := AsyncMock()),
-        patch.object(bolt, "head_or_raise", AsyncMock()),
-        pytest.raises(ExtractorError, match="got a web page"),
-    ):
-        await bolt.fetch_on_day(AsyncMock(), "bolt_variable", REGION_WALLONIA, date(2026, 6, 25))
-    layout.assert_not_called()
+    """So the month cache asks again at the next tick and the services name
+    the month as not read."""
+    with pytest.raises(ExtractorError, match="got a web page"):
+        await _variable_card(date(2026, 6, 25), failing="expected a PDF at {}, got a web page")
 
 
-async def test_a_title_not_read_stops_the_walk() -> None:
-    snap, titles, layout = await _variable_month({14: _VAR_14, 13: _FIX_202609}, date(2026, 7, 1))
-    assert snap is None
-    assert titles.call_count == 2
-    layout.assert_not_called()
-
-
-async def test_the_walk_asks_no_more_versions_than_its_cap() -> None:
-    """A listing that links version 1000, as one someone else wrote could,
-    with every version answering 404: the walk asks the 36 from 1000 down,
-    not a thousand."""
-    listing = '<a href="https://files.boltenergie.be/pricelists/var/bolt_res_ng_fr_1000.pdf">'
-    titles = _versions({})
-    with (
-        patch.object(bolt, "fetch_text", AsyncMock(return_value=listing)),
-        patch.object(bolt, "fetch_pdf_text", titles),
-        patch.object(bolt, "fetch_pdf_text_layout", AsyncMock()) as layout,
-    ):
-        snap = await bolt.fetch_for_month(
-            AsyncMock(), "bolt_variable", REGION_WALLONIA, date(2026, 9, 1)
-        )
-    assert snap is None
-    assert [c.args[1] for c in titles.call_args_list] == [
-        _VAR_URL.format(version) for version in range(1000, 964, -1)
-    ]
-    layout.assert_not_called()
-
-
-async def test_the_walk_raises_on_a_transient_failure() -> None:
-    with pytest.raises(ExtractorError):
-        await _variable_month(
-            {14: ExtractorError("network error fetching x: TimeoutError")}, date(2026, 9, 1)
-        )
+async def test_a_version_failing_to_answer_raises() -> None:
+    with pytest.raises(ExtractorError, match="network error"):
+        await _variable_card(date(2026, 9, 1), failing="network error fetching {}: TimeoutError")
 
 
 def test_index_is_the_listing_series_for_the_months_that_are_over() -> None:

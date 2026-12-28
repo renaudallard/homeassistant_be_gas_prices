@@ -5362,7 +5362,7 @@ async def test_last_month_s_stand_in_is_as_old_as_the_end_of_that_month(
 async def test_the_months_of_one_fill_share_what_they_read(
     hass: HomeAssistant, fetch: AsyncMock
 ) -> None:
-    """Bolt's variable months each walk down the same versions of its card:
+    """Several of Bolt's variable months can be on one version of its card:
     one fill reads what its months share once."""
     memos: list[dict[str, str] | None] = []
 

@@ -269,10 +269,12 @@ this integration prices like any other.
 > a month can still move on the first two days of the next, so the month
 > just closed stays provisional until the 3rd. Bolt issues
 > a new variable card on no fixed schedule and a contract keeps the card it
-> was signed on, so a month with no card of its own takes the one in force
-> then. Bolt's first card for January 2027 is for Flanders alone: an entry in
-> a region it prints no card for keeps the last one read, 2026's network
-> tariffs included, and the `extractor_card_missing` Repairs card says so.
+> was signed on: one signed since February 2025 is priced on the card in
+> force that day, except in Flanders from 22 June to 31 July 2026, when the
+> card of all but the Plenty contracts leaves its network tariffs out. Bolt's
+> first card for January 2027 is for Flanders alone: an entry in a region it
+> prints no card for keeps the last one read, 2026's network tariffs
+> included, and the `extractor_card_missing` Repairs card says so.
 
 **Not supported, and why:**
 

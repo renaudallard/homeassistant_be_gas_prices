@@ -69,9 +69,9 @@ SNAPSHOT_STALE_AGE = timedelta(days=7)
 SNAPSHOT_STALE_AFTER_VALIDITY = timedelta(days=7)
 # What the card fetch of one tick may take. The slowest path measured on a
 # Raspberry Pi 4 under load is Bolt's: its current card in 38 s, and a
-# month's card, which walks back through the versions of a variable card,
-# in up to 54 s more. Twice that, so a slow day still finishes, while a
-# supplier that never finishes answering cannot hold the tick for good.
+# month's card in as long again. Over twice that, so a slow day still
+# finishes, while a supplier that never finishes answering cannot hold the
+# tick for good.
 CARD_FETCH_BUDGET_S = 180
 # The card archive is asked back this many months for a card to stand in.
 _ARCHIVE_MONTHS_BACK = 12

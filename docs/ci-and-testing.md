@@ -242,7 +242,7 @@ integration uses and checks:
   variable cards) applies until the supplier replaces it, so it is never
   late. Its regulated figures are compared with the cards of the run's
   month once a dated card of its month would be stale (`_figure_month`): in
-  a month Bolt does not reissue it, as in July and August 2026 on the June
+  a month Bolt does not retitle it, as in July 2026 on the June
   card, it was alone under its own month and nothing was compared. In the
   first five days it stays with the cards of the month before, and a card
   labelled for a month to come stays there. Replayed on 20 July and 20
@@ -801,9 +801,8 @@ code block no line of it can close: its CRs go and every line starts with
 
 `--backfill N` also mirrors the N closed months before this one, at most
 `--keep-months`, from every supplier archive, for months not held yet. Each
-card is filed under the month it names, as a live row is, since a card in
-force over several months (Bolt's variable ones) names the first and a
-replay refuses a row whose card names another month. A held month whose PDF
+card is filed under the month it names, as a live row is, since a replay
+refuses a row whose card names another month. A held month whose PDF
 the manifest does not record, an upload that failed after its row was
 pushed, is fetched again for its bytes alone and its row left as it was.
 A month held only as a copy of an earlier month's card (`copied_row`) is

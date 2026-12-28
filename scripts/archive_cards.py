@@ -390,8 +390,8 @@ class _Cards(StoredTexts):
         that failed after the row was pushed. Nothing is missing where this
         run keeps no PDFs at all. Bytes only pending count as missing: no row
         of this run may name them, and unnamed they go under the month of the
-        run. Bolt's were: asked for a later month, its archive answers the
-        card of a month held already, which leaves that card's bytes pending."""
+        run. Bolt's were: asked for a later month, its archive answered the
+        card of a month held already, which left that card's bytes pending."""
         if row is None or self.pdf_dir is None:
             return []
         return [
@@ -487,11 +487,11 @@ def _seen_in_force(snapshot: SupplierSnapshot, seen_on: date) -> str | None:
     an earlier month, else None.
 
     Such a card is in force until another replaces it: Bolt left its variable
-    card of June 2026 current, still titled June, through July and August. A
-    month like those would hold no row, and once the card is replaced no
-    supplier serves it (Bolt's own archive stops at December 2026), so the
-    live card is filed under the month it was seen in as well, until a card
-    naming that month comes.
+    card of June 2026 current, still titled June, through July. A month like
+    that would hold no row, and once the card is replaced no supplier serves
+    it (Bolt's own archive stops at December 2026), so the live card is filed
+    under the month it was seen in as well, until a card naming that month
+    comes.
     """
     if snapshot.valid_until is not None:
         return None
@@ -511,9 +511,9 @@ def _another_card(read: Iterable[dict[str, str]], sources: Iterable[dict[str, st
 
     Such a card was current in the month, which is then not the earlier
     card's alone. A row of it filed for being seen in force
-    (:func:`_seen_in_force`) would bill the month on that card, as July and
-    August 2026 would have been billed on Bolt's version 11 in Flanders while
-    version 12, which does not read there, was in force. It would also take
+    (:func:`_seen_in_force`) would bill the month on that card, as July 2026
+    would have been billed on Bolt's version 11 in Flanders while version 12,
+    which does not read there, was in force. It would also take
     the unreadable card out of unparsed.json, which drops an entry whose
     month has a row. So no such row is written, and one held goes.
     """
@@ -1833,10 +1833,9 @@ async def archive(
                             refused[key] = read
                         continue
                     # Filed under the month the card names, as a live row
-                    # is: a card in force over several months (Bolt's
-                    # variable ones) names the first, and a replay refuses
-                    # a row whose card names another month than its file
-                    # but for a live card seen in force in that month.
+                    # is: a replay refuses a row whose card names another
+                    # month than its file but for a live card seen in force
+                    # in that month.
                     named = _card_month(past, today)
                     path = out / ROWS / ex.id / contract / region / f"{named}.json"
                     if named < cutoff or (path.exists() and not copied_row(_read_row(path), named)):

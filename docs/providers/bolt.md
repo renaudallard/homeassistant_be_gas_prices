@@ -39,8 +39,8 @@ The cards say gas is supplied only with Bolt's electricity contract
   A month that is over comes from the card archive, which
   files the current variable card under the month its title names and under
   the month it was seen in when that is later, unless a card titled for that
-  month is held there: June 2026's card, in force untitled through July and
-  August, would give those months their rows. A month in which a card that
+  month is held there: June 2026's card, in force untitled through July,
+  would give that month its row. A month in which a card that
   does not read was current too has no such row, whichever came first, so
   it is not billed on the card before it.
 - Fixed cards: `https://files.boltenergie.be/pricelists/fix/<fix|plenty_fix>_res_ng_fr_<YYYYMM>.pdf`,
@@ -287,7 +287,7 @@ and `wal` and `bru`, answered 403.
   Engie and Mega September cards print 12,59, and has no row above 160 m3/h
   (970,41 on those two cards).
 - Version 12 of Bolt Variable and Variable Online (22 June 2026, in force
-  until September, unchanged on 2026-10-08) has no Flanders rows and prints
+  through July, unchanged on 2026-10-08) has no Flanders rows and prints
   "Prix mensuel 5,16" at "Simple 38,50 €/MWh TTF * 1,09 + 10,90", which is
   5,60: 5,16 is version 11's formula (TTF * 1,0302 + 9,013) at the same TTF,
   in all four editions (FR, NL, Bolt, Online). The formula, the one thing
@@ -334,9 +334,8 @@ and `wal` and `bru`, answered 403.
   for those months where it is known (FPS Finance's tariff lists 2024 too). The Walloon and Brussels cards of 2024 checked (June
   and December) read the same way; the Flemish ones name the Fluvius areas
   before the merger and are refused. The variable cards of that layout
-  (version 10, titled January 2025) are refused: their network table is
-  2025's, which the months they stayed in force into 2026 would be billed
-  on.
+  (version 10, titled January 2025) are refused: version 11 followed in
+  February 2025, so only a contract signed before then was on one.
 - March 2026 has two fixed cards each: `fix_res_ng_fr_202603.pdf` for
   "01/03/2026-13/03/2026" (4,57 c€/kWh) and `fix_res_ng_fr_202603_2.pdf` for
   "14/03/2026 - 31/03/2026" (6,42), and Plenty Fixe's the same. The month is
@@ -353,63 +352,44 @@ and `wal` and `bru`, answered 403.
 - Variable cards are addressed by version, and the old versions stay served. On
   2026-10-07 the French ones were:
 
-  | Version | Title | Formula (EUR/MWh) | Read here |
-  |---|---|---|---|
-  | 10 | Janvier 2025 | TTF * 1,0302 + 9,013 | no, the older two-page template |
-  | 11 | Juin 2026 | TTF * 1,0302 + 9,013 | yes |
-  | 12 | Juin 2026, Bolt Variable and Variable Online only | TTF * 1,09 + 10,90 | Wallonia and Brussels; the Flanders rows and levy column are missing from the card |
-  | 13 | Septembre 2026 | TTF *1,049 + 10,10 | yes |
-  | 14 | Octobre 2026 | TTF *1,049 + 10,10 | yes |
+  | Version | In force from | Titled now | Formula (EUR/MWh) | Read here |
+  |---|---|---|---|---|
+  | 10 | January 2025 or before | Janvier 2025 | TTF * 1,0302 + 9,013 | no, the older two-page template |
+  | 11 | 1 February 2025 | Juin 2026 | TTF * 1,0302 + 9,013 | yes |
+  | 12 | 22 June 2026, Bolt Variable and Variable Online only | Juin 2026 | TTF * 1,09 + 10,90 | Wallonia and Brussels; the Flanders rows and levy column are missing from the card |
+  | 13 | 1 August 2026 | Septembre 2026 | TTF *1,049 + 10,10 | yes |
+  | 14 | 1 October 2026 | Décembre 2026 | TTF *1,049 + 10,10 | yes |
 
-  Plenty and Plenty Online have no version 12 (404). No card is titled July
-  or August 2026.
-- `fetch_for_month` for a variable contract takes the newest version whose
-  title names the month or an earlier one, which is the card in force at the
-  end of that month. It walks down from the version the listing links on
-  files.boltenergie.be, or from version 14 (`_FILES_LAST_VERSION`), the
-  last one filed there, for a listing that links none there, 36
-  versions at most (`_MAX_VERSIONS`, three years at one a month), reading
-  titles with pypdf (about 9 s a card on a Raspberry Pi, against 40
-  to 45 s for the layout reader), passes over a number that answers 404 or
-  410, and stops at a title it does not read. Any other failure to download
-  a version, a web page served in its place included, ends the walk rather
-  than taking an older version for good: the month has no card for now and
-  is asked again a day later, and a signing day served a page raises
-  (`day_card`), so it is asked again at the next tick and named not read;
-  a transient failure raises. A signing day whose version does not parse
-  has no card of its own: version 12 prints no Flemish network, and the
-  days from 22 June 2026 in Flanders are the month's. Only the chosen card
-  is read
-  with the layout reader; when it does not parse, the month has no card. The
-  month cache keeps a closed month's card, so the walk runs once for a month
-  that has one. A month with none is asked again the next day, and one fill
-  of the month cache reads each version once for all its months.
-- The card archive's backfill files such a card under the month its title
-  names, so asking July 2026 for Plenty Variable gives a June row. A replay
-  walks again on the texts the backfill recorded; a number that answered 404
-  left none, so a Plenty row whose walk passed version 12 is kept as it was
-  and reported as not replayable.
-- Two versions can name one month: version 11 (uploaded 4 June 2026,
-  "TTF * 1,0302 + 9,013") and version 12 (22 June, "TTF * 1,09 + 10,90")
-  are both titled June 2026. The month's card is the newest, version 12;
-  `fetch_on_day` gives the version uploaded by the day a household signed, or
-  its supply started, in Belgium (its Last-Modified), the earliest where
-  every one came later: version 11 from 1 to 21 June. In Flanders, where
-  version 12 is not read, June to August fall back like any other month
-  without a card, and the household can type its factor and base instead.
-- Bolt retitles a version in place. `bolt_res_ng_fr_14.pdf` was titled
-  "Octobre 2026" when the card archive read it in October and "Novembre
-  2026" from November on, with the same formula, fee, tables and printed
-  price: only the title changed. The walk reads the title served
-  today, so asked for October 2026 now it passes over version 14 and gives
-  version 13, where the archive's October row is version 14. Those two
-  print the same formula and fee, so nothing is billed differently. A
-  version that changed its terms in one month and was retitled the next
-  would price a signing of the first month on the version before it, and
-  nothing Bolt serves tells the two cases apart. The card archive's row of
-  the month, which an entry reading the archive asks first, is the version
-  that was in force. The card of a day a contract was signed, or its supply
-  started, is asked of Bolt alone, so 20 November 2026 takes version 13.
+- A title does not tell when a version began: Bolt moved it on in place with
+  each month the version stayed listed (version 14 was titled "Octobre 2026"
+  in October and "Novembre 2026" from November on, everything else
+  unchanged), and a file's Last-Modified is the day of its last retitling.
+  So the days are a table, `_VERSIONS`. Version 11 is the one Bolt's price
+  lists linked on the Wayback Machine on 16 February, 14 May, 7 August and 7
+  December 2025 and on 7 March and 22 April 2026; its copies of March and May
+  2026 and version 10 print one formula and one fee per product, so the
+  formula is taken as unchanged through 2025. Version 12 was uploaded on 22
+  June 2026 and never retitled. The list of 9 August 2026 links version 13.
+  The days of 1 February 2025 and 1 August 2026 are the first of the month in
+  which the version is first seen.
+- `fetch_for_month` for a variable contract takes the version in force on the
+  month's last day, and `fetch_on_day` the one in force on the day a household
+  signed, or its supply started: version 11 up to 21 June 2026 and version 12
+  from the 22nd to 31 July, which Plenty and Plenty Online never had (404),
+  staying on version 11. One card is read, about 40 s on a Raspberry Pi. It
+  is labelled with the month asked, not with its title.
+- The version of a 2025 day is served with 2026's network table, so it gives
+  its energy leg alone, with no DSO row, as an older Flemish card does (see
+  the [pricing model](../pricing-model.md)): a contract signed then is billed
+  its formula and fee, and the network of a 2025 month comes from another
+  card.
+- A version that is no longer served or does not parse is a month without a
+  card, asked again a day later, and never another version: version 12 prints
+  no Flemish network, so 22 June to 31 July 2026 fall back in Flanders like
+  any other month without a card, and the household can type its factor and
+  base instead. A web page served in a card's place raises for a signing day
+  (`day_card`), so it is asked again at the next tick and named not read; a
+  transient failure raises for both.
 
 ## Tests
 
@@ -437,14 +417,15 @@ pays pdfplumber's 45 s on a Raspberry Pi):
   own products on the Flemish one; `fetch` on the CDN card; the newest link
   of the region taken, one dated after a given day left out and a name with
   no real day passed over; a month of files.boltenergie.be read there, the
-  walk starting at version 14. Past `_FILES_LAST_MONTH`: a fixed card dated
+  fixed card by its name. Past `_FILES_LAST_MONTH`: a fixed card dated
   in the month is its card and that of a day from its date, not of a day
   before it nor of the month before, and the month's card is found linked
   beside the next one's; a variable card titled for the month is its card
   and that of its days from its date, not of the month before, and one
   dated in an earlier month stays in force. In the month the listing moved:
   the CDN's fixed card from its date and as the month's, the old host's
-  before it; a variable month on the CDN card in force, else on the walk.
+  before it; a variable month on the CDN card in force, else on the
+  version of the month.
 - A fixed card reissued within its month: `fetch` and `probe` on the highest
   reissue of the newest month, linked beside the first card or alone, a
   version with a number after it passed over, and March 2026 as a past
@@ -452,16 +433,12 @@ pays pdfplumber's 45 s on a Raspberry Pi):
 - Variable cards: the formula against the printed price, the four fees, the
   tables in each region, another product refused, no `valid_until`; a
   formula heading restated in c€/kWh or TVAC, or without its unit, refused.
-- The version walk: September takes version 13; July takes the June card,
-  version 12, passing over a missing number; a title not read stops the
-  walk; a transient failure raises, and a version served as a web page
-  gives a month no card and makes a signing day raise, rather than taking
-  the version below it, while a Flemish day on version 12, which does not
-  parse there, has none;
-  a listing linking version 1000 costs 36
-  downloads, not a thousand. A signing day in June takes version 11 up to
-  the 21st and version 12 from the 22nd (the real version 11); a month of
-  one version asks for no upload date.
+- The versions: each month and signing day from February 2025 to November
+  2026 on the version in force then, whatever its title (the real versions
+  11 to 14); Plenty on version 11 through July 2026; no DSO row on a 2025
+  day; none before February 2025; a version not served, or served as a web
+  page, giving a month no card and never another version's, and a page making
+  a signing day raise.
 - Version 12: refused in Flanders, read in Wallonia and Brussels off its
   two-column levy table.
 - January 2027's card of one region: price, fee, formula, network and levies
