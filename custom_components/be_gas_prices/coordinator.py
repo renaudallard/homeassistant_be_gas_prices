@@ -166,6 +166,9 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, _RefreshBase):
         self._snapshot: SupplierSnapshot | None = None
         self._fetched_at: datetime | None = None
         self._probe_key: str | None = None
+        # The probe key under which the card linked read as another region's,
+        # when, and what the reader said of it.
+        self._other_region: tuple[str, datetime, str] | None = None
         self._card_source = "live"
         # The card in hand stands in for the one of the month: restored from
         # the Store, the card archive's latest row, or a withdrawn contract's

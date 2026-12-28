@@ -41,6 +41,10 @@ cards (`issues.sync_issues`).
    archive that fails to answer fails the fetch, asked again next tick.
    With neither, the running month's card in hand is kept over the early
    one until the month ends.
+   A card linked for the region that reads as another region's
+   (`OtherRegionCardError`, Bolt's of January 2027) is a failed fetch as any,
+   but while the probe answers the key it was fetched under it is fetched
+   once a day, or on a press, and not on every tick (`_current_card`).
    The fetch has 180 s (`CARD_FETCH_BUDGET_S`, twice Bolt's slowest path
    measured on a Raspberry Pi 4); one that runs past it is given up like a
    network failure.

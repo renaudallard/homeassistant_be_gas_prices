@@ -127,6 +127,7 @@ from custom_components.be_gas_prices.providers.base import (
     CardNotReadableError,
     ExtractorError,
     MinimumFee,
+    OtherRegionCardError,
     SupplierSnapshot,
 )
 from custom_components.be_gas_prices.running_costs import Household
@@ -1190,6 +1191,82 @@ async def test_a_card_fetched_at_setup_is_kept_against_its_probe_key(
             async_fire_time_changed(hass)
             await hass.async_block_till_done()
     assert fetch.await_count == 1
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_another_region_s_card_is_fetched_once_a_day(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """Bolt links January 2027's card, for Flanders alone, in Wallonia too:
+    an entry there downloaded 1,7 MB and laid it out every hour, only to
+    find it was Flanders's again. It still counts as a failed fetch on each
+    tick, and a press, the next day and another key each fetch it anew."""
+    probe = AsyncMock(return_value="etag-1")
+    stub = replace(providers.EXTRACTORS["engie"], probe=probe)
+
+    async def hours(count: int) -> None:
+        for _ in range(count):
+            freezer.tick(timedelta(hours=1))
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done(wait_background_tasks=True)
+
+    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        entry = await _setup(hass)
+        coordinator = entry.runtime_data
+        issues, issue_id = ir.async_get(hass), f"extractor_card_missing_{entry.entry_id}"
+        held = fetch.return_value
+        message = "Engie: the card is for flanders, not wallonia"
+        fetch.side_effect = OtherRegionCardError(message)
+        probe.return_value = "etag-2"
+        fetch.reset_mock()
+        await hours(1)
+        assert issues.async_get_issue(DOMAIN, issue_id) is not None
+        await hours(23)
+        assert fetch.await_count == 1
+        assert coordinator.failures == 24
+        assert (coordinator.last_error, coordinator.card_missing) == (message, True)
+        assert issues.async_get_issue(DOMAIN, issue_id) is not None
+        await hours(1)
+        assert fetch.await_count == 2
+        await coordinator.async_force_refresh(wait=True)
+        assert fetch.await_count == 3
+        await hours(3)
+        assert fetch.await_count == 3
+        # The region's own card, put up under a new date.
+        probe.return_value = "etag-3"
+        fetch.side_effect = None
+        fetch.return_value = held
+        await hours(3)
+        assert fetch.await_count == 4
+    assert (coordinator.last_error, coordinator.card_missing) == ("", False)
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_the_region_s_own_card_under_the_same_date_is_found_the_next_day(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """A probe key is a Last-Modified, which two cards uploaded together
+    share: the region's own, linked later, does not wait for another date."""
+    stub = replace(providers.EXTRACTORS["engie"], probe=AsyncMock(return_value="etag-1"))
+    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        entry = await _setup(hass)
+        coordinator = entry.runtime_data
+        coordinator._probe_key = "etag-0"
+        own = fetch.return_value
+        fetch.side_effect = OtherRegionCardError("Engie: the card is for flanders, not wallonia")
+        fetch.reset_mock()
+        freezer.tick(timedelta(hours=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        fetch.side_effect = None
+        fetch.return_value = own
+        for _ in range(25):
+            freezer.tick(timedelta(hours=1))
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done(wait_background_tasks=True)
+    assert fetch.await_count == 2
+    assert not coordinator.card_missing
 
 
 @pytest.mark.freeze_time("2026-09-30 23:30:00+02:00")

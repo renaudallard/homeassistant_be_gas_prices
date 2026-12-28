@@ -53,6 +53,7 @@ from .providers.base import (
     CardNotListedError,
     CardNotReadableError,
     ExtractorError,
+    OtherRegionCardError,
     SupplierExtractor,
     SupplierSnapshot,
 )
@@ -105,6 +106,7 @@ class _CardMixin:
     _force_made: int
     _force_refresh: bool
     _just_read: bool
+    _other_region: tuple[str, datetime, str] | None
     _reread_last_card: bool
     _months: MonthCardCache
     _probe_key: str | None
@@ -188,6 +190,37 @@ class _CardMixin:
         age = self.snapshot_age()
         return age is None or age >= SNAPSHOT_TTL, key
 
+    async def _current_card(self, key: str | None, month: str) -> tuple[SupplierSnapshot, str]:
+        """``month``'s card (:func:`current_card`), fetched under the probe's
+        ``key``.
+
+        Where the one linked read as another region's, it still is while the
+        key stands, and fetching it on every tick would download it again:
+        the same answer is given for a day, but on a press. The next day it
+        is fetched anew, since a key is a date the region's own card can
+        carry too.
+        """
+        other = self._other_region
+        if other is not None and not self._force_refresh:
+            under, at, message = other
+            if key == under and dt_util.utcnow() - at < SNAPSHOT_TTL:
+                raise OtherRegionCardError(message)
+        self._other_region = None
+        try:
+            return await current_card(
+                self._session,
+                self.extractor,
+                self.contract,
+                self.region,
+                month,
+                use_archive=bool(self._data.get(CONF_CARD_ARCHIVE, DEFAULT_CARD_ARCHIVE)),
+            )
+        except OtherRegionCardError as err:
+            if key is not None:
+                self._other_region = (key, dt_util.utcnow(), str(err))
+            self._force_refresh = False
+            raise
+
     async def _refresh_snapshot(self) -> None:
         if self.extractor.id == SUPPLIER_CUSTOM:
             # The household's typed card: nothing to fetch, never stale.
@@ -235,14 +268,7 @@ class _CardMixin:
         month = f"{dt_util.now().date():%Y-%m}"
         try:
             async with asyncio.timeout(CARD_FETCH_BUDGET_S):
-                snapshot, source = await current_card(
-                    self._session,
-                    self.extractor,
-                    self.contract,
-                    self.region,
-                    month,
-                    use_archive=bool(self._data.get(CONF_CARD_ARCHIVE, DEFAULT_CARD_ARCHIVE)),
-                )
+                snapshot, source = await self._current_card(key, month)
         except CardNotReadableError as err:
             self.card_missing = False
             if self.card_read_by_ocr and self._snapshot is not None:
