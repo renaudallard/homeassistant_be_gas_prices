@@ -35,7 +35,7 @@ Module: `custom_components/be_gas_prices/providers/dots.py`. Tests:
 
 | Contract id | Label | Kind | Regions |
 |---|---|---|---|
-| `dots_connect_digital` | Dots Connect - Digital | variable | flanders |
+| `dots_connect_digital` | Dots Connect - Digital | indexed | flanders |
 
 - "Variabele prijzen gas voor residentiële klanten in het Vlaamse Gewest",
   open-ended ("Duurtijd contract = onbepaald").
@@ -136,4 +136,4 @@ row, the wrong cells dropping their tier, the Internal card refused, region and
 contract refusals, a lost price line, a price wrapped off the formula line,
 a price headed in €/kWh, in €/MWh or in no unit,
 the November 2026 card, `fetch` at the card's address, and the extractor
-having neither archive nor index.
+having its own index but no archive.

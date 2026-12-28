@@ -180,13 +180,15 @@ this integration prices like any other.
   to the start of the year's window from the meter's hourly statistics, so a
   monthly statistics graph of it shows the months before the install too.
   Each month's gas is priced on its bill and each day's share of the fixed
-  costs lands at midnight, as the sensor counts them. It runs once a refresh
-  has read the meter, the cost is known and the sensor has recorded its first
-  five minutes, and again when what the year is priced from changes (a
-  month's card, the index, the calorific values, the law's figures, the
-  settings or the volume tier) or the meter does. After an edit that moves
-  the start of the window it waits for the sensor's first five minutes on
-  the new one, so the history follows at the next refresh, within the hour.
+  costs lands at midnight, as the sensor counts them. The gas of the year's
+  last hour, which the recorder files after midnight, is in neither year's
+  cost. It runs once a refresh has read the meter, the cost is known and the
+  sensor has recorded its first five minutes, and again when what the year is
+  priced from changes (a month's card, the index, the calorific values, the
+  law's figures, the settings or the volume tier) or the meter does. After an
+  edit that moves the start of the window it waits for the sensor's first
+  five minutes on the new one, so the history follows at the next refresh,
+  within the hour.
   The past is written on what the year is priced from today, so where the
   sensor showed something else then, the difference shows once, in the hour
   after the last one written. A disabled cost sensor, or one the recorder

@@ -98,8 +98,8 @@ from .running_costs import Household, months_between
 
 _LOGGER = logging.getLogger(__name__)
 
-# The index values and the calorific values move monthly; once a day catches
-# a publication within a day.
+# The index values and the calorific values move monthly: twice and once a day
+# catch a publication soon enough.
 INDEX_TTL = timedelta(hours=12)
 CALORIFIC_TTL = timedelta(hours=24)
 
