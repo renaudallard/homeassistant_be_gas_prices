@@ -170,6 +170,18 @@ def _sheet_member(members: _Members, name: str) -> str:
     return target.lstrip("/") if target.startswith("/") else f"xl/{target}"
 
 
+def _text(item: ET.Element) -> str:
+    """The text of a shared or an inline string, its runs joined.
+
+    Only an element's own children are read, here and in :func:`rows`: a
+    workbook nests no row, cell or string in another of its kind, and a
+    search of every descendant does its work again at each level of a file
+    that does, 21 s for 761 zipped bytes.
+    """
+    paths = (_NS + "t", f"{_NS}r/{_NS}t")
+    return "".join(t.text or "" for path in paths for t in item.iterfind(path))
+
+
 def rows(
     payload: bytes,
     *,
@@ -195,10 +207,7 @@ def rows(
             except KeyError:
                 strings: list[str] = []
             else:
-                strings = [
-                    "".join(t.text or "" for t in si.iter(_NS + "t"))
-                    for si in shared.iter(_NS + "si")
-                ]
+                strings = [_text(si) for si in shared.iterfind(_NS + "si")]
             member = _FIRST_SHEET if sheet is None else _sheet_member(members, sheet)
             tree = ET.fromstring(members.read(member))
     except (NotImplementedError, RuntimeError) as err:
@@ -206,12 +215,13 @@ def rows(
         # method or zip version the module does not know.
         raise zipfile.BadZipFile(str(err)) from err
     out: list[dict[str, str]] = []
-    for row in tree.iter(_NS + "row"):
+    for row in tree.iterfind(f"{_NS}sheetData/{_NS}row"):
         cells: dict[str, str] = {}
-        for cell in row.iter(_NS + "c"):
+        for cell in row.iterfind(_NS + "c"):
             kind = cell.get("t")
             if kind == "inlineStr":
-                text = "".join(t.text or "" for t in cell.iter(_NS + "t"))
+                inline = cell.find(_NS + "is")
+                text = "" if inline is None else _text(inline)
             else:
                 value = cell.find(_NS + "v")
                 if value is None or value.text is None:

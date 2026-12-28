@@ -201,3 +201,51 @@ def test_a_member_is_held_to_a_cap_of_its_own() -> None:
     padded = _rewritten(_FLUVIUS, b" " * (xlsx.MAX_MEMBER_BYTES + 1))
     with pytest.raises(ValueError, match="a member of the workbook unpacks past the size cap"):
         xlsx.rows(padded, max_unpacked=4 * _CAP)
+
+
+_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+_ONE_CELL = '<sheetData><row><c r="A1" t="s"><v>0</v></c></row></sheetData>'
+
+
+def _sheet_of(data: str, strings: str = "") -> bytes:
+    """A workbook of one sheet holding ``data``, with shared ``strings``."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("xl/sharedStrings.xml", f'<sst xmlns="{_MAIN}">{strings}</sst>')
+        z.writestr(_SHEET, f'<worksheet xmlns="{_MAIN}">{data}</worksheet>')
+    return out.getvalue()
+
+
+def _nested(tag: str, within: str, levels: int = 32_000) -> str:
+    return f"<{tag}>" * levels + within + f"</{tag}>" * levels
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        _sheet_of(f"<sheetData>{_nested('row', '')}</sheetData>"),
+        _sheet_of(_ONE_CELL, _nested("si", "<t>one</t><t>two</t>" * 1000)),
+    ],
+    ids=["rows", "strings"],
+)
+def test_elements_nested_in_their_own_kind_are_read_once(payload: bytes) -> None:
+    """Each level of 32 000 nested rows was searched for every row below it,
+    21 s for 761 zipped bytes, and each nested string copied the text of
+    those it held, 153 MiB for 601."""
+    started = time.monotonic()
+    assert _peak(lambda: xlsx.rows(payload, max_unpacked=_CAP)) < 16 * 1024 * 1024
+    assert time.monotonic() - started < 5.0
+
+
+def test_a_string_s_runs_and_an_inline_string_are_read() -> None:
+    """A shared string cut in runs, each with its own font, and a cell that
+    holds its own text."""
+    data = (
+        '<sheetData><row><c r="A1" t="s"><v>0</v></c>'
+        '<c r="B1" t="inlineStr"><is><r><t>per </t></r><r><t>kWh</t></r></is></c>'
+        '<c r="C1" t="inlineStr"/></row></sheetData>'
+    )
+    strings = "<si><r><rPr><b/></rPr><t>Fluvius </t></r><r><t>Antwerpen</t></r></si>"
+    assert xlsx.rows(_sheet_of(data, strings), max_unpacked=_CAP) == [
+        {"A": "Fluvius Antwerpen", "B": "per kWh", "C": ""}
+    ]
