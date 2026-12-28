@@ -213,10 +213,13 @@ class _StoreMixin:
         law_archive.restore(blob.get("law_archive"))
         network_archive.restore(blob.get("network_archive"))
         gcv = blob.get("gcv")
-        if isinstance(gcv, dict) and gcv.get("station") == self._stored_for["station"]:
+        if not isinstance(gcv, dict):
+            gcv = {}
+        values = gcv.get("values")
+        if isinstance(values, dict) and gcv.get("station") == self._stored_for["station"]:
             self._gcv = {
                 str(k): number
-                for k, v in (gcv.get("values") or {}).items()
+                for k, v in values.items()
                 if (number := finite_number(v)) is not None
             }
         self._months.load_json(blob.get("months"), reread=blob.get("release") != self._release)

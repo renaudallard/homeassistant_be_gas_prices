@@ -2138,18 +2138,35 @@ async def test_a_station_value_outside_the_band_leaves_its_month_to_the_one_befo
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+@pytest.mark.parametrize(
+    ("values", "asked", "held"),
+    [
+        (
+            {"2026-07": 11.4, "2026-08": None},
+            ["GCV202608.txt"],
+            {"2026-07": 11.4, "2026-08": 11.6},
+        ),
+        ("damaged", ["GCV202607.txt", "GCV202608.txt"], {"2026-07": 11.6, "2026-08": 11.6}),
+    ],
+)
 async def test_a_stored_calorific_value_that_is_no_number_is_read_again(
-    hass: HomeAssistant, fetch: AsyncMock, hass_storage: dict[str, Any]
+    hass: HomeAssistant,
+    fetch: AsyncMock,
+    hass_storage: dict[str, Any],
+    values: Any,
+    asked: list[str],
+    held: dict[str, float],
 ) -> None:
     """An infinity an older release took off a month file was stored as
-    null. The entry still sets up, and reads that month again."""
+    null. The entry still sets up, and reads that month again, or every
+    month where what is stored is no table at all."""
     station = "541234"
     months = {"2026-07": "GCV202607.txt", "2026-08": "GCV202608.txt"}
     fetch_month = AsyncMock(return_value={calorific.Station(ean=station, name="X"): 11.6})
     data = {**DATA, CONF_CONVERSION_MODE: CONVERSION_STATION, CONF_STATION: station}
     entry = MockConfigEntry(domain=DOMAIN, title="Engie Flow", data=data)
     key = f"{DOMAIN}.{entry.entry_id}"
-    stored = {"station": station, "values": {"2026-07": 11.4, "2026-08": None}}
+    stored = {"station": station, "values": values}
     hass_storage[key] = {"version": 1, "key": key, "data": {"gcv": stored}}
     with (
         patch.object(calorific, "build_ssl_context", lambda: None),
@@ -2160,8 +2177,8 @@ async def test_a_stored_calorific_value_that_is_no_number_is_read_again(
         entry.add_to_hass(hass)
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
-    assert [call.args[3] for call in fetch_month.await_args_list] == ["GCV202608.txt"]
-    assert entry.runtime_data._gcv == {"2026-07": 11.4, "2026-08": 11.6}
+    assert [call.args[3] for call in fetch_month.await_args_list] == asked
+    assert entry.runtime_data._gcv == held
 
 
 _READ_METER = "custom_components.be_gas_prices.coordinator.GasCoordinator._read_meter"
