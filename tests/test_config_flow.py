@@ -1849,12 +1849,20 @@ _EARLIER = {
         ),
         # Before the current contract started.
         ({CONF_CONTRACT_START_DATE: "2026-06-01"}, "2026-03-01", False),
-        ({}, "2026-01-01", False),
+        ({}, "2025-12-31", False),
+        ({CONF_CONTRACT_START_DATE: "2026-01-01"}, "2026-01-01", False),
         ({CONF_CONTRACT_START_DATE: "2026-06-01"}, "2026-06-02", True),
-        ({}, "2026-01-02", True),
+        # When most new prices begin: the contract left supplied last year.
+        ({}, "2026-01-01", True),
+        ({CONF_CONTRACT_START_DATE: "2025-12-31"}, "2026-01-01", True),
+        (
+            {CONF_PREVIOUS_CONTRACTS: [{**_EARLIER, "until": "2025-12-30"}]},
+            "2026-01-01",
+            True,
+        ),
     ],
 )
-async def test_a_change_must_close_a_contract_that_supplied_this_year(
+async def test_a_change_falls_in_this_year_on_a_contract_that_supplied_a_day(
     hass: HomeAssistant, extra: dict[str, Any], switched: str, valid: bool
 ) -> None:
     entry = _entry(hass)

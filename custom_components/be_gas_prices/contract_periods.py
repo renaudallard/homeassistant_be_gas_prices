@@ -281,9 +281,8 @@ def came_from_another_supplier(data: Mapping[str, Any]) -> bool:
 
 def contract_day(data: Mapping[str, Any]) -> date | None:
     """The first day the current contract supplied: its start date, or the
-    last change recorded where the entry names no later one. A contract
-    that took over on 1 January has the date alone, no change being
-    recorded on that day. None where the entry names neither."""
+    last change recorded where the entry names no later one. None where the
+    entry names neither."""
     days = (switch_day(data), parse_date(data.get(CONF_CONTRACT_START_DATE)))
     return max((day for day in days if day is not None), default=None)
 
@@ -306,14 +305,13 @@ def removable_switch(data: Mapping[str, Any], today: date) -> dict[str, Any] | N
     """The earlier contract the last recorded switch closed, when that
     switch falls in ``today``'s year.
 
-    Only such a switch prices anything, so only it can be a mistake worth
-    undoing. One recorded in an earlier year is a change long settled, and
-    removing it would put back a contract left before the year began.
+    Only a day of this year can be recorded, so only such a switch can be a
+    mistake worth undoing. One of an earlier year is a change long settled.
     """
-    periods = previous_contracts(data)
-    if not periods or date.fromisoformat(str(periods[-1]["until"])) < date(today.year, 1, 1):
+    switched = switch_day(data)
+    if switched is None or switched.year < today.year:
         return None
-    return periods[-1]
+    return previous_contracts(data)[-1]
 
 
 def remove_last_switch(data: Mapping[str, Any]) -> dict[str, Any]:

@@ -425,6 +425,23 @@ def test_a_customer_s_term_runs_from_the_first_contract_with_the_supplier() -> N
     assert share(SIX_CONTRACT, renewed=True) == pytest.approx(0.5 - 61 / 365)
 
 
+def test_a_term_runs_on_through_a_change_on_1_january() -> None:
+    """Signed with the same supplier in December and supplied from
+    1 January, left on 1 April: a customer since June has most of a year
+    behind it, and one of two years owes nothing."""
+
+    def share(since: str, minimum: MinimumFee) -> float:
+        data = record_switch({**ENTRY, CONF_CONTRACT_START_DATE: since}, date(2027, 1, 1))
+        data |= {CONF_CONTRACT: "engie_easy_fixed", CONF_TARIFF_CARD_DATE: "2026-12-10"}
+        data = record_switch(data, date(2027, 4, 1))
+        data |= {CONF_SUPPLIER: "bolt", CONF_CONTRACT: "bolt_fix"}
+        return owed_fee_share(data, previous_contracts(data)[-1], _card(minimum), None)
+
+    assert share("2024-06-01", YEAR_NEW) == share("2024-06-01", SIX_NEW) == 0.0
+    assert share("2026-06-01", YEAR_NEW) == pytest.approx(1 - 304 / 365)
+    assert share("2026-06-01", SIX_NEW) == 0.0
+
+
 def test_a_new_elegant_contract_owes_its_own_year() -> None:
     """Its card charges the first for signing the second, so the second
     counts from its own start, the same product or not."""

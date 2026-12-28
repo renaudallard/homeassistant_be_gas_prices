@@ -82,9 +82,11 @@ moves the statistics to the new id.
   one, without the old contract's tariff card date, end date or typed figures.
   A renewal is recorded the same way, for the same product too: under *Edit
   settings* a new date reprices the months before it.
-  The date must be after 1 January, the current contract's start and the
-  last recorded change, so the contract it closes supplied a day of the
-  year, and not in the future.
+  The date must fall in this year, after the current contract's start and
+  the last recorded change, so the contract it closes supplied a day, and
+  not in the future. A contract closed on 1 January has no day in the year
+  and is billed for none; it is kept for how long the household has been its
+  supplier's customer, which a minimum fee can count from.
 - **Remove the last change of contract**, offered while the last change
   recorded falls in this year: it names the change and the contract it
   closed, and on submit (`contract_periods.remove_last_switch`) that

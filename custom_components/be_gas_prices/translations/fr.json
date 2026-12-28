@@ -186,13 +186,13 @@
       },
       "contract": {
         "title": "Contrat",
-        "description": "Choisissez votre produit. La date de début est facultative : pour un contrat fixe ou indexé, la carte tarifaire en vigueur le jour où la fourniture a commencé donne le prix que vous payez. Si vous avez signé sur une autre carte, celle d'un mois antérieur ou une carte rééditée en cours de mois (la carte fixe d'Elegant, les cartes fixes de Bolt et d'OCTA+ de mars 2026, celles de Mega de mars et avril 2026, les cartes variables de Bolt de juin 2026, celles d'EnergyVision du 2 mars et du 10 novembre 2026), indiquez le jour de votre signature sous Avancé. Un produit marqué † n'est plus vendu : choisissez-le seulement si votre contrat court encore sur ce produit. Il est alors calculé sur sa dernière carte tarifaire, ou, avec une date de début, sur la carte de votre contrat. Choisir un autre produit écarte les dates et montants enregistrés pour le produit actuel, sauf si vous les modifiez. Si votre contrat a été renouvelé après le 1er janvier de cette année, même pour le même produit, le renouvellement s'enregistre dans le menu, sous « Enregistrer un changement de contrat cette année » : une date modifiée sous « Modifier les paramètres » change aussi le prix des mois qui le précèdent.",
+        "description": "Choisissez votre produit. La date de début est facultative : pour un contrat fixe ou indexé, la carte tarifaire en vigueur le jour où la fourniture a commencé donne le prix que vous payez. Si vous avez signé sur une autre carte, celle d'un mois antérieur ou une carte rééditée en cours de mois (la carte fixe d'Elegant, les cartes fixes de Bolt et d'OCTA+ de mars 2026, celles de Mega de mars et avril 2026, les cartes variables de Bolt de juin 2026, celles d'EnergyVision du 2 mars et du 10 novembre 2026), indiquez le jour de votre signature sous Avancé. Un produit marqué † n'est plus vendu : choisissez-le seulement si votre contrat court encore sur ce produit. Il est alors calculé sur sa dernière carte tarifaire, ou, avec une date de début, sur la carte de votre contrat. Choisir un autre produit écarte les dates et montants enregistrés pour le produit actuel, sauf si vous les modifiez. Si votre contrat a été renouvelé cette année, même pour le même produit, le renouvellement s'enregistre dans le menu, sous « Enregistrer un changement de contrat cette année » : une date modifiée sous « Modifier les paramètres » change aussi le prix des mois qui le précèdent.",
         "data": {
           "contract": "Contrat",
           "contract_start_date": "Date de début du contrat"
         },
         "data_description": {
-          "contract_start_date": "Le premier jour de fourniture, comme sur votre facture. Pour un contrat renouvelé le 1er janvier de cette année ou avant, le premier jour de son dernier renouvellement."
+          "contract_start_date": "Le premier jour de fourniture, comme sur votre facture. Pour un contrat renouvelé une année antérieure, le premier jour de son dernier renouvellement."
         },
         "sections": {
           "advanced": {
@@ -370,7 +370,7 @@
       "invalid_factor": "Indiquez le facteur tel qu'il figure sur votre facture : un nombre de 9 à 13, par exemple 11,6.",
       "invalid_number": "Saisissez un nombre avec une virgule ou un point décimal, par exemple 8,25. Il ne peut être ni négatif ni plus élevé que ce qu'une carte indique.",
       "volume_too_small": "Un ménage consomme au moins 100 kWh par an. Saisissez les kWh sans séparateur de milliers : 11.280 se lit 11,28 kWh, saisissez 11280.",
-      "switch_date_invalid": "Le nouveau contrat doit commencer après le 1er janvier, après le début du contrat actuel et après le dernier changement enregistré, et au plus tard aujourd'hui. Un contrat commencé le 1er janvier se règle dans « Modifier les paramètres ».",
+      "switch_date_invalid": "Le nouveau contrat doit commencer cette année, après le début du contrat actuel et après le dernier changement enregistré, et au plus tard aujourd'hui. Un contrat commencé une année antérieure se règle dans « Modifier les paramètres ».",
       "card_archive_needed": "Un contrat de cette année est chez un fournisseur qui publie ses cartes sous forme d'images, que seule l'archive des cartes du projet lit : activez cette option.",
       "eneco_bill_not_a_bill": "Choisissez le capteur Dernière facture annuelle de l'intégration Eneco : ses autres capteurs ne portent aucune facture.",
       "eneco_bill_other_energy": "C'est la facture d'un compteur d'électricité : choisissez le capteur Dernière facture annuelle du compteur de gaz."
@@ -517,7 +517,7 @@
     },
     "contract_withdrawn": {
       "title": "{supplier} ne vend plus {contract}",
-      "description": "{supplier} a retiré {contract}, dont la carte tarifaire n'est plus publiée. {entry} continue de calculer votre énergie sur la dernière carte conservée pour ce contrat, qui ne changera plus. À partir de l'année qui suit cette carte, les termes de distribution et de comptage sont repris des tarifs de votre gestionnaire de réseau tels que le régulateur les publie ; ceux de la carte valent jusqu'à ce qu'ils soient lus. Si {supplier} vous fait passer à un autre produit, choisissez « Enregistrer un changement de contrat cette année » dans les options de l'entrée, saisissez le premier jour du nouveau produit et choisissez-le. « Modifier les paramètres » calculerait toute l'année sur les cartes du nouveau produit. Si le nouveau produit a commencé le 1er janvier, passez par « Modifier les paramètres » : le produit retiré n'a rien fourni cette année."
+      "description": "{supplier} a retiré {contract}, dont la carte tarifaire n'est plus publiée. {entry} continue de calculer votre énergie sur la dernière carte conservée pour ce contrat, qui ne changera plus. À partir de l'année qui suit cette carte, les termes de distribution et de comptage sont repris des tarifs de votre gestionnaire de réseau tels que le régulateur les publie ; ceux de la carte valent jusqu'à ce qu'ils soient lus. Si {supplier} vous fait passer à un autre produit, choisissez « Enregistrer un changement de contrat cette année » dans les options de l'entrée, saisissez le premier jour du nouveau produit et choisissez-le. « Modifier les paramètres » calculerait toute l'année sur les cartes du nouveau produit."
     },
     "recorder_missing": {
       "title": "L'enregistreur de Home Assistant ne tourne pas",

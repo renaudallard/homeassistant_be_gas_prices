@@ -186,13 +186,13 @@
       },
       "contract": {
         "title": "Vertrag",
-        "description": "Wählen Sie Ihr Produkt. Der Vertragsbeginn ist optional: Bei einem festen oder indexierten Vertrag ergibt die am Tag des Lieferbeginns gültige Tarifkarte den Preis, den Sie zahlen. Haben Sie auf einer anderen Karte unterschrieben, der eines früheren Monats oder einer innerhalb des Monats neu herausgegebenen (der festen Tarifkarte von Elegant, den festen Tarifkarten von Bolt und OCTA+ vom März 2026, denen von Mega vom März und April 2026, den variablen Tarifkarten von Bolt vom Juni 2026, denen von EnergyVision vom 2. März und 10. November 2026), geben Sie den Tag Ihrer Unterschrift unter Erweitert an. Ein mit † markiertes Produkt wird nicht mehr verkauft: Wählen Sie es nur, wenn Ihr Vertrag noch darauf läuft. Es wird dann nach seiner letzten Tarifkarte berechnet oder, mit einem Vertragsbeginn, nach der Karte Ihres Vertrags. Wählen Sie ein anderes Produkt, entfallen die für das bisherige gespeicherten Daten und Beträge, sofern Sie sie nicht ändern. Wurde Ihr Vertrag nach dem 1. Januar dieses Jahres verlängert, auch für dasselbe Produkt, gehört die Verlängerung im Menü unter „Einen Vertragswechsel in diesem Jahr erfassen“: Ein unter „Einstellungen bearbeiten“ geändertes Datum ändert auch den Preis der Monate davor.",
+        "description": "Wählen Sie Ihr Produkt. Der Vertragsbeginn ist optional: Bei einem festen oder indexierten Vertrag ergibt die am Tag des Lieferbeginns gültige Tarifkarte den Preis, den Sie zahlen. Haben Sie auf einer anderen Karte unterschrieben, der eines früheren Monats oder einer innerhalb des Monats neu herausgegebenen (der festen Tarifkarte von Elegant, den festen Tarifkarten von Bolt und OCTA+ vom März 2026, denen von Mega vom März und April 2026, den variablen Tarifkarten von Bolt vom Juni 2026, denen von EnergyVision vom 2. März und 10. November 2026), geben Sie den Tag Ihrer Unterschrift unter Erweitert an. Ein mit † markiertes Produkt wird nicht mehr verkauft: Wählen Sie es nur, wenn Ihr Vertrag noch darauf läuft. Es wird dann nach seiner letzten Tarifkarte berechnet oder, mit einem Vertragsbeginn, nach der Karte Ihres Vertrags. Wählen Sie ein anderes Produkt, entfallen die für das bisherige gespeicherten Daten und Beträge, sofern Sie sie nicht ändern. Wurde Ihr Vertrag in diesem Jahr verlängert, auch für dasselbe Produkt, gehört die Verlängerung im Menü unter „Einen Vertragswechsel in diesem Jahr erfassen“: Ein unter „Einstellungen bearbeiten“ geändertes Datum ändert auch den Preis der Monate davor.",
         "data": {
           "contract": "Vertrag",
           "contract_start_date": "Vertragsbeginn"
         },
         "data_description": {
-          "contract_start_date": "Der erste Liefertag, wie auf Ihrer Rechnung. Bei einem am 1. Januar dieses Jahres oder früher verlängerten Vertrag der erste Tag der letzten Verlängerung."
+          "contract_start_date": "Der erste Liefertag, wie auf Ihrer Rechnung. Bei einem in einem früheren Jahr verlängerten Vertrag der erste Tag der letzten Verlängerung."
         },
         "sections": {
           "advanced": {
@@ -370,7 +370,7 @@
       "invalid_factor": "Geben Sie den Faktor so ein, wie er auf Ihrer Rechnung steht: eine Zahl von 9 bis 13, zum Beispiel 11,6.",
       "invalid_number": "Geben Sie eine Zahl mit Dezimalkomma oder -punkt ein, zum Beispiel 8,25. Sie kann weder negativ noch höher sein als das, was eine Karte angibt.",
       "volume_too_small": "Ein Haushalt verbraucht mindestens 100 kWh im Jahr. Geben Sie die kWh ohne Tausendertrennzeichen ein: 11.280 wird als 11,28 kWh gelesen, geben Sie 11280 ein.",
-      "switch_date_invalid": "Der neue Vertrag muss nach dem 1. Januar, nach dem Beginn des aktuellen Vertrags und nach dem zuletzt erfassten Wechsel beginnen, spätestens heute. Ein Vertrag, der am 1. Januar begann, wird unter „Einstellungen bearbeiten“ eingetragen.",
+      "switch_date_invalid": "Der neue Vertrag muss in diesem Jahr beginnen, nach dem Beginn des aktuellen Vertrags und nach dem zuletzt erfassten Wechsel, spätestens heute. Ein Vertrag, der in einem früheren Jahr begann, wird unter „Einstellungen bearbeiten“ eingetragen.",
       "card_archive_needed": "Ein Vertrag dieses Jahres ist bei einem Lieferanten, der seine Karten als Bilder veröffentlicht, die nur das Kartenarchiv des Projekts liest: schalten Sie diese Option ein.",
       "eneco_bill_not_a_bill": "Wählen Sie den Sensor Letzte Jahresrechnung der Eneco-Integration: Seine anderen Sensoren tragen keine Rechnung.",
       "eneco_bill_other_energy": "Das ist die Rechnung eines Stromzählers: Wählen Sie den Sensor Letzte Jahresrechnung des Gaszählers."
@@ -517,7 +517,7 @@
     },
     "contract_withdrawn": {
       "title": "{supplier} verkauft {contract} nicht mehr",
-      "description": "{supplier} hat {contract} eingestellt, dessen Tarifkarte nicht mehr veröffentlicht wird. {entry} berechnet Ihre Energie weiter mit der letzten dafür gespeicherten Karte, die sich nicht mehr ändert. Ab dem Jahr nach dieser Karte werden die Verteilungs- und Messentgelte aus den Tarifen Ihres Netzbetreibers übernommen, wie die Regulierungsbehörde sie veröffentlicht; bis sie gelesen sind, gelten die der Karte. Stellt {supplier} Sie auf ein anderes Produkt um, wählen Sie in den Optionen des Eintrags „Einen Vertragswechsel in diesem Jahr erfassen“, geben den ersten Tag des neuen Produkts ein und wählen es aus. „Einstellungen bearbeiten“ würde das ganze Jahr auf den Karten des neuen Produkts berechnen. Begann das neue Produkt am 1. Januar, nutzen Sie „Einstellungen bearbeiten“: Das eingestellte Produkt hat in diesem Jahr nichts geliefert."
+      "description": "{supplier} hat {contract} eingestellt, dessen Tarifkarte nicht mehr veröffentlicht wird. {entry} berechnet Ihre Energie weiter mit der letzten dafür gespeicherten Karte, die sich nicht mehr ändert. Ab dem Jahr nach dieser Karte werden die Verteilungs- und Messentgelte aus den Tarifen Ihres Netzbetreibers übernommen, wie die Regulierungsbehörde sie veröffentlicht; bis sie gelesen sind, gelten die der Karte. Stellt {supplier} Sie auf ein anderes Produkt um, wählen Sie in den Optionen des Eintrags „Einen Vertragswechsel in diesem Jahr erfassen“, geben den ersten Tag des neuen Produkts ein und wählen es aus. „Einstellungen bearbeiten“ würde das ganze Jahr auf den Karten des neuen Produkts berechnen."
     },
     "recorder_missing": {
       "title": "Der Recorder von Home Assistant läuft nicht",

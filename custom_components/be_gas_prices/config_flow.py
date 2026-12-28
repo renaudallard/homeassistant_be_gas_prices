@@ -72,7 +72,6 @@ from .const import (
     CONF_CALIBER,
     CONF_CARD_ARCHIVE,
     CONF_CONTRACT,
-    CONF_CONTRACT_START_DATE,
     CONF_DSO,
     CONF_POSTCODE,
     CONF_REGION,
@@ -89,8 +88,7 @@ from .const import (
 )
 from .contract_periods import (
     came_from_another_supplier,
-    parse_date,
-    previous_contracts,
+    contract_day,
     record_switch,
     removable_switch,
     remove_last_switch,
@@ -482,19 +480,14 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
         data = self.config_entry.data
         if user_input is not None:
             switched = date.fromisoformat(str(user_input[CONF_SWITCH_DATE]))
-            # The contract the change closes must have supplied a day of this
-            # year: from 1 January, the day after the last change recorded,
-            # or its own start, whichever comes last.
-            began = parse_date(data.get(CONF_CONTRACT_START_DATE))
-            first = max(
-                [date(today.year, 1, 1)]
-                + [
-                    date.fromisoformat(p["until"]) + timedelta(days=1)
-                    for p in previous_contracts(data)
-                ]
-                + ([] if began is None else [began])
-            )
-            if not first < switched <= today:
+            # In this year, whose bill it splits, and after the first day of
+            # the contract it closes, which then supplied a day at all. One
+            # closed on 1 January has no day in the year and is priced for
+            # none, but it tells since when the household was a customer.
+            began = contract_day(data)
+            if not date(today.year, 1, 1) <= switched <= today or (
+                began is not None and switched <= began
+            ):
                 errors[CONF_SWITCH_DATE] = "switch_date_invalid"
             else:
                 self._data = record_switch(

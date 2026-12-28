@@ -455,8 +455,8 @@ runtime dependencies; Home Assistant installs them from the manifest.
    Picking another supplier or region in the settings empties these dates
    and figures, since the new contract was signed on none of them, except a
    start date on the day of a change of contract recorded this year. That is
-   also how a contract that started on 1 January is set, since a change of
-   contract cannot be recorded on that day. Another product of the same
+   also how a contract that started in an earlier year is set, since only a
+   day of this year can be recorded as a change. Another product of the same
    supplier does the same with the figures and with every date left as
    shown; a date you change is kept, and a start date you change keeps
    counting this year's cost from it. An Eneco Flex bill is priced on the
@@ -517,8 +517,9 @@ this year*, on the first day of the renewal, even if the product stays the
 same, and tick the box, if the form has it, when the contract it ends was a
 renewal itself. A year without a change recorded is billed on one contract,
 so new dates or figures under *Edit settings* price the months before the
-renewal on the new card too. A contract renewed or changed on 1 January is
-set there all the same, since no change can be recorded on that day. An entry
+renewal on the new card too. A change on 1 January is recorded too: the
+contract left bills nothing this year, but it tells how long you have been its
+supplier's customer, which the fee for leaving early can turn on. An entry
 installed after a change later in the year is set up with the contract you
 had, then the change is recorded.
 

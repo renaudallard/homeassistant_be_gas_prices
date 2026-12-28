@@ -208,10 +208,11 @@ def test_removing_a_switch_puts_the_postcode_back_with_its_region() -> None:
 
 
 def test_a_switch_of_an_earlier_year_is_not_removable() -> None:
-    data = record_switch(dict(ENTRY), date(2026, 1, 1))
+    data = record_switch(dict(ENTRY), date(2025, 12, 31))
     assert removable_switch(data, date(2026, 9, 1)) is None
-    data = record_switch(dict(ENTRY), date(2026, 1, 2))
-    assert removable_switch(data, date(2026, 9, 1)) is not None
+    data = record_switch(dict(ENTRY), date(2026, 1, 1))
+    assert removable_switch(data, date(2026, 9, 1)) == previous_contracts(data)[-1]
+    assert periods_this_year(data, date(2026, 9, 1)) == []
     assert removable_switch(data, date(2027, 1, 5)) is None
 
 
