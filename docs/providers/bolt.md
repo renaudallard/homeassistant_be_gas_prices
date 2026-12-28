@@ -205,7 +205,10 @@ and `wal` and `bru`, answered 403.
   The listing's card for another region (`_cdn_card`) still stands in where a
   region has no link of its own, so with the Flemish card alone linked
   Wallonia and Brussels have no card, which raises the card missing repair
-  rather than a layout changed (`CardNotListedError`). "Wallonie" and
+  rather than a layout changed (`OtherRegionCardError`, a
+  `CardNotListedError`). The card archive does not take it for an unreadable
+  card of the region, so the row of December's card seen in force there in
+  January stays. "Wallonie" and
   "Bruxelles" are the earlier cards' words, not seen on such a heading yet.
 - Energy (`region_card_rates`): "€ 5,99/ mois 10,04 c€/kWh", the fee then the
   price with its unit.

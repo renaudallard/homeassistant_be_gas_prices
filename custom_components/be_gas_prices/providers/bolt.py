@@ -145,6 +145,7 @@ from .base import (
     DsoOverlay,
     ExtractorError,
     IndexTable,
+    OtherRegionCardError,
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
@@ -478,7 +479,7 @@ def parse_snapshot(
     own = _card_region(text)
     if own is not None and own != region:
         # The one linked where the listing has none for the region.
-        raise CardNotListedError(f"Bolt: the card is for {own}, not {region}")
+        raise OtherRegionCardError(f"Bolt: the card is for {own}, not {region}")
     fixed = contract.kind == "fixed"
     energy: FixedRates | IndexedRates
     if own is not None:

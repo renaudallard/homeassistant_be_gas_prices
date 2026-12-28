@@ -197,6 +197,7 @@ from custom_components.be_gas_prices.providers.base import (  # noqa: E402
     CardNotReadableError,
     ExtractorError,
     IndexTable,
+    OtherRegionCardError,
     SheetNetwork,
     SupplierExtractor,
     SupplierSnapshot,
@@ -1736,7 +1737,8 @@ async def archive(
             if _ocr_failure(cards, memo, err):
                 summary.ocr_failed.append(line)
             read = _unparsed_sources(cards)
-            if key is not None and read:
+            # A card read as another region's says nothing of this one's.
+            if key is not None and read and not isinstance(err, OtherRegionCardError):
                 unreadable[key] = read
             if patience.note(ex.id, err):
                 summary.given_up.append(ex.id)

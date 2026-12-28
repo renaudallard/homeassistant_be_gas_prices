@@ -285,6 +285,11 @@ class CardNotListedError(ExtractorError):
     """
 
 
+class OtherRegionCardError(CardNotListedError):
+    """The card linked for the region is another region's, and was read as
+    one: the region has none listed, and nothing is wrong with that card."""
+
+
 def no_card_listed(message: str, others: object) -> ExtractorError:
     """The error for a product its supplier's listing links no card of: a
     card missing while the listing links ``others`` of the supplier's gas

@@ -79,6 +79,7 @@ from custom_components.be_gas_prices.providers.base import (
     DsoOverlay,
     DsoTier,
     ExtractorError,
+    OtherRegionCardError,
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
@@ -691,6 +692,31 @@ async def test_a_month_an_unreadable_card_was_current_in_takes_no_earlier_card(
     await ac.archive(
         out, extractors=[_OpenEnded().extractor()], now=NOW + timedelta(days=2), sleep=_no_sleep
     )
+    assert list(_rows(out)) == ["2026-08", "2026-09"]
+    assert not (out / "unparsed.json").exists()
+
+
+async def test_another_region_s_card_leaves_the_month_to_the_card_in_force(
+    tmp_path: Path, web: _Session
+) -> None:
+    """Bolt's January 2027 card is for Flanders alone and linked for every
+    region. Offered to Wallonia it is no card of Wallonia's that does not
+    read: the card in force there keeps its month, and nothing is named
+    unreadable."""
+    web.pages[CARD_URL] = _card("2026-08", "0.08")
+    out = tmp_path / "gas"
+    await ac.archive(out, extractors=[_OpenEnded().extractor()], now=NOW, sleep=_no_sleep)
+
+    class _Flemish(_OpenEnded):
+        async def fetch(self, session: Any, contract: str, region: str) -> SupplierSnapshot:
+            await super().fetch(session, contract, region)
+            raise OtherRegionCardError("Acme: the card is for flanders, not wallonia")
+
+    web.pages[CARD_URL] = _card("2026-09", "0.09")
+    summary = await ac.archive(
+        out, extractors=[_Flemish().extractor()], now=NOW + timedelta(days=1), sleep=_no_sleep
+    )
+    assert summary.failed
     assert list(_rows(out)) == ["2026-08", "2026-09"]
     assert not (out / "unparsed.json").exists()
 

@@ -58,6 +58,7 @@ from custom_components.be_gas_prices.providers._rates import FixedRates, Indexed
 from custom_components.be_gas_prices.providers.base import (
     CardNotListedError,
     ExtractorError,
+    OtherRegionCardError,
     SupplierSnapshot,
     TaxOverlay,
     stand_in_name,
@@ -675,7 +676,7 @@ async def test_january_2027_is_read_off_the_flemish_card_in_flanders_alone() -> 
         signed = await bolt.fetch_on_day(
             AsyncMock(), "bolt_variable_online", REGION_FLANDERS, date(2027, 1, 3)
         )
-        with pytest.raises(CardNotListedError, match="the card is for flanders, not wallonia"):
+        with pytest.raises(OtherRegionCardError, match="the card is for flanders, not wallonia"):
             await bolt.fetch(AsyncMock(), "bolt_variable_online", REGION_WALLONIA)
         walloon = await bolt.fetch_for_month(
             AsyncMock(), "bolt_variable_online", REGION_WALLONIA, date(2027, 1, 1)
@@ -1163,7 +1164,7 @@ def test_a_card_of_one_region_is_read_whole() -> None:
 @pytest.mark.parametrize("region", [REGION_WALLONIA, REGION_BRUSSELS])
 def test_a_card_of_another_region_is_no_card_of_this_one(region: str) -> None:
     """No layout changed: the listing links no card for the region."""
-    with pytest.raises(CardNotListedError, match=f"the card is for flanders, not {region}"):
+    with pytest.raises(OtherRegionCardError, match=f"the card is for flanders, not {region}"):
         bolt.parse_snapshot("bolt_variable_online", region, _card(_ONLINE_202701))
 
 
