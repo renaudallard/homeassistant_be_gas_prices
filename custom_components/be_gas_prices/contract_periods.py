@@ -53,6 +53,7 @@ from .const import (
     CONF_CUSTOM_PRICE,
     CONF_CUSTOM_SUPPLIER,
     CONF_DSO,
+    CONF_POSTCODE,
     CONF_PREVIOUS_CONTRACTS,
     CONF_REGION,
     CONF_RENEWED,
@@ -91,12 +92,13 @@ _LOGGER = logging.getLogger(__name__)
 
 # What an earlier contract keeps of the entry: enough to price it the way
 # the current one is, on its signing card and the figures typed from it, or
-# on the card typed for the custom supplier; nothing about the meter, which
-# stays the household's.
+# on the card typed for the custom supplier, and where, which a move changes;
+# nothing about the meter, which stays the household's.
 PERIOD_KEYS = (
     CONF_SUPPLIER,
     CONF_CONTRACT,
     CONF_REGION,
+    CONF_POSTCODE,
     CONF_DSO,
     CONF_CALIBER,
     CONF_CONTRACT_START_DATE,
@@ -334,6 +336,9 @@ def remove_last_switch(data: Mapping[str, Any]) -> dict[str, Any]:
         if key not in (*PERIOD_KEYS, CONF_CONTRACT_END_DATE, CONF_PREVIOUS_CONTRACTS)
     }
     new.update({key: last[key] for key in PERIOD_KEYS if key in last})
+    if CONF_POSTCODE in data and CONF_POSTCODE not in last and data.get(CONF_DSO) == last[CONF_DSO]:
+        # A change recorded by a release that did not keep it.
+        new[CONF_POSTCODE] = data[CONF_POSTCODE]
     if len(periods) > 1:
         new[CONF_PREVIOUS_CONTRACTS] = periods[:-1]
     return new

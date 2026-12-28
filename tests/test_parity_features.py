@@ -71,6 +71,7 @@ from custom_components.be_gas_prices.const import (
     CONF_MANUAL_FACTOR,
     CONF_MANUAL_FEE,
     CONF_MANUAL_PRICE,
+    CONF_POSTCODE,
     CONF_PREVIOUS_CONTRACTS,
     CONF_REGION,
     CONF_SUPPLIER,
@@ -185,6 +186,25 @@ def test_removing_a_switch_puts_the_contract_left_back() -> None:
     assert CONF_MANUAL_FEE not in first
     assert CONF_PREVIOUS_CONTRACTS not in first
     assert removable_switch(first, date(2026, 9, 1)) is None
+
+
+def test_removing_a_switch_puts_the_postcode_back_with_its_region() -> None:
+    """A household that moved on the day it changed contract kept its new
+    postcode beside the region it left, and its settings saved as shown then
+    moved the contract to the new region and dropped its dates."""
+    old = {**ENTRY, CONF_POSTCODE: "5000"}
+    moved = record_switch(old, date(2026, 6, 15))
+    moved |= {CONF_POSTCODE: "2300", CONF_REGION: REGION_FLANDERS}
+    moved[CONF_DSO] = DSO_FLUVIUS_KEMPEN
+    assert remove_last_switch(moved) == old
+    # Recorded by a release that did not keep it: the new one goes with the
+    # move, and stays where there was none.
+    [period] = previous_contracts(moved)
+    del period[CONF_POSTCODE]
+    moved[CONF_PREVIOUS_CONTRACTS] = [period]
+    assert CONF_POSTCODE not in remove_last_switch(moved)
+    stayed = {**moved, **old, CONF_PREVIOUS_CONTRACTS: [period]}
+    assert remove_last_switch(stayed) == old
 
 
 def test_a_switch_of_an_earlier_year_is_not_removable() -> None:

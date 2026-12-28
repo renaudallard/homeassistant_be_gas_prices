@@ -5672,10 +5672,13 @@ async def test_diagnostics_leave_out_where_the_household_lives_and_its_meter(
 async def test_diagnostics_of_an_entry_not_set_up_redact_its_settings(
     hass: HomeAssistant,
 ) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, title="Engie Flow", data={**DATA, **_PRIVATE})
+    """Those a change of contract keeps of the one before it too."""
+    data = record_switch({**DATA, **_PRIVATE}, date(2026, 6, 1))
+    entry = MockConfigEntry(domain=DOMAIN, title="Engie Flow", data=data)
     entry.add_to_hass(hass)
     payload = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
     assert set(payload) == {"entry"}
+    assert payload["entry"]["previous_contracts"][0][CONF_POSTCODE] == "**REDACTED**"
     _assert_private_redacted(payload)
 
 
