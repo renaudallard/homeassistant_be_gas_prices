@@ -274,9 +274,18 @@ async def test_the_sheet_a_january_card_is_billed_on_is_read_all_year() -> None:
         CONF_DSO: "fluvius_antwerpen",
     }
     data = record_switch(left, date(2027, 3, 1))
-    assert PeriodBilling(cards).sheet_cards(data, date(2027, 6, 1)) == [
-        (january, "fluvius_antwerpen")
-    ]
+    held = [(january, "fluvius_antwerpen")]
+    assert PeriodBilling(cards).sheet_cards(data, date(2027, 6, 1)) == held
+    # Left on 10 March, which has no card there until it is over.
+    data = record_switch(left, date(2027, 3, 10))
+    assert PeriodBilling(cards).sheet_cards(data, date(2027, 3, 20)) == held
+    # Left in January: today's card is all there is.
+    data = record_switch(left, date(2027, 1, 10))
+    billing = PeriodBilling(MonthCardCache())
+    assert billing.sheet_cards(data, date(2027, 1, 20)) == []
+    contract = ("belvus", "belvus_flex_online", REGION_FLANDERS)
+    billing._cards[contract] = (date(2027, 1, 20), january)
+    assert billing.sheet_cards(data, date(2027, 1, 20)) == held
     household = Household(dso="fluvius_antwerpen", caliber="q10", annual_kwh=17_000.0)
     asked: Any = network_sheet.ensure_network_sheet
     for card, reads in ((_parse(NOVEMBER), 0), (january, 1)):

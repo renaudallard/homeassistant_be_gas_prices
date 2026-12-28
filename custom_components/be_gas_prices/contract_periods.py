@@ -482,17 +482,22 @@ class PeriodBilling:
     """Prices the earlier contracts of the year on their own suppliers' cards.
 
     Their current cards and index tables are read once a day and kept here;
-    a card not read, and an index table a failure a retry may cure (network,
-    storage, HTTP 5xx, 403, 408, 429) kept from a supplier with none held,
-    are asked again on the next tick. Their past
-    months come from the entry's month card cache, which is keyed by
+    a card not read, unless it read as another region's, and an index table a
+    failure a retry may cure (network, storage, HTTP 5xx, 403, 408, 429) kept
+    from a supplier with none held, are asked again on the next tick. Their
+    past months come from the entry's month card cache, which is keyed by
     supplier and contract already.
     """
 
     def __init__(self, months: MonthCardCache) -> None:
         self._months = months
-        self._cards: dict[tuple[str, str, str], tuple[date, SupplierSnapshot]] = {}
+        self._cards: dict[tuple[str, str, str], tuple[date, SupplierSnapshot | None]] = {}
         self._tables: dict[str, tuple[date, IndexTable | None]] = {}
+
+    def _current(self, supplier: str, contract: str, region: str) -> SupplierSnapshot | None:
+        """An earlier contract's card of today, as last read, or None."""
+        held = self._cards.get((supplier, contract, region))
+        return None if held is None else held[1]
 
     async def _current_card(
         self,
@@ -600,12 +605,12 @@ class PeriodBilling:
         """The earlier contracts of the year whose card may take its network
         off its DSO's sheet, as a card and DSO, for
         ``network_sheet.reads_network_sheet`` to decide: a custom one's typed
-        card, and where it is held another's last card, a withdrawn one's
-        billing the months after it was last sold."""
+        card, a withdrawn one's last, which bills the months after it was
+        sold, and the latest held of another's."""
         from .providers import get as get_extractor
 
         out: list[tuple[SupplierSnapshot, str]] = []
-        for period, _start, end in periods_this_year(data, today):
+        for period, start, end in periods_this_year(data, today):
             try:
                 extractor = get_extractor(str(period[CONF_SUPPLIER]))
             except ExtractorError:
@@ -615,10 +620,14 @@ class PeriodBilling:
                 out.append((build_custom_snapshot(period), dso))
                 continue
             contract, region = str(period[CONF_CONTRACT]), str(period[CONF_REGION])
-            last = last_month_sold(extractor, contract, region) or month_key(end)
-            row = self._months.get(extractor.id, contract, region, last)
-            if row is not None and row.snapshot is not None:
-                out.append((row.snapshot, dso))
+            last = last_month_sold(extractor, contract, region)
+            # The month it was left in is held there only once it is over.
+            months = [last] if last else reversed(_months_between(start, end))
+            rows = [self._months.get(extractor.id, contract, region, month) for month in months]
+            held = [row.snapshot for row in rows if row is not None and row.snapshot is not None]
+            card = held[0] if held else self._current(extractor.id, contract, region)
+            if card is not None:
+                out.append((card, dso))
         return out
 
     def priced_from(self, data: dict[str, Any], today: date) -> list[Any]:
