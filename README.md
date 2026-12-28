@@ -447,7 +447,9 @@ runtime dependencies; Home Assistant installs them from the manifest.
    2026, EnergyVision's of 2 March and 10 November 2026), not a day to come (a
    TotalEnergies renewal is priced on the card of three months before it, so
    give a day of that month once the renewal is recorded as a change of
-   contract), the **end date** for a renewal reminder,
+   contract), and also when you signed before 1 January 2027 for a supply
+   that began later, since leaving such a contract early can still cost part
+   of a year's fee; the **end date** for a renewal reminder,
    counting this year's cost from the contract start, and a switch to type
    the figures of your contract when they differ from the card or the card
    cannot be reached. With a date set, a switch there removes the start,

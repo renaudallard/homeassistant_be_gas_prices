@@ -52,7 +52,7 @@
               "remove_dates": "Remove the dates"
             },
             "data_description": {
-              "tariff_card_date": "The day you signed, when your card is not the one in force the day supply started. Elegant reissues its fixed card within a month, Bolt's and OCTA+'s fixed cards changed in the middle of March 2026, Mega's on 6 March and 22 April 2026, Bolt's variable cards on 22 June 2026 and EnergyVision's on 2 March and 10 November 2026, so there the day picks which one. A TotalEnergies renewal is priced on the card of three months before it: give a day of that month.",
+              "tariff_card_date": "The day you signed, when your card is not the one in force the day supply started. Elegant reissues its fixed card within a month, Bolt's and OCTA+'s fixed cards changed in the middle of March 2026, Mega's on 6 March and 22 April 2026, Bolt's variable cards on 22 June 2026 and EnergyVision's on 2 March and 10 November 2026, so there the day picks which one. A TotalEnergies renewal is priced on the card of three months before it: give a day of that month. Give it too when you signed before 1 January 2027 and supply began later: leaving such a contract early can cost part of a year's fee, one signed from that day on cannot.",
               "contract_end_date": "Only used for a renewal reminder.",
               "ytd_from_contract_start": "Off: the running cost and this year's consumption start on 1 January. On: they start at the contract start date when that is later.",
               "signed_rate": "For a contract whose price differs from the supplier's card, or whose card cannot be found. The next step asks for them.",
@@ -206,7 +206,7 @@
               "remove_dates": "Remove the dates"
             },
             "data_description": {
-              "tariff_card_date": "The day you signed, when your card is not the one in force the day supply started. Elegant reissues its fixed card within a month, Bolt's and OCTA+'s fixed cards changed in the middle of March 2026, Mega's on 6 March and 22 April 2026, Bolt's variable cards on 22 June 2026 and EnergyVision's on 2 March and 10 November 2026, so there the day picks which one. A TotalEnergies renewal is priced on the card of three months before it: give a day of that month.",
+              "tariff_card_date": "The day you signed, when your card is not the one in force the day supply started. Elegant reissues its fixed card within a month, Bolt's and OCTA+'s fixed cards changed in the middle of March 2026, Mega's on 6 March and 22 April 2026, Bolt's variable cards on 22 June 2026 and EnergyVision's on 2 March and 10 November 2026, so there the day picks which one. A TotalEnergies renewal is priced on the card of three months before it: give a day of that month. Give it too when you signed before 1 January 2027 and supply began later: leaving such a contract early can cost part of a year's fee, one signed from that day on cannot.",
               "contract_end_date": "Only used for a renewal reminder.",
               "ytd_from_contract_start": "Off: the running cost and this year's consumption start on 1 January. On: they start at the contract start date when that is later.",
               "signed_rate": "For a contract whose price differs from the supplier's card, or whose card cannot be found. The next step asks for them.",
