@@ -1,7 +1,8 @@
 # Bolt
 
-Module: `custom_components/be_gas_prices/providers/bolt.py`. Tests:
-`tests/test_bolt.py`, fixtures in `tests/fixtures/bolt/`.
+Module: `custom_components/be_gas_prices/providers/bolt.py`, the price, fee
+and formula in `providers/_bolt_energy.py`. Tests: `tests/test_bolt.py`,
+fixtures in `tests/fixtures/bolt/`.
 
 The cards say gas is supplied only with Bolt's electricity contract
 ("uniquement si vous souscrivez aussi à l'électricité chez Bolt").
