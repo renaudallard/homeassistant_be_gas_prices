@@ -206,11 +206,11 @@ and `wal` and `bru`, answered 403.
   region has no link of its own, so with the Flemish card alone linked
   Wallonia and Brussels have no card, which raises the card missing repair
   rather than a layout changed (`OtherRegionCardError`, a
-  `CardNotListedError`). An entry there fetches that card once a day rather
-  than every hour. The card archive does not take it for an unreadable
-  card of the region, so the row of December's card seen in force there in
-  January stays. "Wallonie" and
-  "Bruxelles" are the earlier cards' words, not seen on such a heading yet.
+  `CardNotListedError`). An entry there, or one that left Bolt in the year,
+  fetches that card once a day rather than every hour. The card archive does
+  not take it for an unreadable card of the region, so the row of December's
+  card seen in force there in January stays. "Wallonie" and "Bruxelles" are
+  the earlier cards' words, not seen on such a heading yet.
 - Energy (`region_card_rates`): "€ 5,99/ mois 10,04 c€/kWh", the fee then the
   price with its unit.
 - Formula: "7,861 c€/kWh 1,054 × TTF + 1,190" under "TTF Formule tarifaire

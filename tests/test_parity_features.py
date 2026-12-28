@@ -114,6 +114,7 @@ from custom_components.be_gas_prices.providers._resolve import resolve_for_deliv
 from custom_components.be_gas_prices.providers.base import (
     CardNotReadableError,
     ExtractorError,
+    OtherRegionCardError,
     SupplierExtractor,
     SupplierSnapshot,
 )
@@ -552,6 +553,62 @@ async def test_an_earlier_contract_that_cannot_be_priced_is_logged_cut(
     assert len(warnings[0]) < 700
 
 
+@pytest.mark.parametrize(
+    ("error", "fetches"),
+    [(OtherRegionCardError, (1, 2)), (ExtractorError, (3, 4))],
+    ids=["another region's", "not read"],
+)
+@pytest.mark.parametrize("archived", [True, False, None], ids=["row", "no row", "down"])
+async def test_an_earlier_contract_s_card_of_another_region_is_fetched_once_a_day(
+    error: type[ExtractorError], fetches: tuple[int, int], archived: bool | None
+) -> None:
+    """A household that left Bolt in January in Wallonia: the card linked is
+    Flanders's, and was downloaded again on every tick. The card archive's
+    row for the month prices the days, where it holds one: read once a day,
+    kept while GitHub does not answer, and corrected when the row is, which
+    draws the history again."""
+    fetch = AsyncMock(side_effect=error("Engie: the card is for flanders, not wallonia"))
+    stub = replace(engie.EXTRACTOR, fetch=fetch, fetch_for_month=None, fetch_index=None)
+    base = _flow_card()
+    row = AsyncMock(return_value=base if archived else None)
+    if archived is None:
+        row.side_effect = ArchiveUnavailable("HTTP 503")
+    data = record_switch(dict(ENTRY), date(2027, 1, 10))
+    kwh_days = {date(2027, 1, 1) + timedelta(days=day): 10.0 for day in range(21)}
+    billing = PeriodBilling(MonthCardCache())
+    counts, prices, drawn_from = [], [], []
+    with (
+        patch.dict(providers.EXTRACTORS, {"engie": stub}),
+        patch("custom_components.be_gas_prices.contract_periods.fetch_archived_card", row),
+    ):
+        for today, down in ((date(2027, 1, 20), (0, 0, 0)), (date(2027, 1, 21), (1,))):
+            for gone in down:
+                if gone:
+                    row.side_effect = ArchiveUnavailable("HTTP 503")
+                costs, missing = await billing.bill(
+                    AsyncMock(), data, today, kwh_days, 5_000.0, use_archive=True
+                )
+                assert (len(costs), len(missing)) == ((1, 0) if archived else (0, 1))
+            prices += [_energy_price(cost) for cost in costs]
+            counts.append(fetch.await_count)
+            drawn_from.append(billing.priced_from(data, today))
+        assert tuple(counts) == fetches
+        if not archived:
+            return
+        assert row.await_count == 2
+        assert drawn_from[0] == drawn_from[1]
+        # GitHub back, the row corrected overnight.
+        row.side_effect = None
+        row.return_value = replace(base, energy=FixedRates(price=0.09))
+        costs, _missing = await billing.bill(
+            AsyncMock(), data, today, kwh_days, 5_000.0, use_archive=True
+        )
+    prices += [_energy_price(cost) for cost in costs]
+    assert prices == [prices[0], prices[0], pytest.approx(0.09)]
+    assert billing.priced_from(data, today) != drawn_from[0]
+    assert [card for card, _dso in billing.sheet_cards(data, today)] == [row.return_value]
+
+
 def test_a_contract_that_ended_last_year_is_not_billed_this_year() -> None:
     data = dict(ENTRY)
     data[CONF_PREVIOUS_CONTRACTS] = [{**ENTRY, "until": "2025-11-30"}]
@@ -623,7 +680,7 @@ async def test_the_archive_stands_in_for_an_earlier_contract_s_card_after_a_rest
 ) -> None:
     """Nothing held and the old supplier unreachable: the archive's row for
     the month prices the contract, where the entry lets it be read, and the
-    supplier is asked again next tick."""
+    supplier is asked again next tick, the archive the next day."""
     card = _flow_card()
     fetch = AsyncMock(side_effect=ExtractorError("network error fetching x: timeout"))
     extractor = replace(engie.EXTRACTOR, fetch=fetch)
@@ -639,7 +696,7 @@ async def test_the_archive_stands_in_for_an_earlier_contract_s_card_after_a_rest
             )
             assert held is (card if use_archive else None)
     assert fetch.await_count == 2
-    assert archived.await_count == (2 if use_archive else 0)
+    assert archived.await_count == (1 if use_archive else 0)
 
 
 async def test_a_contract_signed_and_left_this_month_reads_its_card_once() -> None:

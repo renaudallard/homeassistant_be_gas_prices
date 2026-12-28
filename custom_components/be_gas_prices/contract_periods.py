@@ -80,6 +80,7 @@ from .providers.base import (
     CardNotReadableError,
     ExtractorError,
     IndexTable,
+    OtherRegionCardError,
     SupplierExtractor,
     SupplierSnapshot,
 )
@@ -491,12 +492,19 @@ class PeriodBilling:
 
     def __init__(self, months: MonthCardCache) -> None:
         self._months = months
-        self._cards: dict[tuple[str, str, str], tuple[date, SupplierSnapshot | None]] = {}
+        self._cards: dict[tuple[str, str, str], tuple[date, SupplierSnapshot]] = {}
+        # The card archive's row standing in for one never read, and the day
+        # it was asked for.
+        self._stand_ins: dict[tuple[str, str, str], tuple[date, SupplierSnapshot]] = {}
+        # The day the card linked for a contract last read as another region's.
+        self._other_region: dict[tuple[str, str, str], date] = {}
         self._tables: dict[str, tuple[date, IndexTable | None]] = {}
 
     def _current(self, supplier: str, contract: str, region: str) -> SupplierSnapshot | None:
-        """An earlier contract's card of today, as last read, or None."""
-        held = self._cards.get((supplier, contract, region))
+        """An earlier contract's card of today, as last read, else the one
+        standing in for it, or None."""
+        key = (supplier, contract, region)
+        held = self._cards.get(key) or self._stand_ins.get(key)
         return None if held is None else held[1]
 
     async def _current_card(
@@ -512,29 +520,38 @@ class PeriodBilling:
         held = self._cards.get(key)
         if held is not None and held[0] == today:
             return held[1]
-        try:
-            card, _source = await current_card(
-                session, extractor, contract, region, f"{today:%Y-%m}", use_archive=use_archive
-            )
-        except ExtractorError as err:
-            _LOGGER.debug("%s card for an earlier contract not read: %s", extractor.label, err)
-            if held is not None:
-                return held[1]
-            if not use_archive or isinstance(err, CardNotReadableError):
-                # current_card asks the archive itself for a card it
-                # cannot read.
-                return None
-            # Nothing held, as after a restart: the card archive's row for
-            # the month stands in, as it does for the entry's own card, and
-            # the supplier is asked again next tick.
+        if self._other_region.get(key) != today:
             try:
-                return await fetch_archived_card(
+                card, _source = await current_card(
+                    session, extractor, contract, region, f"{today:%Y-%m}", use_archive=use_archive
+                )
+            except ExtractorError as err:
+                _LOGGER.debug("%s card for an earlier contract not read: %s", extractor.label, err)
+                if isinstance(err, OtherRegionCardError):
+                    self._other_region[key] = today
+                elif isinstance(err, CardNotReadableError):
+                    # current_card asks the archive itself for a card it
+                    # cannot read.
+                    return self._current(*key)
+            else:
+                self._cards[key] = (today, card)
+                return card
+        # Nothing held, as after a restart: the card archive's row for the
+        # month stands in, as it does for the entry's own card, read once a
+        # day too. The supplier is asked again next tick, or tomorrow for a
+        # card that read as another region's.
+        stand_in = self._stand_ins.get(key)
+        if held is None and use_archive and (stand_in is None or stand_in[0] != today):
+            try:
+                row = await fetch_archived_card(
                     session, extractor.id, contract, region, f"{today:%Y-%m}"
                 )
-            except ArchiveUnavailable:
-                return None
-        self._cards[key] = (today, card)
-        return card
+            except ArchiveUnavailable as err:
+                _LOGGER.debug("Card archive row for an earlier contract not read: %s", err)
+            else:
+                if row is not None:
+                    self._stand_ins[key] = (today, row)
+        return self._current(*key)
 
     async def _table(
         self, session: aiohttp.ClientSession, extractor: SupplierExtractor, today: date
@@ -652,7 +669,7 @@ class PeriodBilling:
                 key: self._months.get(extractor.id, contract, region, key)
                 for key in _card_keys(period, start, end, extractor)
             }
-            current = self._cards.get((extractor.id, contract, region))
+            current = self._current(extractor.id, contract, region)
             table = self._tables.get(extractor.id)
             held.append(
                 [
@@ -664,7 +681,7 @@ class PeriodBilling:
                         for key, row in rows.items()
                         if row is not None and row.snapshot is not None
                     },
-                    None if current is None else snapshot_to_json(current[1]),
+                    None if current is None else snapshot_to_json(current),
                     None if table is None else table[1],
                 ]
             )
