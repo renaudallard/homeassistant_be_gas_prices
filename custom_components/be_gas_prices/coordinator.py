@@ -171,6 +171,8 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, _RefreshBase):
         # The probe key under which the card linked read as another region's,
         # when, and what the reader said of it.
         self._other_region: tuple[str, datetime, str] | None = None
+        # The day the last tick that asked for the card and priced on it began.
+        self._asked_on: date | None = None
         self._card_source = "live"
         # The card in hand stands in for the one of the month: restored from
         # the Store, the card archive's latest row, or a withdrawn contract's
@@ -429,6 +431,7 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, _RefreshBase):
         # reloads the entry, and what it reads belongs to the settings it
         # started under.
         digest = self._settings_digest()
+        asked_on = self._asked_on if reprice_only else dt_util.now().date()
         if not reprice_only:
             await self._refresh_snapshot()
         if self._snapshot is None:
@@ -522,6 +525,7 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, _RefreshBase):
             # and priced no card that landed.
             self._cards_priced = landed
         self.bill_check = self.check_bill()
+        self._asked_on = asked_on
         self.maybe_rank(today)
         await self._save_persistent()
         return data
@@ -545,6 +549,11 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, _RefreshBase):
         A listener calls this at the minute itself, and every tick after it
         catches a day the minute was missed on (Home Assistant was down)."""
         if not self._data.get(CONF_DAILY_COMPARE, DEFAULT_DAILY_COMPARE):
+            return
+        if self._asked_on != today and not self.entry.pref_disable_polling:
+            # The card in hand is the day before's, another month's on the
+            # 1st: the tick that asks for today's ranks. No tick may come to
+            # an entry Home Assistant does not poll.
             return
         if self.meter_reads_pending:
             # Ranked on the measured volume, once the meter read setup starts

@@ -2129,6 +2129,112 @@ async def test_the_daily_ranking_starts_at_its_minute(
     assert ranked.await_count == 1
 
 
+@pytest.mark.freeze_time("2026-09-30 23:40:00+02:00")
+async def test_a_ranking_minute_before_the_month_s_first_tick_waits_for_it(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """An entry ranking at 00:16 on 1 October asks for the card later only: at
+    its minute it held September's, and the day kept a saving against it."""
+    ranked = AsyncMock(return_value=([], 0))
+    with (
+        patch("custom_components.be_gas_prices.coordinator.rank", ranked),
+        patch("custom_components.be_gas_prices.ranking_minute", return_value=16),
+        patch("custom_components.be_gas_prices.coordinator.ranking_minute", return_value=16),
+    ):
+        entry = await _setup(hass, {**DATA, CONF_DAILY_COMPARE: True})
+        ranked.reset_mock()
+        card = fetch.return_value
+        october = replace(card, publication_label="2026-10", valid_until=date(2026, 10, 31))
+        fetch.return_value = october
+        # Pricing again without asking for the card, as after a restart just
+        # before midnight, is no such tick.
+        freezer.move_to("2026-10-01 00:10:00+02:00")
+        await entry.runtime_data.async_reprice(lambda: True)
+        assert entry.runtime_data.data.day == date(2026, 10, 1)
+        for moment, count in (("00:16:00", 0), ("01:12:00", 1)):
+            freezer.move_to(f"2026-10-01 {moment}+02:00")
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert ranked.await_count == count
+        assert entry.runtime_data.data.day == date(2026, 10, 1)
+    assert ranked.await_args is not None
+    assert ranked.await_args.kwargs["own"].card == october
+
+
+@pytest.mark.freeze_time("2026-09-30 23:40:00+02:00")
+@pytest.mark.parametrize("first", ["still fetching", "not priced"])
+async def test_a_ranking_minute_waits_for_a_first_tick_that_priced(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory, first: str
+) -> None:
+    """The minute, 00:16, falls while the tick of 00:15 reads October's card,
+    or after it found that card without the household's network, corrected an
+    hour later: ranked once either way, on the card that prices it."""
+    ranked = AsyncMock(return_value=([], 0))
+    card = fetch.return_value
+    october = replace(card, publication_label="2026-10", valid_until=date(2026, 10, 31))
+    served = asyncio.Event()
+
+    async def slow(*_args: Any) -> SupplierSnapshot:
+        await served.wait()
+        return october
+
+    with (
+        patch("custom_components.be_gas_prices.coordinator.rank", ranked),
+        patch("custom_components.be_gas_prices.ranking_minute", return_value=16),
+        patch("custom_components.be_gas_prices.coordinator.ranking_minute", return_value=16),
+    ):
+        entry = await _setup(hass, {**DATA, CONF_DAILY_COMPARE: True})
+        coordinator = entry.runtime_data
+        ranked.reset_mock()
+        if first == "still fetching":
+            fetch.side_effect = slow
+        else:
+            fetch.return_value = replace(october, dsos={DSO_RESA: card.dsos[DSO_ORES]})
+        freezer.move_to("2026-10-01 00:15:40+02:00")
+        tick = hass.async_create_task(coordinator.async_refresh())
+        for _ in range(20):
+            await asyncio.sleep(0)
+        assert tick.done() is (first == "not priced")
+        freezer.move_to("2026-10-01 00:16:00+02:00")
+        async_fire_time_changed(hass)
+        for _ in range(20):
+            await asyncio.sleep(0)
+        assert ranked.await_count == 0
+        served.set()
+        await tick
+        fetch.side_effect, fetch.return_value = None, october
+        freezer.move_to("2026-10-01 01:15:00+02:00")
+        await coordinator.async_force_refresh(wait=True)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert ranked.await_count >= 1
+    assert all(call.kwargs["own"].card == october for call in ranked.await_args_list)
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+async def test_an_entry_that_is_not_polled_is_ranked_at_its_minute(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """With Home Assistant's polling for changes off no tick is to come."""
+    ranked = AsyncMock(return_value=([], 0))
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Engie Flow",
+        data={**DATA, CONF_DAILY_COMPARE: True},
+        pref_disable_polling=True,
+    )
+    entry.add_to_hass(hass)
+    with (
+        patch("custom_components.be_gas_prices.coordinator.rank", ranked),
+        patch("custom_components.be_gas_prices.ranking_minute", return_value=76),
+        patch("custom_components.be_gas_prices.coordinator.ranking_minute", return_value=76),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        ranked.reset_mock()
+        await _tick_at(hass, freezer, "2026-09-16 01:16:00")
+        assert ranked.await_count == 1
+
+
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
 async def test_a_failed_setup_leaves_no_month_cards_task_behind(
     hass: HomeAssistant, fetch: AsyncMock

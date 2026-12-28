@@ -197,9 +197,11 @@ cards (`issues.sync_issues`).
    before the first tick's month cards have, the signing card that prices
    the household's own row among them. A time
    listener starts it at that minute; a tick after it catches a day the
-   minute was missed on. A stored ranking made for another contract, or
-   under other settings, is not restored, so a change of contract or of the
-   household's settings ranks the day again. The household's own row is
+   minute was missed on, or came before a tick had asked for the day's card
+   and priced on it, unless Home Assistant does not poll the entry. A stored
+   ranking made for another contract, or under other settings, is not
+   restored, so a change of contract or of the household's settings ranks
+   the day again. The household's own row is
    quoted on the card in hand with its signing and typed figures, the same
    way as every other row. A sweep that priced no other contract is not
    kept, so the next tick tries again.
