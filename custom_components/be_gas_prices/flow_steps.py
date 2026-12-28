@@ -436,6 +436,14 @@ class _FlowSteps:
                         self._data.pop(key, None)
                 for key in stale:
                     self._data.pop(key, None)
+                if not given.get(CONF_YTD_FROM_CONTRACT_START) and (
+                    CONF_YTD_FROM_CONTRACT_START not in self._data
+                ):
+                    # A box left as it was, and new to the entry the year
+                    # after a change of contract: stored, it reads as an edit
+                    # of the settings, which starts the check of last year's
+                    # prices again.
+                    given.pop(CONF_YTD_FROM_CONTRACT_START, None)
                 self._data.update({k: v for k, v in given.items() if v not in (None, "")})
                 if not self._data.get(CONF_CONTRACT_START_DATE) or switched:
                     self._data.pop(CONF_YTD_FROM_CONTRACT_START, None)

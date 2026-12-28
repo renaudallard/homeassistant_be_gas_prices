@@ -554,7 +554,8 @@ async def test_the_contract_form_folds_the_rarely_needed_fields(hass: HomeAssist
     result = await _household(hass, result["flow_id"], "11.4")
     data = result["data"]
     assert data[CONF_TARIFF_CARD_DATE] == "2026-02-10"
-    assert data[CONF_YTD_FROM_CONTRACT_START] is False
+    # Nor is a box left unticked kept.
+    assert CONF_YTD_FROM_CONTRACT_START not in data
     assert "advanced" not in data
     assert "signed_rate" not in data
 
@@ -713,6 +714,40 @@ async def test_correcting_a_switch_s_supplier_keeps_its_day(
     hass.config_entries.async_update_entry(entry, data=data)
     result = await _settings_to_contract(hass, entry, REGION_WALLONIA, "luminus")
     assert _suggested(result) == ({CONF_CONTRACT_START_DATE: switched} if kept else {})
+
+
+@pytest.mark.freeze_time("2027-01-05 12:00:00+01:00")
+@pytest.mark.parametrize("held", [None, False, True])
+async def test_settings_saved_as_shown_the_year_after_a_change_stay_the_same(
+    hass: HomeAssistant, held: bool | None
+) -> None:
+    """The change took the box counting the year from the contract's start
+    out of the form, and January puts it back. Stored unticked it was an
+    edit of the settings, and the check that settles December's price began
+    again in February. One the entry holds, unticked too, stays as it is."""
+    entry = _entry(hass)
+    data = record_switch(dict(entry.data), date(2026, 11, 1))
+    data |= {CONF_SUPPLIER: "engie", CONF_CONTRACT: "engie_easy_fixed"}
+    if held is not None:
+        data[CONF_YTD_FROM_CONTRACT_START] = held
+    hass.config_entries.async_update_entry(entry, data=data)
+    result = await _settings_to_contract(hass, entry, REGION_WALLONIA, "engie")
+    assert CONF_YTD_FROM_CONTRACT_START in _advanced(result["data_schema"])
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            CONF_CONTRACT: "engie_easy_fixed",
+            CONF_CONTRACT_START_DATE: "2026-11-01",
+            # The page sends a box it shows, ticked or not.
+            "advanced": {CONF_YTD_FROM_CONTRACT_START: bool(held)},
+        },
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_DSO: DSO_ORES}
+    )
+    result = await _household_options(hass, result["flow_id"])
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.data.get(CONF_YTD_FROM_CONTRACT_START) is held
 
 
 async def test_settings_unfold_the_figures_the_entry_holds(hass: HomeAssistant) -> None:
