@@ -98,6 +98,21 @@ async def test_each_month_is_priced_as_the_year_prices_its_energy(
 
 
 @pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-10-05 10:30:00+02:00")
+async def test_a_running_month_on_last_month_s_card_is_marked(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """On 5 October September's card is still the one in hand."""
+    await _meter(hass)
+    entry = await _setup_entry(hass)
+    got = await _rates(hass, entry.entry_id, "2026-10-01", "2026-11-03")
+    assert [(row["month"], row["stand_in_card"]) for row in got["months"]] == [
+        ("2026-10", True),
+        ("2026-11", False),
+    ]
+
+
+@pytest.mark.timeout(300, method="thread")
 @pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
 @pytest.mark.parametrize(
     ("ticks", "now", "named"),

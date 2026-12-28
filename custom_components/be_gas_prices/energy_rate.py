@@ -114,9 +114,12 @@ async def energy_rates(
     current = month_key(today)
     rates: list[JsonValueType] = []
     for month in months:
-        own = None if month >= current else coordinator._month_card(month)
-        cards: list[SupplierSnapshot] = [] if own is None else [own]
-        cards.append(snapshot)
+        own: SupplierSnapshot | None = snapshot
+        if month <= current:
+            own = (
+                coordinator._running_card() if month == current else coordinator._month_card(month)
+            )
+        cards = [snapshot] if own is None or own is snapshot else [own, snapshot]
         error: PricingError | None = None
         for card in cards:
             try:
@@ -148,7 +151,7 @@ async def energy_rates(
                 "provisional": bill.provisional
                 or (month > current and not isinstance(energy, FixedRates)),
                 # A custom entry's typed card is every month's own.
-                "stand_in_card": month < current and card is not own,
+                "stand_in_card": card is not own,
             }
         )
     own_card: list[JsonValueType] = []

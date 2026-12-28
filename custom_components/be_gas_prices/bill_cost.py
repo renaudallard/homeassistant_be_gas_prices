@@ -263,7 +263,11 @@ async def window_cost(
         raise _failed("no_conversion_factor")
 
     end_month = month_key(end)
-    end_card = snapshot if end_month == month_key(today) else coordinator._month_card(end_month)
+    end_card = (
+        coordinator._running_card()
+        if end_month == month_key(today)
+        else coordinator._month_card(end_month)
+    )
     stand_in = end_card is None
     costs: RunningCosts | None = None
     error: PricingError | None = None

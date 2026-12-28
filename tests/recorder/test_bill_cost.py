@@ -132,6 +132,25 @@ async def test_a_last_month_card_that_cannot_price_gives_way(
 
 
 @pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-10-05 10:30:00+02:00")
+async def test_a_running_month_on_last_month_s_card_is_named(
+    recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    """On 5 October September's card is still the one in hand: October's
+    days are billed on it, as in the year, and the month is named."""
+    await _meter(hass, hours=(date(2026, 10, 5) - FIRST).days * 24)
+    entry = await _setup_entry(hass)
+    year = {bill.month: bill for bill in entry.runtime_data.data.months}
+
+    got = await _cost(hass, entry.entry_id, "2026-10-01", "2026-10-04")
+
+    (month,) = got["months"]
+    assert month["energy"] == round(year["2026-10"].energy_cost, 2)
+    assert got["covered"] is True
+    assert got["months_on_stand_in_card"] == ["2026-10"]
+
+
+@pytest.mark.timeout(300, method="thread")
 @pytest.mark.freeze_time("2026-09-15 10:30:00+02:00")
 async def test_days_before_the_meter_are_not_covered(
     recorder_mock: Any, hass: HomeAssistant, enable_custom_integrations: None

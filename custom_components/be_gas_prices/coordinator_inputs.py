@@ -134,6 +134,7 @@ class _InputsMixin:
         def period_start(self, today: date) -> date: ...
         @property
         def region(self) -> str: ...
+        def _running_card(self) -> SupplierSnapshot | None: ...
 
     # ---- index values and calorific values ---------------------------------
 
@@ -387,16 +388,18 @@ class _InputsMixin:
 
     def _bill_rates(self, month: str, unknown: Mapping[str, str]) -> MonthRates | str:
         """What ``month`` is billed on here, for the bill check: its own
-        card, the one in hand for the running month, with the energy leg the
-        contract is billed on and the household the last tick priced. A
-        month whose card is not held is not priced, rather than on another
-        month's card; nor are the lines ``unknown`` names, with why, rather
-        than off the month's own card (:meth:`_unknown_terms`)."""
+        card, the running month's being the one in hand where it is that
+        month's (``_running_card``), with the energy leg the contract is
+        billed on and the household the last tick priced. A month whose card
+        is not held is not priced, rather than on another month's card; nor
+        are the lines ``unknown`` names, with why, rather than off the
+        month's own card (:meth:`_unknown_terms`)."""
         snapshot = self._snapshot
         household = self.household
         if snapshot is None or household is None:
             return "nothing priced yet"
-        card = snapshot if month == month_key(dt_util.now().date()) else self._month_card(month)
+        running = month == month_key(dt_util.now().date())
+        card = self._running_card() if running else self._month_card(month)
         if card is None:
             return f"no card held for {month}"
         priced, price, index = priced_month(card, self._energy_for, self._index_table, month)

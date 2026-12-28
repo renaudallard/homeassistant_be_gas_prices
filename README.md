@@ -818,7 +818,7 @@ the volume the entry prices its tier and excise on now, and on the current
 contract only. The answer has the cost VAT included, the kWh, each month's
 energy, network, taxes and fixed costs, whether the meter's history covers
 every day (`covered`, with `days_on_record`), the months billed on another
-month's card and those whose energy price is not final yet. Covered means
+month's card, this month among them while its card is not out, and those whose energy price is not final yet. Covered means
 every day of the bill and the one before it on record, with the last hour
 before the first day and the last hour of the last day, and no day the
 recorder started the meter's total over on: a meter away across either
@@ -844,8 +844,9 @@ per kWh VAT included, the leg the contract is billed on, on the month's own
 card and index as `bill_cost` prices it, without the network, levies or fixed
 costs. A month the index has not reached yet takes the latest value published,
 and a month after this one the card in hand; both are marked `provisional`
-unless the price is fixed, and `stand_in_card` names a past month priced on
-the card in hand. Where the card the contract was signed on could not be read
+unless the price is fixed, and `stand_in_card` marks a past month priced on
+the card in hand, or this month while last month's card is still the one in
+hand. Where the card the contract was signed on could not be read
 just now, the month is named (`signing_month_not_read`) as `bill_cost` names
 it, and where nobody holds that card and you did not type its price or
 formula, the months are listed (`months_on_own_card`). The Eneco integration

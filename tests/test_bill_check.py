@@ -676,6 +676,27 @@ async def test_a_bill_sensor_that_comes_later_is_checked(hass: HomeAssistant) ->
     assert state.attributes["lines"][0]["status"] == OK
 
 
+@pytest.mark.freeze_time("2026-12-02 12:00:00+01:00")
+async def test_a_month_whose_card_is_not_out_is_not_checked_on_the_last_one(
+    hass: HomeAssistant,
+) -> None:
+    """A bill to 1 December read on the 2nd, November's card still in hand
+    as Eneco put up no other: December's days are not held to it."""
+    lines = [
+        _line("Distribution variable", "2026-11-01", "2026-11-30", "kWh", 0.0192676),
+        _line("Distribution variable", "2026-12-01", "2026-12-01", "kWh", 0.0192676),
+    ]
+    attributes = {**_attributes(lines), "period_start": "2026-11-01", "period_end": "2026-12-01"}
+    hass.states.async_set(_BILL_ENTITY, "200.00", attributes)
+    entry = await _setup(hass, DATA)
+    entity = _check_entity(hass, entry)
+    assert entity is not None
+    state = hass.states.get(entity)
+    assert state is not None
+    line = state.attributes["lines"][1]
+    assert (line["status"], line["reason"]) == (NOT_COMPARED, "no card held for 2026-12")
+
+
 @pytest.mark.freeze_time("2026-11-24 12:00:00+01:00")
 async def test_without_a_bill_nothing_is_checked(hass: HomeAssistant) -> None:
     """No sensor and no card, and naming no bill once named removes its

@@ -150,6 +150,13 @@ class _CardMixin:
             and dt_util.now().date() > valid_until + SNAPSHOT_STALE_AFTER_VALIDITY
         )
 
+    def _running_card(self) -> SupplierSnapshot | None:
+        """The card in hand where it is the running month's own: None once
+        its month is over and the next card is not out. A withdrawn
+        contract's last card is the one of every month after it."""
+        card = self._snapshot
+        return None if card is None or (_over(card) and not self.withdrawn) else card
+
     async def _card_is_due(self) -> tuple[bool, str | None]:
         """Whether the card must be fetched, and the probe key seen.
 
