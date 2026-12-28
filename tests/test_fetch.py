@@ -571,6 +571,7 @@ def _server_sends_nul() -> bool:
         "https://169.254.169.254/latest/meta-data/",
         "https://[fe80::1]/",
         "//10.0.0.1/admin",
+        "https://[1:2:3]/admin",
     ],
 )
 async def test_a_redirect_is_checked_before_it_is_followed(
@@ -578,7 +579,8 @@ async def test_a_redirect_is_checked_before_it_is_followed(
 ) -> None:
     """A site that answers with a redirect to an address only the Home
     Assistant host can reach: the address is never asked, and does not
-    reach the error the user is shown."""
+    reach the error the user is shown. One that is no address raised a bare
+    ValueError, which failed the whole tick where the law was asked for."""
     async with device() as lan:
         app = _redirecting(target.replace("{device}", lan.url))
         async with https_site(app, tmp_path) as site:

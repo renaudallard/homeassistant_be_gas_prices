@@ -460,11 +460,12 @@ def _redirect_target(url: str, answer: URL, location: str) -> URL:
     debug log only, not to last_error or the diagnostics.
     """
     try:
-        target: URL | None = answer.join(URL(location))
-    except ValueError:
-        target = None
-    reason = "not a valid address" if target is None else _refusal(target)
-    if target is None or reason is not None:
+        # yarl reads a host such as "[1:2:3]" only once asked for it.
+        target = answer.join(URL(location))
+        reason = _refusal(target)
+    except (ValueError, IndexError):
+        reason = "not a valid address"
+    if reason is not None:
         _LOGGER.debug("%s redirected to %s", url, location)
         raise ExtractorError(
             f"{shown_url(url)} redirected; refusing to follow it: the target is {reason}"
