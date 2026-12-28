@@ -178,29 +178,39 @@ async def test_a_grid_revised_for_the_same_days_is_billed_once_listed() -> None:
         assert held is not None and held.revision == 7076
 
 
-async def test_a_workbook_giving_no_grid_is_read_once_and_a_failed_fetch_again() -> None:
+async def test_a_workbook_giving_no_grid_is_read_once_and_any_other_again() -> None:
     """The listing files RESA's 2028 electricity grid among the gas ones:
     a workbook that gives no grid is not downloaded again each time the
     listing is read, where one that could not be fetched is, once the
-    backoff is over."""
+    backoff is over, and so is a page the site sent in a grid's place,
+    which kept the operator on last year's until Home Assistant restarted."""
     good = "/sites/default/files/cwape-documents/ORES%20GAZ%202026.xlsx"
     other = "/sites/default/files/cwape-documents/ORES%20ELEC%202026.xlsx"
     gone = "/sites/default/files/cwape-documents/ORES%20GAZ%202026%20bis.xlsx"
+    page = "/sites/default/files/cwape-documents/ORES%20GAZ%202026%20ter.xlsx"
     session: Any = _Session()
     session.pages = {
         cwape._LISTING_URL: json.dumps(
-            [_listed(good, 6202), _listed(other, 7077), _listed(gone, 7078)]
+            [_listed(good, 6202), _listed(other, 7077), _listed(gone, 7078), _listed(page, 7079)]
         ).encode(),
         cwape._SITE + good: _ORES_2026,
-        cwape._SITE + other: b"PK not a workbook",
+        cwape._SITE + other: _NOT_A_GRID,
+        cwape._SITE + page: b"<html>One moment, please...</html>",
     }
     await cwape.ensure_network(session, 2026, DSO_ORES)
-    assert session.asked == [cwape._LISTING_URL, *(cwape._SITE + p for p in (good, other, gone))]
+    every = (good, other, gone, page)
+    assert session.asked == [cwape._LISTING_URL, *(cwape._SITE + path for path in every)]
+    session.asked.clear()
+    cwape._listing = None
+    await cwape.ensure_network(session, 2026, DSO_ORES)
+    assert session.asked == [cwape._LISTING_URL], "asked again within the backoff"
     session.asked.clear()
     cwape._listing = None
     cwape._failed_at.clear()
+    session.pages[cwape._SITE + page] = _ORES_2026
     await cwape.ensure_network(session, 2026, DSO_ORES)
-    assert session.asked == [cwape._LISTING_URL, cwape._SITE + gone]
+    assert session.asked == [cwape._LISTING_URL, cwape._SITE + gone, cwape._SITE + page]
+    assert cwape._SITE + page in cwape._grids[DSO_ORES]
 
 
 async def test_a_workbook_giving_no_grid_is_logged_once(caplog: pytest.LogCaptureFixture) -> None:

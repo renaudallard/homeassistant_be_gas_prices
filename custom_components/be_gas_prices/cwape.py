@@ -72,7 +72,7 @@ from homeassistant.util import dt as dt_util
 from . import xlsx
 from .const import DSO_ORES, DSO_RESA
 from .providers._pdf import error_text, fetch_bytes, fetch_text, shown_url
-from .providers.base import ExtractorError, SheetNetwork, stand_in_text
+from .providers.base import SheetNetwork, stand_in_text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -127,8 +127,9 @@ class _Document:
 
 # Each grid read, by its address, for the life of the process, and each
 # workbook that gave none (the listing files RESA's 2028 electricity grid
-# among the gas ones); one that could not be fetched is asked again after the
-# backoff, and so is the listing.
+# among the gas ones); one that could not be fetched, or came as something
+# else than a workbook, is asked again after the backoff, and so is the
+# listing.
 _grids: dict[str, dict[str, GridNetwork]] = {}
 _no_grid: set[str] = set()
 _failed_at: dict[str, datetime] = {}
@@ -198,11 +199,10 @@ async def ensure_network(session: aiohttp.ClientSession, year: int, dso: str) ->
                     _LOGGER.warning(
                         "CWaPE %s could not be read: %s", shown_url(doc.url), error_text(err)
                     )
-                    if isinstance(err, ExtractorError):
-                        # Not fetched: asked again after the backoff.
-                        _failed_at[doc.url] = dt_util.utcnow()
-                        continue
-                    grid = None
+                    # Not fetched, or a page in the workbook's place: asked
+                    # again after the backoff.
+                    _failed_at[doc.url] = dt_util.utcnow()
+                    continue
                 if grid is None:
                     _no_grid.add(doc.url)
                 else:
