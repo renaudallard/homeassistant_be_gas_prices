@@ -165,6 +165,8 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, _RefreshBase):
         self.extractor: SupplierExtractor = get_extractor(entry.data[CONF_SUPPLIER])
         self._snapshot: SupplierSnapshot | None = None
         self._fetched_at: datetime | None = None
+        # The last month the card in hand was known to be in force in.
+        self._card_month: str | None = None
         self._probe_key: str | None = None
         # The probe key under which the card linked read as another region's,
         # when, and what the reader said of it.

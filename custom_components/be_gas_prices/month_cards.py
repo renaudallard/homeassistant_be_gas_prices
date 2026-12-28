@@ -76,7 +76,8 @@ CardSource = Literal["supplier", "archive"]
 
 @dataclass(frozen=True)
 class MonthCard:
-    """A month's card and where it came from, or an absent month."""
+    """A month's card and where it came from, or an absent month. A card
+    with no source is the one the entry held as its month ended (``keep``)."""
 
     snapshot: SupplierSnapshot | None
     source: CardSource | None
@@ -250,6 +251,28 @@ class MonthCardCache:
     def get(self, supplier: str, contract: str, region: str, month: str) -> MonthCard | None:
         return self._rows.get(self._key(supplier, contract, region, month))
 
+    def keep(
+        self,
+        supplier: str,
+        contract: str,
+        region: str,
+        month: str,
+        snapshot: SupplierSnapshot,
+        fetched_at: datetime,
+    ) -> None:
+        """File the card an installation priced ``month`` on while it ran,
+        the last such one, where neither archive has answered: a supplier
+        without an archive serves it no more. The month is still asked for,
+        at once and then daily as an absent one is, and an answer replaces
+        this card."""
+        key = self._key(supplier, contract, region, month)
+        held = self._rows.get(key)
+        if held is None or held.snapshot is None:
+            self._rows[key] = MonthCard(snapshot, None, fetched_at, reread=True)
+        elif held.source is None:
+            # The supplier corrected it while it still served that month's.
+            self._rows[key] = replace(held, snapshot=snapshot)
+
     async def card(
         self,
         session: aiohttp.ClientSession,
@@ -283,7 +306,7 @@ class MonthCardCache:
         if (
             held is not None
             and not held.reread
-            and (held.snapshot is not None or now - held.fetched_at < _ABSENT_TTL)
+            and (held.source is not None or now - held.fetched_at < _ABSENT_TTL)
         ):
             return held
         parts = [int(part) for part in month.split("-")]
@@ -318,14 +341,18 @@ class MonthCardCache:
             # stored one (a signing card no one serves any more): it stays.
             # A release that refuses a card it once misread drops it by
             # bumping the snapshot schema.
-            row = replace(held, reread=False)
+            # One the entry kept is asked for again as an absent month is.
+            row = replace(
+                held,
+                reread=False,
+                fetched_at=now if held.source is None else held.fetched_at,
+            )
         self._rows[key] = row
         return row
 
     def to_json(self) -> dict[str, Any]:
         """The held cards for the entry's store; absent months are not kept
-        across a restart, since asking again costs a request or, for Bolt's
-        variable cards, one walk a fill shares between its months."""
+        across a restart, since asking again costs a request or two."""
         return {
             key: {
                 "snapshot": snapshot_to_json(row.snapshot),
@@ -350,7 +377,7 @@ class MonthCardCache:
                 source = value["source"]
             except (SnapshotDecodeError, KeyError, TypeError, ValueError):
                 continue
-            if source not in ("supplier", "archive"):
+            if source not in ("supplier", "archive", None):
                 continue
             self._rows[str(key)] = MonthCard(
                 snapshot=snapshot,

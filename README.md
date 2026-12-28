@@ -761,18 +761,20 @@ signed on it: a Flemish card from before the 2025 Fluvius merger, an Eneco
 or Luminus Walloon card of 2023 (Eneco's of January 2024 too), an Eneco
 Flex card from April 2022 to March 2023, an
 EnergyVision card from before February 2026, and an OCTA+ card from before
-June 2026. A card an installation has read is kept in its store; an update
-reads it again where it is still served and keeps the stored one where it is
-not, so this matters when the entry is new or its signing date changes.
+June 2026. A card an installation has read is kept in its store, the last
+one it priced each month on included; an update reads it again where it is
+still served and keeps the stored one where it is not, so this matters when
+the entry is new or its signing date changes.
 
 Bolt's own archive stops at December 2026: since 18 December 2026 its price
 list links only the current cards, on a site that serves no earlier one.
 From January 2027 a Bolt month is priced on its card while that card is
 still the current one, and once Bolt has replaced it on the card archive's
-row, or on the current card with the option off. The archive files a variable
-card under every month it was seen current in, so a month Bolt left the card
-of an earlier month in force for has a row too, unless a card that does not
-read was current in that month as well.
+row or, with the option off, on the card your installation read that month,
+else on the current card. The archive files a variable card under every
+month it was seen current in, so a month Bolt left the card of an earlier
+month in force for has a row too, unless a card that does not read was
+current in that month as well.
 
 ## Services
 

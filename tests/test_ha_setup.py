@@ -1270,6 +1270,193 @@ async def test_the_region_s_own_card_under_the_same_date_is_found_the_next_day(
 
 
 @pytest.mark.freeze_time("2026-09-30 23:30:00+02:00")
+@pytest.mark.parametrize("ends", [True, False], ids=["month's card", "until replaced"])
+async def test_the_card_in_hand_stays_its_month_s_once_the_next_one_is_out(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    fetch: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+    ends: bool,
+) -> None:
+    """Dots, and Bolt from January 2027, serve no past card: with the card
+    archive kept out, a contract signed on September's was priced on
+    October's from 1 October on, and on each next one. September's stays,
+    through a restart too."""
+    card = fetch.return_value
+    assert isinstance(card.energy, IndexedRates)
+    september = replace(card, valid_until=card.valid_until if ends else None)
+    fetch.return_value = september
+    entry = await _setup(hass, {**DATA, CONF_CONTRACT_START_DATE: "2026-09-10"})
+    energy = entry.runtime_data.data.breakdown.energy
+    fetch.return_value = replace(
+        card,
+        publication_label="October 2026",
+        valid_until=date(2026, 10, 31) if ends else None,
+        energy=replace(card.energy, base=card.energy.base + 0.01),
+    )
+    # A card in force until replaced is asked for again a day after.
+    freezer.tick(timedelta(hours=1 if ends else 25))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    coordinator = entry.runtime_data
+    assert coordinator.data.snapshot.publication_label == "October 2026"
+    assert coordinator._month_card("2026-09") == september
+    assert coordinator.data.breakdown.energy == pytest.approx(energy)
+
+    freezer.tick(timedelta(days=2))
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data._month_card("2026-09") == september
+    assert entry.runtime_data.data.breakdown.energy == pytest.approx(energy)
+
+
+@pytest.mark.parametrize(
+    ("month", "moments"),
+    [
+        ("2026-09", ("2026-10-05 10:00:00+02:00", "2026-11-01 09:00:00+01:00")),
+        ("2026-11", ("2026-11-01 10:00:00+01:00", "2026-11-01 11:00:00+01:00")),
+    ],
+    ids=["September's row through October", "November's on its first day"],
+)
+async def test_an_archive_row_is_no_other_month_s_card(
+    hass: HomeAssistant,
+    fetch: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+    month: str,
+    moments: tuple[str, str],
+) -> None:
+    """A row in force until another replaces it stands in while the supplier
+    does not read: it was filed as the card of October, which had none."""
+    row = replace(fetch.return_value, publication_label=month, valid_until=None)
+    fetch.side_effect = ExtractorError("Engie: price block not found")
+    archive = _archive({month: ArchivedRow(row, False, date.fromisoformat(f"{month}-01"))})
+    freezer.move_to(moments[0])
+    with patch(_ARCHIVED_ROW, archive):
+        entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+        coordinator = entry.runtime_data
+        assert coordinator.data.snapshot == row
+        # The month is kept through a restart.
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        coordinator = entry.runtime_data
+        fetch.side_effect = None
+        fetch.return_value = replace(row, publication_label="2026-11")
+        freezer.move_to(moments[1])
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert coordinator._month_card("2026-10") is None
+
+
+@pytest.mark.freeze_time("2026-09-30 23:30:00+02:00")
+async def test_a_card_an_older_release_stored_stays_its_month_s_too(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    fetch: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Its store names no month for a card in force until another replaces
+    it: the one it was last read in."""
+    september = replace(fetch.return_value, valid_until=None)
+    fetch.return_value = september
+    entry = await _setup(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"].pop("card_month") == "2026-09"
+    fetch.return_value = replace(september, publication_label="October 2026")
+    freezer.tick(timedelta(hours=1))
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data._month_card("2026-09") == september
+
+
+@pytest.mark.freeze_time("2026-09-30 23:30:00+02:00")
+async def test_a_last_correction_replaces_the_card_kept(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """September's card, still served in October, corrected on the 1st."""
+    entry = await _setup(hass)
+    first = fetch.return_value
+    corrected = replace(first, publication_label="September 2026, corrected")
+    october = replace(first, publication_label="October 2026", valid_until=date(2026, 10, 31))
+    for served, held in ((first, first), (corrected, first), (october, corrected)):
+        fetch.return_value = served
+        freezer.tick(timedelta(hours=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert entry.runtime_data.data.snapshot == served
+        assert entry.runtime_data._month_card("2026-09") == held
+
+
+@pytest.mark.freeze_time("2026-09-30 23:30:00+02:00")
+async def test_a_kept_card_gives_way_to_one_served_late(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    fetch: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """September's card, not served on 1 October, is asked for once a day as
+    a month nobody holds is, through a restart too, and taken once served."""
+    corrected = replace(fetch.return_value, publication_label="September 2026, corrected")
+    answers = {"2026-09": None}
+    asked: list[date] = []
+
+    async def served(_session: Any, _contract: str, _region: str, month: date) -> Any:
+        if month == date(2026, 9, 1):
+            asked.append(dt_util.now().date())
+        return answers.get(f"{month:%Y-%m}")
+
+    async def hours(count: int) -> None:
+        for _ in range(count):
+            freezer.tick(timedelta(hours=1))
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done(wait_background_tasks=True)
+
+    serving = replace(providers.EXTRACTORS["engie"], fetch_for_month=served)
+    with patch.dict(providers.EXTRACTORS, {"engie": serving}):
+        entry = await _setup(hass, {**DATA, CONF_CONTRACT_START_DATE: "2026-09-10"})
+        await hours(1)
+        kept = entry.runtime_data._month_card("2026-09")
+        assert kept == fetch.return_value
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        await hours(47)
+        assert asked == [date(2026, 10, day) for day in (1, 2)]
+        assert entry.runtime_data._month_card("2026-09") == kept
+        answers["2026-09"] = corrected
+        await hours(24)
+        assert entry.runtime_data._month_card("2026-09") == corrected
+        await hours(24)
+    assert len(asked) == 3
+
+
+@pytest.mark.freeze_time("2026-09-30 23:30:00+02:00")
+async def test_the_supplier_s_own_past_card_goes_before_the_one_kept(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """The card in hand can be the one a correction replaced within its
+    month: a supplier that serves the month is still asked for it."""
+    corrected = replace(fetch.return_value, publication_label="September 2026, corrected")
+    answers = iter([ExtractorError("network error fetching https://x: reset"), corrected])
+
+    async def served(_session: Any, _contract: str, _region: str, month: date) -> Any:
+        if month != date(2026, 9, 1):
+            return None
+        answer = next(answers)
+        if isinstance(answer, ExtractorError):
+            raise answer
+        return answer
+
+    serving = replace(providers.EXTRACTORS["engie"], fetch_for_month=served)
+    with patch.dict(providers.EXTRACTORS, {"engie": serving}):
+        entry = await _setup(hass, {**DATA, CONF_CONTRACT_START_DATE: "2026-09-10"})
+        coordinator = entry.runtime_data
+        for held in (fetch.return_value, corrected):
+            freezer.tick(timedelta(hours=1))
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert coordinator._month_card("2026-09") == held
+
+
+@pytest.mark.freeze_time("2026-09-30 23:30:00+02:00")
 async def test_a_card_whose_month_is_over_is_asked_for_again(
     hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -1633,7 +1820,7 @@ def _flux_card() -> Any:
         REGION_WALLONIA,
         fixture_text("octaplus", "G_OCTA_BOOSTFLEX_RE_WL_FR.pdf", "layout"),
     )
-    return replace(card, contract="octaplus_flux")
+    return replace(card, contract="octaplus_flux", valid_until=date(2026, 9, 30))
 
 
 def _octaplus_stub() -> Any:
@@ -1810,6 +1997,9 @@ async def test_a_withdrawn_contract_s_card_nobody_serves_any_more_is_kept(
     entry = await _set_up_flux(hass, hass_storage, "0.3.9", _september_flux(None))
     assert _grossed(entry) == ()
     assert not entry.runtime_data._reread_last_card
+    # Kept as its own month's card, and not taken for one read just now.
+    assert entry.runtime_data._month_card("2026-09") == entry.runtime_data._snapshot
+    assert entry.runtime_data.data.card_source == "cache"
     price = hass.states.get("sensor.octa_flux_current_price")
     assert price is not None and price.state != "unavailable"
 
@@ -5305,6 +5495,23 @@ async def test_a_row_that_cannot_price_the_household_stands_in_for_nothing(
         entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
     assert entry.runtime_data.data.snapshot == september
     assert entry.runtime_data.data.card_source == "archive"
+
+
+@pytest.mark.freeze_time("2026-10-01 10:00:00+02:00")
+async def test_a_row_corrected_on_the_month_s_first_day_is_taken(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """As three rows of Engie's were on 1 October 2026, the supplier down."""
+    first = replace(fetch.return_value, valid_until=date(2026, 10, 31))
+    fetch.side_effect = ExtractorError("network error fetching engie: timeout")
+    rows = {"2026-10": ArchivedRow(first, False, date(2026, 10, 1))}
+    with patch(_ARCHIVED_ROW, _archive(rows)):
+        entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
+        assert entry.runtime_data.data.snapshot == first
+        corrected = replace(first, publication_label="corrected")
+        rows["2026-10"] = ArchivedRow(corrected, False, date(2026, 10, 1))
+        await _tick_at(hass, freezer, "2026-10-01 13:00:00")
+        assert entry.runtime_data.data.snapshot == corrected
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")

@@ -101,6 +101,7 @@ class _CardMixin:
     _failing_since: date | None
     _failures: int
     _unreachable: int
+    _card_month: str | None
     _fetched_at: datetime | None
     _force_asked: int
     _force_made: int
@@ -228,6 +229,18 @@ class _CardMixin:
             self._force_refresh = False
             raise
 
+    def _keep_last_month(self) -> None:
+        """File the card in hand under its month once that is over, before
+        the next one replaces it: the month it ends with, or for a card in
+        force until another replaces it the last one it was in force in."""
+        card, at = self._snapshot, self._fetched_at
+        if card is None or at is None:
+            return
+        ends = card.valid_until
+        month = self._card_month if ends is None else f"{ends:%Y-%m}"
+        if month is not None and month < f"{dt_util.now():%Y-%m}":
+            self._months.keep(self.extractor.id, self.contract, self.region, month, card, at)
+
     async def _refresh_snapshot(self) -> None:
         if self.extractor.id == SUPPLIER_CUSTOM:
             # The household's typed card: nothing to fetch, never stale.
@@ -238,6 +251,7 @@ class _CardMixin:
             self.last_error = ""
             self._force_made = self._force_asked
             return
+        self._keep_last_month()
         if self.withdrawn:
             # Nothing to fetch: the last card held, from the store, else the
             # card of the last month it was sold, keeps pricing the contract.
@@ -268,6 +282,7 @@ class _CardMixin:
                     # staleness between two publications, and what ends the
                     # failures of a file put up and taken back meanwhile.
                     self._fetched_at = dt_util.utcnow()
+                    self._card_month = f"{dt_util.now():%Y-%m}"
                     self._failures = 0
                     self.card_unreadable = self.card_missing = False
                     self.last_error = ""
@@ -322,6 +337,7 @@ class _CardMixin:
                 # Else the supplier already serves a later month's card and
                 # no archive has the running month's: the one in hand is it.
                 self._fetched_at = dt_util.utcnow()
+                self._card_month = month
                 self._probe_key = key
                 self._stand_in = False
             # Else the site still shows a month that is over: the later card
@@ -372,7 +388,8 @@ class _CardMixin:
         except (ExtractorError, ArchiveUnavailable) as err:
             _LOGGER.debug("%s card for %s not read: %s", self.extractor.label, month, err)
             return False
-        if row.snapshot is None:
+        if row.snapshot is None or (row.source is None and self._snapshot is not None):
+            # Held by nobody, or only as the card in hand was kept.
             return True
         year, number = (int(part) for part in month.split("-"))
         self._snapshot = row.snapshot
@@ -380,6 +397,7 @@ class _CardMixin:
         self._stand_in = True
         self.card_read_by_ocr = False
         self._fetched_at = dt_util.as_utc(dt_util.start_of_local_day(date(year, number, 1)))
+        self._card_month = month
         return True
 
     async def _adopt_archived_card(self) -> None:
@@ -416,6 +434,7 @@ class _CardMixin:
                     self._card_source = "archive"
                     self._stand_in = True
                     self._fetched_at = read_at
+                    self._card_month = key
                     self.card_read_by_ocr = row.read_by_ocr
                     if row.read_by_ocr and self.card_unreadable:
                         # What a card published as images is priced on: one
@@ -426,6 +445,7 @@ class _CardMixin:
                 elif row.snapshot == self._snapshot and self._fetched_at is not None:
                     # Still the card in hand.
                     self._fetched_at = max(self._fetched_at, read_at)
+                    self._card_month = max(self._card_month or key, key)
                 return
             year, month = (year - 1, 12) if month == 1 else (year, month - 1)
 
