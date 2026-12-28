@@ -50,6 +50,7 @@ import html
 import http.client
 import json
 import re
+import runpy
 import struct
 import sys
 import time
@@ -488,6 +489,10 @@ def gas_dsos(postcode: str, town: str) -> list[str] | None:
         raise SourceError(f"Synergrid {postcode} {town!r}: no gas answer in {answer!r}")
     names = []
     for paragraph in paragraphs:
+        # A name that links to its site is the operator to ask in a place
+        # without gas (6880 Bertrix); a DSO that serves one is plain text.
+        if "<a " in paragraph:
+            continue
         # "Fluvius Kempen :+32 78 35 35 34" carries the phone number; "-"
         # stands for no gas DSO.
         name = html.unescape(TAG_RE.sub("", paragraph)).split(":", 1)[0].strip()
@@ -605,6 +610,11 @@ def main() -> int:
     if missing:
         print(f"aborting, nothing written: no postcode for {sorted(missing)}", file=sys.stderr)
         return 1
+    # Synergrid names a DSO where it is designated, gas pipes or not.
+    before = runpy.run_path(str(OUTPUT))["POSTCODES"] if OUTPUT.exists() else {}
+    for postcode, keys in sorted(table.items()):
+        if keys and before.get(postcode) == ():
+            warn(f"{postcode}: no gas before, now {keys}; check the DSO counts a connection")
     OUTPUT.write_text(render(table, unpriced, xls_url), encoding="utf-8")
     print(f"wrote {len(table)} postcodes to {OUTPUT}", file=sys.stderr)
     return 0

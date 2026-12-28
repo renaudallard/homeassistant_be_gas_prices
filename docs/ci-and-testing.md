@@ -854,6 +854,18 @@ uw gemeente" lookup, one gas DSO set per postcode, with the script's
 `OVERRIDES` applied. It prints every Synergrid answer on stdout for review and
 writes nothing when a source comes back short. Standard library only.
 
+A DSO that serves a locality is plain text in the answer. A linked name alone
+is the operator to ask where there is no gas, which Synergrid shows since late
+2026 in place of a dash
+(`test_a_linked_operator_is_not_a_dso_that_serves_gas`). It also names ORES or
+RESA as plain text in 64 Walloon postcodes the map holds without gas, as the
+one designated there: a postcode that had no gas and gets a DSO is a warning
+on stderr, to check against the connections the DSO counts before the map is
+committed. On 28 December 2026 ORES's open data
+(`ores-gaz-nombre-de-points-de-prelevement-par-localite-annuel` on odwb.be)
+counted none in its 48. RESA's (`resa-gaz-001`) counts by commune, which does
+not tell its 16 apart.
+
 Every string of the two tables is written as a literal (`_entry`): the name
 of a gas DSO without a key is Synergrid's own text, and put between quotes
 as it came, a name holding a quote became code in the module every

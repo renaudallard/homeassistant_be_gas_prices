@@ -215,3 +215,62 @@ def test_a_postcode_without_a_province_is_read_where_an_override_names_it(
     _url, postcodes = rp.bpost_postcodes()
     assert postcodes == {"7000": ["Mons"], "7010": ["SHAPE"]}
     assert rp.OVERRIDES["7010"] == ("ores",)
+
+
+def _gas(*parts: str) -> str:
+    """Synergrid's answer for a locality, gas alone."""
+    shown = "".join(f"<h3>{part}" for part in parts)
+    return (
+        '<div class="dnb_result g"><div class="type">Gas</div><div class="info">'
+        f"{shown}</div></div>"
+    )
+
+
+@pytest.mark.parametrize(
+    ("answer", "names"),
+    [
+        (
+            _gas(
+                "Distributienetbeheerder</h3><p>RESA</p>",
+                'Netoperator</h3><p><a href="https://www.resa.be" target="_blank">RESA</a></p>',
+            ),
+            ["RESA"],
+        ),
+        (
+            _gas(
+                "Distributienetbeheerder</h3>"
+                '<p><a href="https://www.ores.be" target="_blank">ORES Assets</a></p>'
+            ),
+            [],
+        ),
+        (_gas("Distributienetbeheerder</h3><p>-</p>"), []),
+        ('<div class="dnb_result e"></div>', None),
+    ],
+    ids=["4000 Liège", "6880 Bertrix", "none", "no answer"],
+)
+def test_a_linked_operator_is_not_a_dso_that_serves_gas(
+    monkeypatch: pytest.MonkeyPatch, answer: str, names: list[str] | None
+) -> None:
+    """Synergrid's answers of 28 December 2026: a place without gas has the
+    operator to ask as a link, where it had a dash in October. Read as its
+    DSO, it gave 183 Walloon postcodes gas."""
+    monkeypatch.setattr(rp, "_synergrid", lambda _form: answer)
+    assert rp.gas_dsos("6880", "Bertrix") == names
+
+
+def test_a_postcode_that_gains_gas_is_named(
+    output: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Synergrid names a DSO in 1367 since, where ORES counts no connection."""
+    table = _table(rp.MIN_POSTCODES)
+    before = {**table, "1367": (), "1368": ()}
+    output.write_text(rp.render(before, {}, "https://x/list.xls"), encoding="utf-8")
+    monkeypatch.setattr(
+        rp, "bpost_postcodes", lambda: ("https://x/list.xls", _bpost(rp.MIN_POSTCODES))
+    )
+    monkeypatch.setattr(rp, "build", lambda _bpost: ({**table, "1368": ()}, {}))
+    assert rp.main() == 0
+    warned = [line for line in capsys.readouterr().err.splitlines() if "no gas before" in line]
+    assert warned == [
+        f"warning: 1367: no gas before, now {table['1367']}; check the DSO counts a connection"
+    ]
