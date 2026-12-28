@@ -930,6 +930,7 @@ class _Held:
     """One stored month, as a coverage cell needs it."""
 
     via: str
+    # The row's own card first.
     pdfs: list[str]
     page: str | None
     # None for a card the archive holds but could not parse: there is no row.
@@ -948,9 +949,12 @@ def _held_rows(out: Path) -> dict[str, dict[tuple[str, str], dict[str, _Held]]]:
         supplier, contract, region = path.parts[-4:-1]
         sources = [s for s in row.get("_sources", []) if isinstance(s, dict)]
         pages = [s["text"] for s in sources if s.get("variant") == "text"]
+        # An earlier card the parse read on its way can sort before the one
+        # the row is for.
+        own = row.get("source_url")
         held.setdefault(supplier, {}).setdefault((contract, region), {})[path.stem] = _Held(
             via=str(row.get("_via", "live")),
-            pdfs=_pdfs_of(sources),
+            pdfs=_pdfs_of(sorted(sources, key=lambda s: s.get("url") != own)),
             page=pages[0] if pages else None,
             path=path.relative_to(out).as_posix(),
             copy_of=_named_month(row) if copied_row(row, path.stem) else None,
@@ -969,17 +973,16 @@ def _cell(
     pdf_base_url: str | None,
     archive_base_url: str | None,
 ) -> str:
-    """What a month links to: the card when one was read (once it is
-    uploaded), the page it was parsed from otherwise, and the JSON the parse
-    produced; a mirrored month and a copy of an earlier month's card say so."""
+    """What a month links to: its own card when one was read (once that one
+    is uploaded), the page it was parsed from otherwise, and the JSON the
+    parse produced; a mirrored month and a copy of an earlier month's card
+    say so."""
     if held is None:
         return ""
-    uploaded = [kept[d] for d in held.pdfs if d in kept]
     parts: list[str] = []
-    if uploaded and pdf_base_url:
-        parts.append(f"[pdf]({pdf_base_url}/{uploaded[0]})")
-    elif held.pdfs:
-        parts.append("pdf")
+    if held.pdfs:
+        card = kept.get(held.pdfs[0])
+        parts.append(_link("pdf", pdf_base_url, card) if card else "pdf")
     elif held.page is not None:
         parts.append(_link("page", archive_base_url, held.page))
     if held.path is None:

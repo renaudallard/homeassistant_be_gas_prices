@@ -354,6 +354,33 @@ def test_a_copy_says_so_on_the_coverage_sheet(tmp_path: Path) -> None:
     assert "`(copy of YYYY-MM)`" in sheet
 
 
+def test_a_month_links_its_own_card_on_the_coverage_sheet(tmp_path: Path) -> None:
+    """Bolt issued two cards in March 2026, and the first sorts before the
+    one the row is for: the cell links the row's own, and none while that one
+    is not uploaded."""
+    out = tmp_path / "gas"
+    first, own = "1" * 64, "2" * 64
+    row = _copy_shaped("2026-03", 0.0642)
+    row["source_url"] = "https://acme.test/fix_202603_2.pdf"
+    row["_sources"] = [
+        {"url": "https://acme.test/fix_202603.pdf", "variant": "layout", "pdf": first},
+        {"url": "https://acme.test/fix_202603_2.pdf", "variant": "layout", "pdf": own},
+    ]
+    path = out / ac.ROWS / "bolt" / "bolt_fix" / "flanders" / "2026-03.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(row), encoding="utf-8")
+
+    def line(*uploaded: str) -> str:
+        kept = {digest: f"gas-2026-03/{digest}.pdf" for digest in uploaded}
+        (out / "pdfs.json").write_text(json.dumps(kept), encoding="utf-8")
+        ac._write_coverage(out, "https://cards.test")
+        return (out / "coverage" / "bolt.md").read_text(encoding="utf-8").splitlines()[-1]
+
+    linked = f"[pdf](https://cards.test/gas-2026-03/{own}.pdf)"
+    assert line(first, own) == f"| bolt_fix | flanders | {linked} json |"
+    assert line(first) == "| bolt_fix | flanders | pdf json |"
+
+
 async def test_a_row_is_what_the_integration_reads_for_a_past_month(
     tmp_path: Path, web: _Session, law_reads: list[tuple[str, Any]]
 ) -> None:

@@ -811,7 +811,9 @@ asked for too, and the month's own card replaces the copy; an answer naming
 the earlier month leaves both rows as they were. `--only` restricts to a
 supplier. `--index-only` fetches nothing and only
 rewrites the coverage sheets from what is on disk, which the workflow does
-after the upload so the sheets link the PDFs just kept. A supplier is given
+after the upload so the sheets link the PDFs just kept. Of the PDFs a row
+read, its month links the one the row names as its `source_url`, and shows
+the bare `pdf` until that one is uploaded. A supplier is given
 up for the day after three network failures in a row.
 
 `scripts/card_texts.py` is the render cache both scripts share: each PDF
