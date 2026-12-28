@@ -1081,6 +1081,25 @@ def test_a_refusal_ends_the_read_where_it_is_made(
     assert not [r for r in caplog.records if "XFormObject" in r.getMessage()]
 
 
+@pytest.mark.parametrize("filters", [b"/BrotliDecode", b"[/BrotliDecode/ASCIIHexDecode]"])
+def test_a_brotli_stream_is_refused_whatever_filter_follows_it(filters: bytes) -> None:
+    """Only what the last filter hands back is counted, and nothing of a
+    stream past pypdf's own limit: 1,1 kB drawn 40 times took 28 s."""
+    form = b"<</Type/XObject/Subtype/Form/BBox[0 0 612 792]/Filter%s%s/Length 1>>"
+    payload = _pdf_from(
+        (
+            b"<</Type/Catalog/Pages 2 0 R>>",
+            b"<</Type/Pages/Kids[5 0 R]/Count 1>>",
+            b"<</Length 6>>\nstream\n/X0 Do\nendstream",
+            form % (filters, _FONT_RESOURCES) + b"\nstream\n\x80\nendstream",
+            b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 3 0 R"
+            b"/Resources<</XObject<</X0 4 0 R>>>>>>",
+        )
+    )
+    with pytest.raises(ExtractorError, match=r"^PDF carries a Brotli stream"):
+        extract_pdf_text(payload)
+
+
 def _glyphs_pdf(pages: int, glyphs: int, *, draws: int = 0) -> bytes:
     """``pages`` pages sharing one content stream that shows ``glyphs``
     glyphs, each where no other is, and draws an empty form ``draws``
