@@ -355,6 +355,26 @@ async def test_a_served_sheet_giving_nothing_is_logged_once_a_backoff(
     assert brugel.cached_network(2027) == brugel.parse_network(_text())
 
 
+async def test_a_sheet_not_fetched_is_logged_once_a_backoff(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Brugel down for 2027's sheet, 2026's bills, which was said to nobody."""
+
+    class _Down(_Session):
+        def get(self, url: str, *_a: object, **_k: object) -> _Response:
+            self.asked.append(url)
+            return _Response(_SHEET_2026) if url.endswith("Gaz-2026.pdf") else _Response(b"", 503)
+
+    caplog.set_level(logging.INFO)
+    session: Any = _Down()
+    for _ in range(2):
+        await brugel.ensure_network(session, 2027)
+    assert [record.levelname for record in caplog.records] == ["WARNING"]
+    said = caplog.records[0].getMessage()
+    assert said.startswith("Brugel 2027 gas tariff sheet not read: HTTP 503 fetching https://")
+    assert brugel.cached_network(2027) == brugel.parse_network(_text())
+
+
 class _GridSession(_Session):
     """Brugel's 2025-2029 grid, nothing else."""
 

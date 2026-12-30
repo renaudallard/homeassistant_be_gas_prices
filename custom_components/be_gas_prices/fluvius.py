@@ -61,6 +61,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any, Final
 
@@ -78,7 +79,7 @@ from .const import (
     DSO_FLUVIUS_WEST,
     DSO_FLUVIUS_ZENNE_DIJLE,
 )
-from .providers._pdf import fetch_bytes, fetch_text, shown_text
+from .providers._pdf import error_text, fetch_bytes, fetch_text, shown_text
 from .providers.base import CardNotListedError, ExtractorError, SheetNetwork, stand_in_text
 
 _LOGGER = logging.getLogger(__name__)
@@ -135,6 +136,13 @@ def data_management_fee(year: int) -> float | None:
     return _cache.get(year)
 
 
+def _failure_log(err: Exception) -> Callable[..., None]:
+    """How a sheet not fetched is logged: as a warning, since what stands in
+    for its figures bills in silence, unless Fluvius lists none for the year,
+    as in its first days."""
+    return _LOGGER.debug if isinstance(err, CardNotListedError) else _LOGGER.warning
+
+
 async def ensure_tariff_sheet(session: aiohttp.ClientSession, year: int) -> None:
     """Read ``year``'s sheet unless it is held or failed lately.
 
@@ -155,7 +163,8 @@ async def ensure_tariff_sheet(session: aiohttp.ClientSession, year: int) -> None
                     "Fluvius lists a %d gas tariff sheet that gives no data management fee", year
                 )
         except (ExtractorError, aiohttp.ClientError, TimeoutError) as err:
-            _LOGGER.debug("Fluvius %d gas tariff sheet not fetched: %s", year, err)
+            log = _failure_log(err)
+            log("Fluvius %d gas tariff sheet not fetched: %s", year, error_text(err))
             fee = None
         except xlsx.UNREADABLE as err:
             # The page came back and is not the workbook as expected, or
@@ -273,7 +282,8 @@ async def ensure_area_network(session: aiohttp.ClientSession, year: int, dso: st
                 if terms is None:
                     unread.append(wanted)
             except (ExtractorError, aiohttp.ClientError, TimeoutError) as err:
-                _LOGGER.debug("Fluvius %d gas sheet for %s not fetched: %s", wanted, dso, err)
+                log = _failure_log(err)
+                log("Fluvius %d gas sheet for %s not fetched: %s", wanted, dso, error_text(err))
                 terms = None
             except xlsx.UNREADABLE as err:
                 _LOGGER.warning(

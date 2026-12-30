@@ -270,6 +270,25 @@ async def test_a_year_not_listed_yet_yields_nothing_until_the_backoff(
         await fluvius.read_area_network(session, 2027, "antwerpen")
 
 
+async def test_a_sheet_not_fetched_is_logged_once_a_backoff(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Fluvius down, the fee is left out and the year before's network bills:
+    both were said to nobody."""
+    caplog.set_level(logging.INFO)
+    down = AsyncMock(side_effect=ExtractorError(f"HTTP 503 fetching {fluvius.LISTING_URL}"))
+    with patch.object(fluvius, "fetch_text", down):
+        for _ in range(2):
+            await ensure_tariff_sheet(AsyncMock(), 2026)
+            await fluvius.ensure_area_network(AsyncMock(), 2026, "fluvius_antwerpen")
+    said = f"not fetched: HTTP 503 fetching {fluvius.LISTING_URL}"
+    assert [(record.levelname, record.getMessage()) for record in caplog.records] == [
+        ("WARNING", f"Fluvius 2026 gas tariff sheet {said}"),
+        ("WARNING", f"Fluvius 2026 gas sheet for fluvius_antwerpen {said}"),
+        ("WARNING", f"Fluvius 2025 gas sheet for fluvius_antwerpen {said}"),
+    ]
+
+
 def _listing_2027(workbook: bytes) -> Any:
     """2026's sheet as served, and ``workbook`` listed as 2027's."""
     publication = (

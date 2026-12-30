@@ -674,8 +674,8 @@ Every hour, each entry runs one refresh:
 - **Fluvius's gas tariff sheet** of this year, once, for an entry billing a
   Flemish contract this year (an earlier one included): the data management
   fee a card may leave out. `bill_cost` reads those of its window's earlier
-  years too. A failure waits six hours; a sheet listed that gives no fee is
-  logged as a warning.
+  years too. A failure waits six hours; a sheet that is listed and not
+  fetched, or gives no fee, is logged as a warning.
 - **Your operator's network sheet** of this year, once, for a custom entry
   taking its network from it, a withdrawn contract past its last card's
   year or a Belvus one (an earlier such contract of the year included), and
@@ -685,8 +685,9 @@ Every hour, each entry runs one refresh:
   standing in until the year's is published, and the CWaPE's listing again
   every six hours for a grid revised during the year. `bill_cost` and the
   price history backfill also read the earlier years they price. A failure
-  waits six hours; a sheet published that gives no network is logged as a
-  warning naming its year and the earlier one standing in.
+  waits six hours and is logged as a warning, a year no sheet is published
+  for yet excepted; for a sheet published that gives no network it names its
+  year and the earlier one standing in.
 - **Past months' cards**, once each: a month read is kept for good, one no
   archive holds is asked again a day later, and at the next hourly tick
   where the card archive did not answer or not with a card. The card of the

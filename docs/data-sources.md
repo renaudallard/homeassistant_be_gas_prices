@@ -162,7 +162,8 @@ cell showing it.
 Every area prints the same fee (17,51 EUR/year excluding VAT in 2025,
 17,85 in 2026), so one sheet stands for all eight. A sheet that is not the
 year's gas tariff list, or whose fee row holds no single figure between 1
-and 100 EUR, gives nothing, which is logged as a warning naming the year.
+and 100 EUR, gives nothing, which is logged as a warning naming the year,
+as is one listed that could not be fetched.
 A year once read is kept for the process and in each entry's Store; a
 failure waits six hours. The tick reads this year's;
 `bill_cost` also reads each earlier year of its window.
