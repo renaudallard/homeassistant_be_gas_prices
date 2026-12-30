@@ -91,6 +91,11 @@ class ArchiveUnavailable(Exception):
     """GitHub did not answer, or not with a row; the month may well be there."""
 
 
+class NoArchivedRow(ArchiveUnavailable):
+    """GitHub answered with something that is no row, as a page in its place
+    or one cut short. That says nothing of the other months' rows."""
+
+
 class ArchivedRow(NamedTuple):
     """The card archive's row for one month."""
 
@@ -107,13 +112,13 @@ class ArchivedRow(NamedTuple):
 _NO_ROW_TOLD: set[str] = set()
 
 
-def _no_row(url: str, reason: str) -> ArchiveUnavailable:
+def _no_row(url: str, reason: str) -> NoArchivedRow:
     """The error for an answer that is no row, as a proxy's page may stand in
     the place of every one for good."""
     log = _LOGGER.debug if url in _NO_ROW_TOLD else _LOGGER.warning
     log("card archive row %s not read: %s", url, reason)
     _NO_ROW_TOLD.add(url)
-    return ArchiveUnavailable(f"no card archive row at {url}: {reason}")
+    return NoArchivedRow(f"no card archive row at {url}: {reason}")
 
 
 async def fetch_archived_card(
@@ -136,8 +141,8 @@ async def fetch_archived_row(
     month: str,
 ) -> ArchivedRow | None:
     """The card archive's row for one month, or None where it holds none this
-    release reads. Raises ArchiveUnavailable where the answer is no row at
-    all, as a page in its place or one cut short."""
+    release reads. Raises ArchiveUnavailable where GitHub does not answer,
+    NoArchivedRow where the answer is no row at all."""
     url = f"{CARD_ARCHIVE_URL}/{supplier}/{contract}/{region}/{month}.json"
     try:
         async with checked_request(session, url, timeout=20) as resp:

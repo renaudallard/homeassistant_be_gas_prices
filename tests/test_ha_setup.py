@@ -119,6 +119,7 @@ from custom_components.be_gas_prices.month_cards import (
     ArchivedRow,
     ArchiveUnavailable,
     MonthCard,
+    NoArchivedRow,
 )
 from custom_components.be_gas_prices.providers import _pdf, eneco, engie, octaplus, social
 from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
@@ -5550,6 +5551,46 @@ async def test_the_archive_s_card_is_taken_once_the_one_in_hand_is_over(
     assert coordinator.data.snapshot == october
     assert coordinator.data.card_source == "archive"
     assert not coordinator.snapshot_stale()
+
+
+@pytest.mark.freeze_time("2026-10-02 10:00:00+02:00")
+@pytest.mark.parametrize("answer", [NoArchivedRow, ArchiveUnavailable])
+async def test_an_archive_answer_that_is_no_row_leaves_the_month_before_s(
+    hass: HomeAssistant,
+    fetch: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+    answer: type[ArchiveUnavailable],
+) -> None:
+    """A first setup with the supplier down: October's row is a page, and
+    September's prices the entry until October's reads. An archive that does
+    not answer says nothing of September's either."""
+    september = fetch.return_value
+    october = _next_month(september)
+    rows = {"2026-09": ArchivedRow(september, False, date(2026, 9, 30))}
+    archive = _archive(rows)
+    held = archive.side_effect
+
+    async def october_s_is_none(*args: Any) -> ArchivedRow | None:
+        if args[-1] == "2026-10" and "2026-10" not in rows:
+            raise answer("no card archive row")
+        found: ArchivedRow | None = await held(*args)
+        return found
+
+    archive.side_effect = october_s_is_none
+    fetch.side_effect = ExtractorError("HTTP 503 fetching x")
+    entry = MockConfigEntry(domain=DOMAIN, data={**DATA, CONF_CARD_ARCHIVE: True})
+    entry.add_to_hass(hass)
+    with patch(_ARCHIVED_ROW, archive):
+        priced = await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert priced is (answer is NoArchivedRow)
+        if not priced:
+            return
+        assert entry.runtime_data.data.snapshot == september
+        rows["2026-10"] = ArchivedRow(october, False, date(2026, 10, 2))
+        await _tick_at(hass, freezer, "2026-10-02 11:00:00")
+    assert entry.runtime_data.data.snapshot == october
+    assert entry.runtime_data.data.card_source == "archive"
 
 
 @pytest.mark.freeze_time("2026-10-02 10:00:00+02:00")

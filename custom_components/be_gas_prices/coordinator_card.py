@@ -44,6 +44,7 @@ from .month_cards import (
     ArchivedRow,
     ArchiveUnavailable,
     MonthCardCache,
+    NoArchivedRow,
     card_of_month,
     current_card,
     fetch_archived_row,
@@ -414,8 +415,10 @@ class _CardMixin:
 
         This month's row first, then back a month at a time, stopping at the
         first one that holds a card and as soon as GitHub fails to answer,
-        since a month it could not read may still hold one. A row that does
-        not name the household's operator prices nothing here, and holds
+        since a month it could not read may still hold one. An answer that is
+        no row is passed over: the card before it prices the entry until the
+        month's own is read, being asked for again at each tick. A row that
+        does not name the household's operator prices nothing here, and holds
         none. Taken only if it is newer than what is held
         (:meth:`_outdated_by`).
         """
@@ -429,6 +432,8 @@ class _CardMixin:
                 row = await fetch_archived_row(
                     self._session, self.extractor.id, self.contract, self.region, key
                 )
+            except NoArchivedRow:
+                row = None
             except ArchiveUnavailable as err:
                 _LOGGER.debug("card archive unavailable: %s", err)
                 return

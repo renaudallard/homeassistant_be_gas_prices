@@ -70,7 +70,8 @@ cards (`issues.sync_issues`).
    the card archive is asked for its latest row (`_adopt_archived_card`),
    whether the fetch failed or the supplier answered with the card of a
    month over. A row that does not name the household's operator is as good
-   as none. The row is taken when it is of a later month, or of the same one,
+   as none, and so is an answer that is no row, such as a page in its place:
+   the month before's is taken until the next tick asks again. The row is taken when it is of a later month, or of the same one,
    says something else and was read (`_seen_on`) on a day after the card
    in hand was last confirmed (`_outdated_by`), and an answer whose month is
    over does not take its place. A card with no end date (Bolt's variable

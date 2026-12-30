@@ -402,7 +402,7 @@ async def test_an_archive_answer_that_is_no_row_is_not_an_absent_month(
     app.router.add_get("/rows/{tail:.*}", row)
     async with https_site(app, tmp_path) as site:
         for _tick in range(3):
-            with pytest.raises(month_cards.ArchiveUnavailable, match=says) as raised:
+            with pytest.raises(month_cards.NoArchivedRow, match=says) as raised:
                 await _archived_row(site.session, site.url("/card"))
     assert "[[[" not in str(raised.value)
     (told,) = [r for r in caplog.records if r.levelno >= logging.WARNING]
