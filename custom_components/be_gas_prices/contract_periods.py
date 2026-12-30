@@ -784,6 +784,9 @@ class PeriodBilling:
                     # Read after the fill asked for the sheets of the cards
                     # held: billed as printed until the next tick otherwise.
                     await ensure_network_sheet(session, end_card, str(period[CONF_DSO]), today.year)
+                    # The running month is named too while the supplier still
+                    # serves the last one's, or already the next one's.
+                    end_on_current = end_on_current or not own_card(end_card, current)
             if end_card is None:
                 missing.append(Unpriced(extractor.label, end))
                 continue

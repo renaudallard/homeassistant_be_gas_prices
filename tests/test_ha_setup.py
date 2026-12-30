@@ -2093,6 +2093,53 @@ async def test_a_withdrawn_contract_with_no_card_at_all_retries_and_says_why(
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+@pytest.mark.parametrize(
+    ("ends", "named"),
+    [
+        (date(2026, 8, 31), ["2026-09"]),
+        (date(2026, 10, 31), ["2026-09"]),
+        (date(2026, 9, 30), []),
+        (None, []),
+    ],
+    ids=["the last month's", "the next month's", "its own", "in force until the next"],
+)
+async def test_the_running_month_on_another_month_s_card_is_named(
+    hass: HomeAssistant, fetch: AsyncMock, ends: date | None, named: list[str]
+) -> None:
+    """A contract left on the 9th whose supplier still serves August's card:
+    billed on it, with nothing to say so."""
+    days = {date(2026, 9, 1) + timedelta(days=day): 10.0 for day in range(15)}
+    stub = replace(
+        providers.EXTRACTORS["octaplus"],
+        fetch=AsyncMock(return_value=replace(fetch.return_value, valid_until=ends)),
+        fetch_for_month=None,
+        fetch_index=None,
+    )
+    left = {
+        CONF_SUPPLIER: "octaplus",
+        CONF_CONTRACT: "octaplus_boostfix",
+        CONF_REGION: REGION_WALLONIA,
+        CONF_DSO: DSO_ORES,
+        "from": "2026-09-01",
+        "until": "2026-09-09",
+    }
+    with (
+        patch.dict(providers.EXTRACTORS, {"octaplus": stub}),
+        patch(
+            "custom_components.be_gas_prices.coordinator.GasCoordinator._read_meter",
+            AsyncMock(return_value=("energy", days)),
+        ),
+    ):
+        entry = await _setup(hass, {**DATA, CONF_PREVIOUS_CONTRACTS: [left]})
+    assert entry.runtime_data.unpriced_periods == []
+    for sensor in ("current_month_cost", "current_year_cost"):
+        state = hass.states.get(f"sensor.engie_flow_{sensor}")
+        assert state is not None and state.state != "unknown"
+        months = state.attributes["months_on_current_card"]
+        assert [month for month in months if month == "2026-09"] == named
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
 @pytest.mark.parametrize(("until", "this_month"), [("2026-05-31", []), ("2026-09-09", ["dats24"])])
 async def test_an_earlier_contract_that_cannot_be_priced_is_named(
     hass: HomeAssistant, fetch: AsyncMock, until: str, this_month: list[str]
