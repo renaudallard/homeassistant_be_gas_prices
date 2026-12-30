@@ -36,6 +36,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 
@@ -110,6 +111,36 @@ async def test_a_running_month_on_last_month_s_card_is_marked(
         ("2026-10", True),
         ("2026-11", False),
     ]
+
+
+@pytest.mark.timeout(300, method="thread")
+@pytest.mark.freeze_time("2026-09-30 22:30:00+02:00")
+async def test_only_this_month_s_card_is_its_own(
+    recorder_mock: Any,
+    hass: HomeAssistant,
+    enable_custom_integrations: None,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A card in force until another replaces it, as Bolt's, was seen in
+    force in September and not in October yet; October's card, served on 30
+    September already, is not September's: each passed for the month's own."""
+    await _meter(hass)
+    entry = await _setup_entry(hass, card=replace(_card(), valid_until=None))
+
+    async def marked(month: str) -> bool:
+        got = await _rates(hass, entry.entry_id, f"{month}-01", f"{month}-28")
+        (row,) = got["months"]
+        return bool(row["stand_in_card"])
+
+    assert await marked("2026-09") is False
+    coordinator = entry.runtime_data
+    october = replace(_card(), valid_until=date(2026, 10, 31))
+    with patch.object(coordinator, "_snapshot", october):
+        assert await marked("2026-09") is True
+    freezer.move_to("2026-10-01 00:05:00+02:00")
+    assert await marked("2026-10") is True
+    with patch.object(coordinator, "_snapshot", october):
+        assert await marked("2026-10") is False
 
 
 @pytest.mark.timeout(300, method="thread")

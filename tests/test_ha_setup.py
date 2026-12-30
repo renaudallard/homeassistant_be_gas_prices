@@ -5144,6 +5144,8 @@ async def test_a_custom_entry_prices_last_year_on_its_typed_card(hass: HomeAssis
     with patch("custom_components.be_gas_prices.month_cards.fetch_archived_card", archived):
         await coordinator.async_fill_month_cards(["2025-12"])
     archived.assert_not_called()
+    # Nor does the typed card stand in for this month's.
+    assert coordinator._running_card() is coordinator._snapshot is not None
     december = coordinator.month_price("2025-12", own_card=True)
     assert december is not None
     assert december[0].energy == pytest.approx(0.075)

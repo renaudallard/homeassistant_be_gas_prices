@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING, Any
 import aiohttp
 from homeassistant.util import dt as dt_util
 
-from .bill import add_months
+from .bill import add_months, month_key
 from .const import CONF_CARD_ARCHIVE, CONF_DSO, DEFAULT_CARD_ARCHIVE, SUPPLIER_CUSTOM
 from .contract_periods import last_month_sold
 from .month_cards import (
@@ -150,12 +150,22 @@ class _CardMixin:
             and dt_util.now().date() > valid_until + SNAPSHOT_STALE_AFTER_VALIDITY
         )
 
+    def _month_in_hand(self) -> str | None:
+        """The month the card in hand prices, "2026-12": the one it ends
+        with, or for a card in force until another replaces it the last one
+        it was seen in force in."""
+        ends = None if self._snapshot is None else self._snapshot.valid_until
+        return self._card_month if ends is None else month_key(ends)
+
     def _running_card(self) -> SupplierSnapshot | None:
-        """The card in hand where it is the running month's own: None once
-        its month is over and the next card is not out. A withdrawn
-        contract's last card is the one of every month after it."""
-        card = self._snapshot
-        return None if card is None or (_over(card) and not self.withdrawn) else card
+        """The card in hand where it is the running month's own: None where
+        it is the month before's, the next not being out, or already the
+        month after's. A withdrawn contract's last card is the one of every
+        month after it, and the household's typed card that of every month."""
+        if self.withdrawn or self.extractor.id == SUPPLIER_CUSTOM:
+            return self._snapshot
+        running = self._month_in_hand() == month_key(dt_util.now().date())
+        return self._snapshot if running else None
 
     async def _card_is_due(self) -> tuple[bool, str | None]:
         """Whether the card must be fetched, and the probe key seen.
@@ -230,14 +240,11 @@ class _CardMixin:
 
     def _keep_last_month(self) -> None:
         """File the card in hand under its month once that is over, before
-        the next one replaces it: the month it ends with, or for a card in
-        force until another replaces it the last one it was in force in."""
-        card, at = self._snapshot, self._fetched_at
-        if card is None or at is None:
+        the next one replaces it."""
+        card, at, month = self._snapshot, self._fetched_at, self._month_in_hand()
+        if card is None or at is None or month is None:
             return
-        ends = card.valid_until
-        month = self._card_month if ends is None else f"{ends:%Y-%m}"
-        if month is not None and month < f"{dt_util.now():%Y-%m}":
+        if month < month_key(dt_util.now().date()):
             self._months.keep(self.extractor.id, self.contract, self.region, month, card, at)
 
     async def _refresh_snapshot(self) -> None:
@@ -281,12 +288,12 @@ class _CardMixin:
                     # staleness between two publications, and what ends the
                     # failures of a file put up and taken back meanwhile.
                     self._fetched_at = dt_util.utcnow()
-                    self._card_month = f"{dt_util.now():%Y-%m}"
+                    self._card_month = month_key(dt_util.now().date())
                     self._failures = 0
                     self.card_unreadable = self.card_missing = False
                     self.last_error = ""
             return
-        month = f"{dt_util.now().date():%Y-%m}"
+        month = month_key(dt_util.now().date())
         try:
             async with asyncio.timeout(CARD_FETCH_BUDGET_S):
                 snapshot, source = await self._current_card(key, month)
