@@ -778,6 +778,24 @@ async def test_a_payload_that_is_no_card_is_named_by_its_size(
     assert not is_transient_fetch_error(str(err.value))
 
 
+async def test_an_empty_answer_is_a_failure_that_may_pass(
+    socket_enabled: None, tmp_path: Path
+) -> None:
+    """It says nothing of the card, and was taken for none published: the
+    day a contract was signed was priced on the month's card for a day."""
+
+    async def card(request: web.Request) -> web.Response:
+        return web.Response(body=b"", content_type="application/pdf")
+
+    async with https_site(_app(card, "/card.pdf"), tmp_path) as site:
+        url = site.url("/card.pdf")
+        with pytest.raises(ExtractorError) as err:
+            await fetch_pdf_bytes(site.session, url)
+    assert str(err.value) == f"network error fetching {url}: empty answer"
+    assert is_transient_fetch_error(str(err.value))
+    assert not is_missing_card_error(str(err.value))
+
+
 @pytest.mark.parametrize(
     ("code", "message"),
     [

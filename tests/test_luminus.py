@@ -707,7 +707,7 @@ async def test_fetch_for_month_is_none_for_a_card_that_is_not_there() -> None:
             luminus,
             "fetch_pdf_text",
             AsyncMock(
-                side_effect=ExtractorError("expected a PDF at x, got 0 bytes of something else")
+                side_effect=ExtractorError("expected a PDF at x, got 20 bytes of something else")
             ),
         ),
     ):
@@ -747,7 +747,7 @@ async def test_fetch_for_month_takes_the_month_in_brussels_time() -> None:
             luminus,
             "fetch_pdf_text",
             AsyncMock(
-                side_effect=ExtractorError("expected a PDF at x, got 0 bytes of something else")
+                side_effect=ExtractorError("expected a PDF at x, got 20 bytes of something else")
             ),
         ),
     ):
