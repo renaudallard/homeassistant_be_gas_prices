@@ -162,6 +162,43 @@ def test_a_whole_map_is_written(output: Path, monkeypatch: pytest.MonkeyPatch) -
     assert '"1000": (' in output.read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize("lost", ["the file", "POSTCODES", "its postcodes", "UNPRICED"])
+def test_a_map_the_last_run_left_broken_is_not_compared_with(
+    output: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], lost: str
+) -> None:
+    """Compared with nothing, the run named no postcode that lost its gas
+    and passed for one without a change. Told before Synergrid is asked."""
+    kept = rp.render(_table(rp.MIN_POSTCODES), {}, "https://x/list.xls")
+    broken = {
+        "the file": "",
+        "its postcodes": rp.render({}, {}, "https://x/list.xls"),
+    }.get(lost, kept.replace(f"{lost}: dict", "OTHER: dict"))
+    output.write_text(broken, encoding="utf-8")
+    asked: list[None] = []
+    monkeypatch.setattr(rp, "bpost_postcodes", lambda: asked.append(None))
+    assert rp.main() == 1
+    assert "aborting, nothing written: " in (err := capsys.readouterr().err)
+    assert "holds no map to compare with" in err
+    assert output.read_text(encoding="utf-8") == broken
+    assert asked == []
+
+
+def test_a_name_that_cannot_be_written_leaves_the_map(
+    output: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Half a surrogate pair, which JSON can hold, emptied the module."""
+    table = _table(rp.MIN_POSTCODES)
+    kept = rp.render(table, {}, "https://x/list.xls")
+    output.write_text(kept, encoding="utf-8")
+    monkeypatch.setattr(
+        rp, "bpost_postcodes", lambda: ("https://x/list.xls", _bpost(rp.MIN_POSTCODES))
+    )
+    monkeypatch.setattr(rp, "build", lambda _bpost: (table, {"1005": ("Ene\ud800xis",)}))
+    with pytest.raises(UnicodeEncodeError):
+        rp.main()
+    assert output.read_text(encoding="utf-8") == kept
+
+
 def test_a_name_synergrid_gives_is_written_as_a_string() -> None:
     """A gas DSO without a key is written under UNPRICED as Synergrid names
     it. Put between quotes as it came, a name holding a quote became code in

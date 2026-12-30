@@ -608,8 +608,21 @@ def warn_of_changes(before: dict[str, tuple[str, ...]], table: dict[str, tuple[s
             warn(f"{postcode}: was {keys}, now {now}; check the DSO changed there")
 
 
+def last_run() -> tuple[dict[str, tuple[str, ...]], dict[str, tuple[str, ...]]]:
+    """The tables the last run wrote, to report what changed since: none
+    where it wrote no module yet. One without them would let a source
+    answering short pass without a word."""
+    if not OUTPUT.exists():
+        return {}, {}
+    module = runpy.run_path(str(OUTPUT))
+    if not module.get("POSTCODES") or "UNPRICED" not in module:
+        raise SourceError(f"{OUTPUT} holds no map to compare with; delete it to do without")
+    return module["POSTCODES"], module["UNPRICED"]
+
+
 def main() -> int:
     try:
+        before, named = last_run()
         xls_url, bpost = bpost_postcodes()
         print(f"bpost: {len(bpost)} postcodes from {xls_url}", file=sys.stderr)
         if len(bpost) < MIN_POSTCODES:
@@ -625,12 +638,12 @@ def main() -> int:
     if missing:
         print(f"aborting, nothing written: no postcode for {sorted(missing)}", file=sys.stderr)
         return 1
-    written = runpy.run_path(str(OUTPUT)) if OUTPUT.exists() else {}
-    warn_of_changes(written.get("POSTCODES", {}), table)
-    for postcode, names in sorted(written.get("UNPRICED", {}).items()):
+    warn_of_changes(before, table)
+    for postcode, names in sorted(named.items()):
         if gone := set(names) - set(unpriced.get(postcode, ())):
             warn(f"{postcode}: {', '.join(sorted(gone))} no longer named there")
-    OUTPUT.write_text(render(table, unpriced, xls_url), encoding="utf-8")
+    # Encoded before the file is opened: a name UTF-8 refuses emptied it.
+    OUTPUT.write_bytes(render(table, unpriced, xls_url).encode("utf-8"))
     print(f"wrote {len(table)} postcodes to {OUTPUT}", file=sys.stderr)
     return 0
 

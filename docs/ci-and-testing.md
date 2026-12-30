@@ -862,7 +862,8 @@ RESA as plain text in 64 Walloon postcodes the map holds without gas, as the
 one designated there: a postcode that had no gas and gets a DSO is a warning
 on stderr, to check against the connections the DSO counts before the map is
 committed. A postcode that loses a DSO, changes DSO or is gone since the last
-run is one too, as an answer cut short reads the same. On 28 December 2026
+run is one too, as an answer cut short reads the same, and a module without
+the last run's tables is refused rather than compared with nothing. On 28 December 2026
 ORES's open data
 (`ores-gaz-nombre-de-points-de-prelevement-par-localite-annuel` on odwb.be)
 counted none in its 48. RESA's (`resa-gaz-001`) counts by commune, which does
