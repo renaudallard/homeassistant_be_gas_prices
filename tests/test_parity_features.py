@@ -1241,6 +1241,47 @@ async def test_the_walk_back_to_a_last_card_reads_a_shared_page_once() -> None:
     assert web.asked == ["https://acme.test/listing"] * 2
 
 
+async def test_the_walk_back_stops_asking_a_supplier_that_is_down(
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The months known to have no card were each asked for again at every
+    tick of an outage, one timeout after another, past the one that has it."""
+    december = replace(_flow_card(), energy=FixedRates(price=0.09))
+    down = False
+    months: list[str] = []
+
+    async def fetch_for_month(
+        _session: Any, _contract: str, _region: str, first: date
+    ) -> SupplierSnapshot | None:
+        months.append(f"{first:%Y-%m}")
+        if down:
+            raise ExtractorError("network error fetching x: TimeoutError")
+        return december if first == date(2025, 12, 1) else None
+
+    stub = replace(
+        engie.EXTRACTOR,
+        fetch=AsyncMock(side_effect=CardNotListedError("Engie: no gas card listed")),
+        fetch_for_month=fetch_for_month,
+        fetch_index=None,
+    )
+    data = record_switch(dict(ENTRY), date(2026, 7, 10))
+    kwh_days = {date(2026, 1, 1) + timedelta(days=day): 10.0 for day in range(200)}
+    billing = PeriodBilling(MonthCardCache())
+    asked: list[int] = []
+    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        for day in (20, 21):
+            freezer.move_to(datetime(2026, 7, day, 12, tzinfo=UTC))
+            months.clear()
+            [cost], missing = await billing.bill(
+                AsyncMock(), data, date(2026, 7, day), kwh_days, 5_000.0, use_archive=False
+            )
+            assert missing == [] and _energy_price(cost) == pytest.approx(0.09)
+            asked.append(len(months))
+            down = True
+    # Each month of this year once, then once more by the walk.
+    assert asked == [7, 7]
+
+
 async def test_a_ranking_quotes_a_typed_card_among_the_suppliers() -> None:
     """A custom household's own contract is no supplier's: handed to the
     ranking, it is quoted and sorted with the others."""
