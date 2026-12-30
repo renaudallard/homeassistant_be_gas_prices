@@ -1212,6 +1212,34 @@ async def test_an_earlier_contract_s_months_read_a_shared_page_once() -> None:
     assert web.asked == ["https://acme.test/listing"]
 
 
+@pytest.mark.freeze_time("2026-07-20 10:00:00+02:00")
+async def test_the_walk_back_to_a_last_card_reads_a_shared_page_once() -> None:
+    """A contract left this month that no month back holds a card of: the
+    page the months share is read once by the fill and once by the walk."""
+    web = _Web()
+    months: list[date] = []
+
+    async def fetch_for_month(_session: Any, _contract: str, _region: str, first: date) -> None:
+        months.append(first)
+        await _pdf.fetch_text(web, "https://acme.test/listing")  # type: ignore[arg-type]
+
+    stub = replace(
+        engie.EXTRACTOR,
+        fetch=AsyncMock(side_effect=ExtractorError("HTTP 404 fetching x")),
+        fetch_for_month=fetch_for_month,
+        fetch_index=None,
+    )
+    data = record_switch(dict(ENTRY), date(2026, 7, 10))
+    kwh_days = {date(2026, 7, 1) + timedelta(days=day): 10.0 for day in range(20)}
+    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        costs, missing = await PeriodBilling(MonthCardCache()).bill(
+            AsyncMock(), data, date(2026, 7, 20), kwh_days, 5_000.0, use_archive=False
+        )
+    assert costs == [] and len(missing) == 1
+    assert len(months) == 11
+    assert web.asked == ["https://acme.test/listing"] * 2
+
+
 async def test_a_ranking_quotes_a_typed_card_among_the_suppliers() -> None:
     """A custom household's own contract is no supplier's: handed to the
     ranking, it is quoted and sorted with the others."""

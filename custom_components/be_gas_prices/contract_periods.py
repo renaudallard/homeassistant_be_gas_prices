@@ -601,17 +601,19 @@ class PeriodBilling:
             return None
         if card_key_due(before, belgian_today()) and self._months.get(*key, before) is None:
             return None
-        for month in _months_back(before):
-            try:
-                await self._months.card(
-                    session, extractor, contract, region, month, use_archive=use_archive
-                )
-            except (ExtractorError, ArchiveUnavailable) as err:
-                _LOGGER.debug("%s card for %s not read: %s", extractor.label, month, err)
-                if self._months.get(*key, month) is None:
-                    return None
-            if (card := self._held(*key, month)) is not None:
-                return card
+        # Read once for all the months, as in fill.
+        with memoise_text_fetches({}):
+            for month in _months_back(before):
+                try:
+                    await self._months.card(
+                        session, extractor, contract, region, month, use_archive=use_archive
+                    )
+                except (ExtractorError, ArchiveUnavailable) as err:
+                    _LOGGER.debug("%s card for %s not read: %s", extractor.label, month, err)
+                    if self._months.get(*key, month) is None:
+                        return None
+                if (card := self._held(*key, month)) is not None:
+                    return card
         return None
 
     def _held(
