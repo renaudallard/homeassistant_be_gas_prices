@@ -836,6 +836,10 @@ class PeriodBilling:
                         session, extractor, contract, region, month_key(end), use_archive
                     )
                     end_on_current = True
+                if end_card is not None:
+                    # Read after the fill asked for the sheets of the cards
+                    # held: billed as printed until the next tick otherwise.
+                    await ensure_network_sheet(session, end_card, str(period[CONF_DSO]), today.year)
             if end_card is None:
                 missing.append(Unpriced(extractor.label, end))
                 continue

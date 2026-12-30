@@ -28,14 +28,14 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from freezegun import freeze_time
 
-from custom_components.be_gas_prices import fluvius, network_sheet
+from custom_components.be_gas_prices import contract_periods, fluvius, network_sheet, providers
 from custom_components.be_gas_prices.compare import IndexCache, quote_contract
 from custom_components.be_gas_prices.const import (
     CONF_CONTRACT,
@@ -255,6 +255,52 @@ def test_a_card_early_in_the_year_is_billed_on_the_year_s_own_sheet() -> None:
     assert billed.tiers[TIER_T2].proportional == pytest.approx(0.01 * VAT)
     assert billed.metering_per_year == pytest.approx(19.0 * VAT)
     assert billed.transport == printed.transport
+
+
+async def test_an_earlier_contract_is_billed_on_the_sheet_from_the_first_tick() -> None:
+    """Left on 10 January, with nothing held after a restart: the card is
+    read while the bill is made, and the sheet it is billed on with it. The
+    first tick billed the table as printed."""
+    dso = "fluvius_antwerpen"
+    data = record_switch(
+        {
+            CONF_SUPPLIER: "belvus",
+            CONF_CONTRACT: "belvus_flex_online",
+            CONF_REGION: REGION_FLANDERS,
+            CONF_DSO: dso,
+        },
+        date(2027, 1, 10),
+    )
+    stub = replace(
+        belvus.EXTRACTOR, fetch=AsyncMock(return_value=_january_2027()), fetch_index=None
+    )
+    terms = SheetNetwork(
+        t1_fixed=20.0,
+        t1_proportional=0.03,
+        t2_fixed=100.0,
+        t2_proportional=0.01,
+        metering_per_year=19.0,
+    )
+
+    async def read(_session: object, card: SupplierSnapshot, asked: str, year: int) -> None:
+        assert (card.publication_label, asked, year) == ("2027-01", dso, 2027)
+        fluvius._area[(year, asked)] = terms
+
+    billing = PeriodBilling(MonthCardCache())
+    gas = {date(2027, 1, 1) + timedelta(days=day): 100.0 for day in range(20)}
+    networks = []
+    with (
+        patch.dict(providers.EXTRACTORS, {"belvus": stub}),
+        patch.object(contract_periods, "ensure_network_sheet", AsyncMock(side_effect=read)),
+    ):
+        for _tick in range(2):
+            [cost], missing = await billing.bill(
+                AsyncMock(), data, date(2027, 1, 20), gas, 17_000.0, use_archive=False
+            )
+            assert missing == []
+            networks.append(cost.months[0].breakdown.network)
+    printed = _january_2027()
+    assert networks == [pytest.approx(0.01 * VAT + printed.dsos[dso].transport)] * 2
 
 
 async def test_the_sheet_a_january_card_is_billed_on_is_read_all_year() -> None:
