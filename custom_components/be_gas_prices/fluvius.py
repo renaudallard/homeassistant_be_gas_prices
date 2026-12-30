@@ -94,6 +94,7 @@ _PUBLICATION_RE: Final = (
     r'|distributienettarieven-gas-afname-fluvius-{area})-0101{year}-3112{year})"'
 )
 _ANY_AREA: Final = "[a-z0-9-]+"
+_ANY_YEAR: Final = r"\d{4}"
 _SHEET_RE: Final = re.compile(r'href="(/sites/fluvius/files/[^"]+\.xlsx)"')
 _TIMEOUT: Final = 20
 _FAILURE_RETRY_S: Final = 6 * 3600
@@ -201,10 +202,12 @@ async def _listed_workbook(session: aiohttp.ClientSession, year: int, area: str)
     """The listing, the first publication page it names for ``area`` and
     ``year``, then the workbook that page links, or ``None`` where it links
     none. Raises :class:`CardNotListedError` where the listing names no such
-    page, and on a failed fetch."""
+    page, and on a failed fetch or a page naming none of any year."""
     listing = await fetch_text(session, LISTING_URL, timeout=_TIMEOUT)
     publication = re.search(_PUBLICATION_RE.format(area=area, year=year), listing)
     if publication is None:
+        if re.search(_PUBLICATION_RE.format(area=_ANY_AREA, year=_ANY_YEAR), listing) is None:
+            raise ExtractorError("the listing names no gas tariff sheet at all")
         raise CardNotListedError(f"Fluvius lists no {year} gas tariff sheet")
     page = await fetch_text(session, _SITE + publication.group(1), timeout=_TIMEOUT)
     sheet = _SHEET_RE.search(page)
@@ -259,12 +262,13 @@ async def ensure_area_network(session: aiohttp.ClientSession, year: int, dso: st
     sheet for the year yet. Nothing for a key that is not a Fluvius area.
 
     A sheet listed that gives no network is logged once a backoff, with the
-    earlier year's that stands in. Never raises: the caller is the
-    coordinator tick.
+    earlier year's that stands in, and so is one not listed that has none.
+    Never raises: the caller is the coordinator tick.
     """
     if dso not in _AREA_SLUGS:
         return
     unread: list[int] = []
+    unlisted = False
     for wanted in (year, year - 1):
         key = (wanted, dso)
         if key in _area:
@@ -283,6 +287,8 @@ async def ensure_area_network(session: aiohttp.ClientSession, year: int, dso: st
                 if terms is None:
                     unread.append(wanted)
             except (ExtractorError, aiohttp.ClientError, TimeoutError) as err:
+                if wanted == year:
+                    unlisted = isinstance(err, CardNotListedError)
                 log = _failure_log(err)
                 log("Fluvius %d gas sheet for %s not fetched: %s", wanted, dso, error_text(err))
                 terms = None
@@ -307,6 +313,9 @@ async def ensure_area_network(session: aiohttp.ClientSession, year: int, dso: st
             dso,
             stand_in_text(max(earlier, default=None)),
         )
+    if unlisted and cached_area_network(year, dso) is None:
+        # A year whose sheet is not out yet has the year before's.
+        _LOGGER.warning("Fluvius lists no %d gas sheet for %s, %s", year, dso, stand_in_text(None))
 
 
 async def read_area_network(

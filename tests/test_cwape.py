@@ -318,6 +318,45 @@ async def test_a_listing_without_a_gas_grid_is_logged(
     ]
 
 
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"field_grd": "225"},
+        {"field_file": "/sites/default/files/Tarifs%202026.xlsx"},
+        {"field_file": "/sites/default/files/ORES%20GAZ%202026.xls"},
+        {"field_date_application": "2024 - 2024"},
+    ],
+    ids=["another operator", "renamed", "another format", "older"],
+)
+async def test_an_operator_listed_for_neither_year_is_logged_once_a_backoff(
+    caplog: pytest.LogCaptureFixture, changed: dict[str, str]
+) -> None:
+    """A listing that names gas grids and none of the household's operator
+    left the network to what was typed, in silence."""
+    row = _listed("/sites/default/files/ORES%20GAZ%202026.xlsx", 6202) | changed
+    session: Any = _Session()
+    session.pages[cwape._LISTING_URL] = json.dumps([row]).encode()
+    caplog.set_level(logging.INFO)
+    for _ in range(2):
+        await cwape.ensure_network(session, 2026, DSO_ORES)
+        cwape._listing = None
+    assert [(record.levelname, record.getMessage()) for record in caplog.records] == [
+        (
+            "WARNING",
+            "The CWaPE lists no gas grid for ores of 2026 or 2025, no earlier one stands in",
+        )
+    ]
+    # The year before's stands in while the year's is not out.
+    caplog.clear()
+    cwape._failed_at.clear()
+    file = "/sites/default/files/ORES%20GAZ%202026.xlsx"
+    session.pages[cwape._LISTING_URL] = json.dumps([_listed(file, 6202)]).encode()
+    session.pages[cwape._SITE + file] = _ORES_2026
+    await cwape.ensure_network(session, 2027, DSO_ORES)
+    assert cwape.cached_network(date(2027, 1, 1), DSO_ORES) is not None
+    assert caplog.records == []
+
+
 async def test_an_address_holding_half_a_surrogate_pair_never_raises(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

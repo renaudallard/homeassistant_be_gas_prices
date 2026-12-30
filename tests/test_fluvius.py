@@ -270,6 +270,39 @@ async def test_a_year_not_listed_yet_yields_nothing_until_the_backoff(
         await fluvius.read_area_network(session, 2027, "antwerpen")
 
 
+@pytest.mark.parametrize("listing", ["", '<a href="/nl/publicatie/tarieven-2026">2026</a>'])
+async def test_a_listing_naming_no_sheet_at_all_is_a_failure(
+    caplog: pytest.LogCaptureFixture, listing: str
+) -> None:
+    """Emptied, or its pages renamed: read as a year not published yet, it
+    left the fee out and the network to what was typed, in silence."""
+    caplog.set_level(logging.INFO)
+    session: Any = _Session()
+    session.pages[fluvius.LISTING_URL] = listing.encode()
+    for _ in range(2):
+        await ensure_tariff_sheet(session, 2026)
+        await fluvius.ensure_area_network(session, 2026, "fluvius_antwerpen")
+    said = "not fetched: the listing names no gas tariff sheet at all"
+    assert [record.getMessage() for record in caplog.records] == [
+        f"Fluvius 2026 gas tariff sheet {said}",
+        f"Fluvius 2026 gas sheet for fluvius_antwerpen {said}",
+        f"Fluvius 2025 gas sheet for fluvius_antwerpen {said}",
+    ]
+
+
+async def test_an_area_listed_for_neither_year_is_logged_once_a_backoff(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The listing names other areas alone: no year waiting for its sheet."""
+    caplog.set_level(logging.INFO)
+    session: Any = _Session()
+    for _ in range(2):
+        await fluvius.ensure_area_network(session, 2026, "fluvius_west")
+    assert [(record.levelname, record.getMessage()) for record in caplog.records] == [
+        ("WARNING", "Fluvius lists no 2026 gas sheet for fluvius_west, no earlier one stands in")
+    ]
+
+
 async def test_a_sheet_not_fetched_is_logged_once_a_backoff(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

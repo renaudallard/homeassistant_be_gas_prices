@@ -686,8 +686,8 @@ Every hour, each entry runs one refresh:
   every six hours for a grid revised during the year. `bill_cost` and the
   price history backfill also read the earlier years they price. A failure
   waits six hours and is logged as a warning, a year no sheet is published
-  for yet excepted; for a sheet published that gives no network it names its
-  year and the earlier one standing in.
+  for yet excepted while the year before's stands in; for a sheet published
+  that gives no network it names its year and the earlier one standing in.
 - **Past months' cards**, once each: a month read is kept for good, one no
   archive holds is asked again a day later, and at the next hourly tick
   where the card archive did not answer or not with a card. The card of the

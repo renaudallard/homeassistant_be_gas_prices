@@ -174,7 +174,8 @@ async def ensure_network(session: aiohttp.ClientSession, year: int, dso: str) ->
     """Read ``dso``'s grids for ``year`` that the listing names and are not
     held, and the year before's where those do not cover it, never raising.
     Nothing for a key that is not a Walloon gas operator. A workbook listed
-    that gives no grid is logged once, with the grid that stands in.
+    that gives no grid is logged once, and an operator listed for neither
+    year once a backoff, with the grid that stands in.
     """
     operator = _OPERATORS.get(dso)
     if operator is None:
@@ -208,6 +209,25 @@ async def ensure_network(session: aiohttp.ClientSession, year: int, dso: str) ->
                     _no_grid.add(doc.url)
                 else:
                     _grids.setdefault(dso, {})[doc.url] = grid
+        # What stands in bills in silence. An empty listing was told already,
+        # and a year not listed yet has the year before's.
+        unlisted = (
+            bool(documents)
+            and not _covers(dso, year)
+            and not any(grid_documents(documents, near, operator) for near in (year, year - 1))
+            and not _backing_off(dso)
+        )
+        if unlisted:
+            _failed_at[dso] = dt_util.utcnow()
+    if unlisted:
+        held = valid_on(_grids.get(dso, {}).values(), date(year, 1, 1))
+        _LOGGER.warning(
+            "The CWaPE lists no gas grid for %s of %d or %d, %s",
+            dso,
+            year,
+            year - 1,
+            stand_in_text(None if held is None else held.valid_from.year),
+        )
     for wanted in unread:
         held = valid_on(_grids.get(dso, {}).values(), date(wanted, 1, 1))
         _LOGGER.warning(

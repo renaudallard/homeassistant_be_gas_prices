@@ -379,6 +379,20 @@ async def test_a_sheet_not_fetched_is_logged_once_a_backoff(
     assert brugel.cached_network(2027) == brugel.parse_network(_text())
 
 
+async def test_a_sheet_served_for_neither_year_is_logged_once_a_backoff(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Nothing filed for the year nor the one before it, as after a move of
+    the site: no year waiting for its sheet."""
+    caplog.set_level(logging.INFO)
+    session: Any = _Session()
+    for _ in range(2):
+        await brugel.ensure_network(session, 2029)
+    assert [(record.levelname, record.getMessage()) for record in caplog.records] == [
+        ("WARNING", "Brugel serves no 2029 gas tariff sheet, no earlier one stands in")
+    ]
+
+
 @pytest.mark.parametrize(("year", "warned"), [(2024, []), (2027, ["WARNING"])])
 async def test_only_the_sheet_known_to_be_images_is_left_unsaid(
     caplog: pytest.LogCaptureFixture, year: int, warned: list[str]
