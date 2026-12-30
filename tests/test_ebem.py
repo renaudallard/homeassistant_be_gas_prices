@@ -498,6 +498,18 @@ async def test_another_product_s_broken_card_does_not_hide_the_household_s(
             await ebem.fetch(AsyncMock(), "ebem_gas_plus", REGION_FLANDERS)
 
 
+async def test_the_first_of_several_unread_cards_is_the_failure_told() -> None:
+    names = [f"gas-{word}" for word in ("een", "twee", "drie")]
+    broken = AsyncMock(side_effect=[ExtractorError(f"HTTP 404 fetching {name}") for name in names])
+    with (
+        patch.object(ebem, "fetch_text", AsyncMock(return_value=_split_listing(names))),
+        patch.object(ebem, "fetch_pdf_text_layout", broken),
+        pytest.raises(ExtractorError, match="gas-een"),
+    ):
+        await ebem.fetch(AsyncMock(), "ebem_variable", REGION_FLANDERS)
+    assert broken.await_count == len(names)
+
+
 async def test_a_card_that_does_not_answer_is_not_a_card_missing() -> None:
     """Which card it was cannot be told, so the month is asked again."""
     down = AsyncMock(side_effect=ExtractorError("HTTP 503 fetching x"))

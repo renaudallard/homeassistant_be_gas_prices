@@ -189,8 +189,9 @@ async def _read(
 ) -> SupplierSnapshot:
     """The product's card among one month's gas cards. Two that could be it
     are refused rather than one picked. One that cannot be read, a dead link
-    or an empty file, is another product's where the product's own reads; a
-    transient failure raises, the month being asked again for it."""
+    or an empty file, is taken for another product's where the product's own
+    reads. Where it does not, the first failure is the one told. A transient
+    failure raises, the month being asked again for it."""
     contract = _CONTRACTS_BY_ID[contract_id]
     cards: list[tuple[str, str]] = []
     unread: ExtractorError | None = None
@@ -200,7 +201,7 @@ async def _read(
         except ExtractorError as err:
             if is_transient_fetch_error(str(err)):
                 raise
-            unread = err
+            unread = unread or err
     if len(urls) > 1:
         cards = [(url, text) for url, text in cards if _household_card(text, contract)]
     if not cards and unread is not None:

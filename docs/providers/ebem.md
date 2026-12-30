@@ -18,9 +18,10 @@ Module: `custom_components/be_gas_prices/providers/ebem.py`. Tests:
   "gas" or "g@s" in the words is read, and the one that heads its block with
   the product and prints a household's VAT rate is taken. None, or two, is
   refused, and so is a card at 21% VAT. A document that cannot be read, a
-  dead link or an empty file, is left out where the product's own card reads,
-  and is the failure told where it does not. To check against the first January
-  cards.
+  dead link or an empty file, is left out where a card of the product reads:
+  which card it was cannot be told, so of two editions of one the other is
+  taken. Where none reads, the first failure is the one told. To check
+  against the first January cards.
 - The same notice says customers signed before 2027 keep their formula, which
   EBEM may no longer publish month by month. The formulas were unchanged for
   the time being.
