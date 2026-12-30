@@ -148,7 +148,8 @@ check files. A web page at a card's own address stays a missing card: Mega and
 TotalEnergies answer one for a card they do not have. An empty answer there
 is a network error too (`fetch_pdf_bytes`): it says nothing of the card. A
 reader going over several cards passes one over all the same (`site_down`),
-since the site may serve that file empty for good.
+since the site may serve that file empty for good, and the month card cache
+takes a card still empty a day later for none.
 
 What a card's address served, a PDF, an object store's error document or a
 web page, is told on the event loop as well, from the payload's first
