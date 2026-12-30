@@ -593,6 +593,21 @@ def render(
     return "\n".join(lines) + "\n"
 
 
+def warn_of_changes(before: dict[str, tuple[str, ...]], table: dict[str, tuple[str, ...]]) -> None:
+    """Report each postcode the last run listed and this one does not, or
+    whose DSOs are others: a source answering short reads as a DSO gone, and
+    the setup flow then takes a household there for one without gas."""
+    for postcode, keys in sorted(before.items()):
+        now = table.get(postcode)
+        if now is None:
+            warn(f"{postcode}: was {keys}, no longer listed")
+        elif not keys and now:
+            # Synergrid names a DSO where it is designated, gas pipes or not.
+            warn(f"{postcode}: no gas before, now {now}; check the DSO counts a connection")
+        elif now != keys:
+            warn(f"{postcode}: was {keys}, now {now}; check the DSO changed there")
+
+
 def main() -> int:
     try:
         xls_url, bpost = bpost_postcodes()
@@ -610,11 +625,11 @@ def main() -> int:
     if missing:
         print(f"aborting, nothing written: no postcode for {sorted(missing)}", file=sys.stderr)
         return 1
-    # Synergrid names a DSO where it is designated, gas pipes or not.
-    before = runpy.run_path(str(OUTPUT))["POSTCODES"] if OUTPUT.exists() else {}
-    for postcode, keys in sorted(table.items()):
-        if keys and before.get(postcode) == ():
-            warn(f"{postcode}: no gas before, now {keys}; check the DSO counts a connection")
+    written = runpy.run_path(str(OUTPUT)) if OUTPUT.exists() else {}
+    warn_of_changes(written.get("POSTCODES", {}), table)
+    for postcode, names in sorted(written.get("UNPRICED", {}).items()):
+        if gone := set(names) - set(unpriced.get(postcode, ())):
+            warn(f"{postcode}: {', '.join(sorted(gone))} no longer named there")
     OUTPUT.write_text(render(table, unpriced, xls_url), encoding="utf-8")
     print(f"wrote {len(table)} postcodes to {OUTPUT}", file=sys.stderr)
     return 0

@@ -274,3 +274,38 @@ def test_a_postcode_that_gains_gas_is_named(
     assert warned == [
         f"warning: 1367: no gas before, now {table['1367']}; check the DSO counts a connection"
     ]
+
+
+def test_a_postcode_that_loses_a_dso_is_named(
+    output: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Synergrid answering short in one postcode reads as its DSO gone, and
+    the run wrote it without a word: one gone from the list, one without its
+    gas, one with a DSO of two left, one on another, and a name without a
+    key no longer given."""
+    table = _table(rp.MIN_POSTCODES)
+    before = {
+        **table,
+        "9990": ("ores",),
+        "1001": ("ores",),
+        "1002": tuple(sorted({KEYS[2], "sibelga"})),
+        "1003": ("resa",),
+    }
+    now = {**table, "1001": ()}
+    output.write_text(
+        rp.render(before, {"1004": ("Enexis",), "1005": ("Enexis",)}, "https://x/list.xls"),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        rp, "bpost_postcodes", lambda: ("https://x/list.xls", _bpost(rp.MIN_POSTCODES))
+    )
+    monkeypatch.setattr(rp, "build", lambda _bpost: (now, {"1005": ("Enexis",)}))
+    assert rp.main() == 0
+    changed = "check the DSO changed there"
+    assert [line for line in capsys.readouterr().err.splitlines() if "warning" in line] == [
+        f"warning: 1001: was ('ores',), now (); {changed}",
+        f"warning: 1002: was {before['1002']}, now {now['1002']}; {changed}",
+        f"warning: 1003: was ('resa',), now {now['1003']}; {changed}",
+        "warning: 9990: was ('ores',), no longer listed",
+        "warning: 1004: Enexis no longer named there",
+    ]
