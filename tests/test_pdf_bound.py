@@ -294,6 +294,55 @@ def test_a_form_counts_once_for_each_time_it_is_drawn(
         extract(_form_pdf(form, 3, attrs=attrs))
 
 
+def test_a_form_that_fails_to_decode_counts_each_time_it_is_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """pypdf keeps nothing of a stream that fails, so it decodes the form
+    again at each draw, counted by nothing: 21 kB took 66 s."""
+    import base64
+
+    monkeypatch.setattr(_pdf_bound, "_MAX_DECODED_STREAM_BYTES", 1 << 20)
+    form = base64.a85encode(_comment(240_000)) + b"\x7f~>"
+    attrs = b"/Filter/ASCII85Decode"
+    draws = (1 << 20) // len(form)
+    with pytest.raises(CardNotReadableError, match="no text layer"):
+        extract_pdf_text(_form_pdf(form, draws, attrs=attrs))
+    with pytest.raises(ExtractorError, match=r"^PDF streams decode to more than"):
+        extract_pdf_text(_form_pdf(form, draws + 1, attrs=attrs))
+
+
+def test_the_failure_count_is_put_over_wrappers_that_lack_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The count of what pypdf fails to decode goes in over the wrappers a
+    release from before put in place without it, once, and hands pypdf the
+    failure."""
+    from pypdf import filters
+    from pypdf.generic import EncodedStreamObject
+
+    def bare(stream: EncodedStreamObject) -> bytes:
+        if stream._data == b"bad":
+            raise ValueError("not decoded")
+        return stream._data
+
+    monkeypatch.setattr(filters, "decode_stream_data", bare)
+    _pdf_bound_pypdf._hold_pypdf_to_the_bound()
+    first = filters.decode_stream_data
+    assert hasattr(first, _pdf_bound._MARK)
+    _pdf_bound_pypdf._hold_pypdf_to_the_bound()
+    assert filters.decode_stream_data is first
+    good, bad = EncodedStreamObject(), EncodedStreamObject()
+    good._data, bad._data = b"good", b"bad"
+    with pytest.raises(ValueError, match="not decoded"):
+        first(bad)
+    with _pdf_bound._held_to_the_bound() as reading:
+        assert first(good) == b"good"
+        for _draw in range(2):
+            with pytest.raises(ValueError, match="not decoded"):
+                first(bad)
+    assert reading.left == _pdf_bound._MAX_DECODED_STREAM_BYTES - 6
+
+
 def _fonts_pdf(pages: int, to_unicode: bytes) -> bytes:
     """``pages`` pages, each with a font of its own, all of them with
     ``to_unicode``, a FlateDecode stream, as their ToUnicode map."""
