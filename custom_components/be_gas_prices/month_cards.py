@@ -262,6 +262,30 @@ def card_of_month(card: SupplierSnapshot, month: str) -> bool:
     return card.valid_until is not None and f"{card.valid_until:%Y-%m}" == month
 
 
+def newer(card: SupplierSnapshot, held: SupplierSnapshot) -> bool:
+    """Whether ``card`` is a later card than ``held``: by its end date, or by
+    the month it names where a card has none, being in force until the next
+    one (Bolt's variable cards)."""
+    if card.valid_until is None or held.valid_until is None:
+        return card.publication_label > held.publication_label
+    return card.valid_until > held.valid_until
+
+
+def over(card: SupplierSnapshot, today: date) -> bool:
+    """Whether the month ``card`` prices has ended by ``today``."""
+    return card.valid_until is not None and today > card.valid_until
+
+
+def stays_in_hand(held: SupplierSnapshot, card: SupplierSnapshot, today: date) -> bool:
+    """Whether the card ``held`` stays where the supplier serves ``card``: it
+    still shows a month that is over, or took the later card back, or it
+    already serves a later month's and no archive has the running month's,
+    which is the one in hand."""
+    if over(card, today) and newer(held, card):
+        return True
+    return card_of_month(held, f"{today:%Y-%m}") and newer(card, held)
+
+
 class MonthCardCache:
     """Past months' cards for one entry, in memory and in its store."""
 

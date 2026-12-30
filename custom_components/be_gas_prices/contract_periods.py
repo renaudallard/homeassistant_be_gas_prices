@@ -66,7 +66,13 @@ from .const import (
     SUPPLIER_CUSTOM,
     SUPPLIER_SOCIAL,
 )
-from .month_cards import ArchiveUnavailable, MonthCardCache, current_card, fetch_archived_card
+from .month_cards import (
+    ArchiveUnavailable,
+    MonthCardCache,
+    current_card,
+    fetch_archived_card,
+    stays_in_hand,
+)
 from .network_sheet import ensure_network_sheet
 from .pricing import PricingError
 from .providers._messages import shown_text
@@ -530,6 +536,8 @@ class PeriodBilling:
                     # cannot read.
                     return self._current(*key)
             else:
+                if held is not None and stays_in_hand(held[1], card, today):
+                    card = held[1]
                 self._cards[key] = (today, card)
                 return card
         # Nothing held, as after a restart: the card archive's row for the

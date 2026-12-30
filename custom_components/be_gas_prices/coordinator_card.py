@@ -45,9 +45,11 @@ from .month_cards import (
     ArchiveUnavailable,
     MonthCardCache,
     NoArchivedRow,
-    card_of_month,
     current_card,
     fetch_archived_row,
+    newer,
+    over,
+    stays_in_hand,
 )
 from .providers._messages import shown_text
 from .providers._pdf import is_missing_card_error, is_transient_fetch_error
@@ -78,20 +80,6 @@ SNAPSHOT_STALE_AFTER_VALIDITY = timedelta(days=7)
 CARD_FETCH_BUDGET_S = 180
 # The card archive is asked back this many months for a card to stand in.
 _ARCHIVE_MONTHS_BACK = 12
-
-
-def _newer(card: SupplierSnapshot, held: SupplierSnapshot) -> bool:
-    """Whether ``card`` is a later card than ``held``: by its end date, or by
-    the month it names where a card has none, being in force until the next
-    one (Bolt's variable cards)."""
-    if card.valid_until is None or held.valid_until is None:
-        return card.publication_label > held.publication_label
-    return card.valid_until > held.valid_until
-
-
-def _over(card: SupplierSnapshot) -> bool:
-    """Whether the month ``card`` prices has ended."""
-    return card.valid_until is not None and dt_util.now().date() > card.valid_until
 
 
 class _CardMixin:
@@ -203,7 +191,7 @@ class _CardMixin:
         # its successor is out, probe or not: the successor may have gone up
         # before its month began, under the key the card in hand is kept
         # against, and no later change of key would ever come for it.
-        if _over(self._snapshot):
+        if over(self._snapshot, dt_util.now().date()):
             return True, key
         if key is not None and (key != self._probe_key or not self.card_read_by_ocr):
             return key != self._probe_key, key
@@ -296,7 +284,8 @@ class _CardMixin:
                     self.card_unreadable = self.card_missing = False
                     self.last_error = ""
             return
-        month = month_key(dt_util.now().date())
+        today = dt_util.now().date()
+        month = month_key(today)
         try:
             async with asyncio.timeout(CARD_FETCH_BUDGET_S):
                 snapshot, source = await self._current_card(key, month)
@@ -338,26 +327,30 @@ class _CardMixin:
             )
         else:
             held = self._snapshot
-            if held is None or not _over(snapshot) or not _newer(held, snapshot):
-                if held is None or not card_of_month(held, month) or not _newer(snapshot, held):
-                    self._snapshot = snapshot
-                    self._card_source = source
-                    self.card_read_by_ocr = source == "ocr"
-                # Else the supplier already serves a later month's card and
-                # no archive has the running month's: the one in hand is it.
+            stays = held is not None and stays_in_hand(held, snapshot, today)
+            if not stays:
+                self._snapshot = snapshot
+                self._card_source = source
+                self.card_read_by_ocr = source == "ocr"
+            # A site that still shows a month that is over confirms nothing
+            # of the later card in hand, which is asked for again.
+            if not stays or not over(snapshot, today):
                 self._fetched_at = dt_util.utcnow()
                 self._card_month = month
                 self._probe_key = key
                 self._stand_in = False
-            # Else the site still shows a month that is over: the later card
-            # in hand stays, unconfirmed and asked for again.
             self._force_refresh = False
             self._failures = self._unreachable = 0
             self.card_unreadable = False
             self.card_missing = False
             self.last_error = ""
         age = self.snapshot_age()
-        if self._snapshot is None or _over(self._snapshot) or age is None or age >= SNAPSHOT_TTL:
+        if (
+            self._snapshot is None
+            or over(self._snapshot, dt_util.now().date())
+            or age is None
+            or age >= SNAPSHOT_TTL
+        ):
             await self._adopt_archived_card()
 
     def _fetch_failed(self, message: str, *, transient: bool, reached: bool = False) -> None:
@@ -469,10 +462,10 @@ class _CardMixin:
         confirmed. One read on that very day may be the older of the two:
         the supplier's last answer stands."""
         held = self._snapshot
-        if held is None or _newer(row.snapshot, held):
+        if held is None or newer(row.snapshot, held):
             return True
         return (
-            not _newer(held, row.snapshot)
+            not newer(held, row.snapshot)
             and row.snapshot != held
             and self._fetched_at is not None
             and row.seen_on is not None

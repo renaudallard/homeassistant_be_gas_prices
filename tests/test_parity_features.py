@@ -699,6 +699,25 @@ async def test_the_archive_stands_in_for_an_earlier_contract_s_card_after_a_rest
     assert archived.await_count == (1 if use_archive else 0)
 
 
+@pytest.mark.parametrize("ends", ["2026-08-31", "2026-10-31"])
+async def test_an_earlier_contract_s_card_of_the_month_stays_in_hand(ends: str) -> None:
+    """Left on the 15th, on September's card: the supplier takes it back for
+    a day, August's staying up, or puts October's up on the 30th."""
+    september = _flow_card()
+    corrected = replace(september, energy=FixedRates(price=0.09))
+    other = replace(september, energy=FixedRates(price=0.07), valid_until=date.fromisoformat(ends))
+    fetch = AsyncMock(side_effect=[september, other, corrected])
+    extractor = replace(engie.EXTRACTOR, fetch=fetch, fetch_for_month=None)
+    billing = PeriodBilling(MonthCardCache())
+    for day, card in ((28, september), (29, september), (29, september), (30, corrected)):
+        held = await billing._current_card(
+            AsyncMock(), extractor, "engie_flow", "wallonia", date(2026, 9, day), False
+        )
+        assert held is card
+    # Read once a day all along.
+    assert fetch.await_count == 3
+
+
 async def test_a_contract_signed_and_left_this_month_reads_its_card_once() -> None:
     """Signed on 3 September and left on 15 September, priced after a restart
     with the supplier down: the archive's card prices both the last month
