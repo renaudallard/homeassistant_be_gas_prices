@@ -376,16 +376,23 @@ _NESTED = "[" * 100_000
         ("<!DOCTYPE html><title>Back soon</title>", "Expecting value"),
         ("", "Expecting value"),
         ('{"schema": 21, "supplier": "acme", "contr', "Unterminated string"),
-        ("null", "2026-11.json$"),
-        ('{"message": "Not now"}', "2026-11.json$"),
+        ("null", "2026-11.json: it holds no card$"),
+        ('{"message": "Not now"}', "2026-11.json: it holds no card$"),
     ],
     ids=["too large", "too deep", "a page", "empty", "cut short", "null", "another document"],
 )
 async def test_an_archive_answer_that_is_no_row_is_not_an_absent_month(
-    socket_enabled: None, tmp_path: Path, body: str, says: str
+    socket_enabled: None,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    body: str,
+    says: str,
 ) -> None:
     """It was taken for a month the archive does not hold, not asked again
-    for a day: a new entry was priced on another month's card meanwhile."""
+    for a day: a new entry was priced on another month's card meanwhile.
+    Asked again at every tick, it is told once."""
+    monkeypatch.setattr(month_cards, "_NO_ROW_TOLD", set())
 
     async def row(request: web.Request) -> web.Response:
         return web.Response(text=body, content_type="application/json")
@@ -393,9 +400,12 @@ async def test_an_archive_answer_that_is_no_row_is_not_an_absent_month(
     app = web.Application()
     app.router.add_get("/rows/{tail:.*}", row)
     async with https_site(app, tmp_path) as site:
-        with pytest.raises(month_cards.ArchiveUnavailable, match=says) as raised:
-            await _archived_row(site.session, site.url("/card"))
+        for _tick in range(3):
+            with pytest.raises(month_cards.ArchiveUnavailable, match=says) as raised:
+                await _archived_row(site.session, site.url("/card"))
     assert "[[[" not in str(raised.value)
+    (told,) = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert "2026-11.json not read" in told.getMessage()
 
 
 @pytest.mark.parametrize(

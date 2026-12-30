@@ -107,6 +107,20 @@ class ArchivedRow(NamedTuple):
     seen_on: date | None = None
 
 
+# The addresses that answered with no row and were told, each asked for again
+# at every tick: once, until a row is read there.
+_NO_ROW_TOLD: set[str] = set()
+
+
+def _no_row(url: str, reason: str) -> ArchiveUnavailable:
+    """The error for an answer that is no row, as a proxy's page may stand in
+    the place of every one for good."""
+    log = _LOGGER.debug if url in _NO_ROW_TOLD else _LOGGER.warning
+    log("card archive row %s not read: %s", url, reason)
+    _NO_ROW_TOLD.add(url)
+    return ArchiveUnavailable(f"no card archive row at {url}: {reason}")
+
+
 async def fetch_archived_card(
     session: aiohttp.ClientSession,
     supplier: str,
@@ -141,9 +155,10 @@ async def fetch_archived_row(
         raise ArchiveUnavailable(f"network error fetching {url}: {error_text(err)}") from err
     except (ExtractorError, ValueError, RecursionError) as err:
         # RecursionError: a row nested deeper than the JSON decoder's stack.
-        raise ArchiveUnavailable(f"no card archive row at {url}: {err}") from err
+        raise _no_row(url, str(err)) from err
     if not isinstance(blob, dict) or "schema" not in blob:
-        raise ArchiveUnavailable(f"no card archive row at {url}")
+        raise _no_row(url, "it holds no card")
+    _NO_ROW_TOLD.discard(url)
     try:
         snapshot = snapshot_from_json(blob)
     except (SnapshotDecodeError, RecursionError) as err:
