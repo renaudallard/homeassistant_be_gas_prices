@@ -115,13 +115,13 @@ from ._pdf import (
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
 from ._validity import day_card, end_of_month, month_card
 from .base import (
-    CardNotListedError,
     DsoOverlay,
     ExtractorError,
     IndexTable,
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    no_card_listed,
 )
 
 _SITE = "https://www.elegant.be"
@@ -203,7 +203,10 @@ def _card_url(html: str, contract: _ContractDef) -> str:
     )
     found: dict[int, str] = {int(upload): url for url, upload in pattern.findall(html)}
     if not found:
-        raise CardNotListedError(f"Elegant: no {contract.name} gas card on the listing")
+        raise no_card_listed(
+            f"Elegant: no {contract.name} gas card on the listing",
+            re.search("gas_residential", html, re.IGNORECASE),
+        )
     return found[max(found)]
 
 

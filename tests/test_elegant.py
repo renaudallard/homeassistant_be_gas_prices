@@ -48,7 +48,7 @@ from custom_components.be_gas_prices.const import (
 from custom_components.be_gas_prices.providers import elegant
 from custom_components.be_gas_prices.providers._parse import to_float
 from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
-from custom_components.be_gas_prices.providers.base import ExtractorError
+from custom_components.be_gas_prices.providers.base import CardNotListedError, ExtractorError
 from tests import approx, fixture_page, fixture_text
 
 _FLEX = "1788722319-flexgas_residential-0926.pdf"
@@ -339,6 +339,24 @@ def test_a_stable_address_in_markup_is_read_too() -> None:
         "https://cdn.elegant.be/Pricing/TariffCharts/Current/"
         "Zeker%20%26%20Vast%20Gas_Residential.pdf"
     )
+
+
+@pytest.mark.parametrize(
+    ("page", "listed"),
+    [
+        ("", False),
+        ('<html><a href="/contact">Site en maintenance</a></html>', False),
+        (f'<a href="https://www.datocms-assets.com/198110/{_FLEX}">Flex</a>', True),
+        ('<a href="https://elegant.be/x/FlexGas_Residential.pdf">Flex</a>', True),
+    ],
+)
+def test_a_page_without_a_card_is_not_a_card_not_listed(page: str, listed: bool) -> None:
+    """A blank or maintenance page says nothing of the product; a listing of
+    the other ones says it is not sold."""
+    contract = elegant._CONTRACTS_BY_ID["elegant_zeker_vast"]
+    with pytest.raises(ExtractorError) as err:
+        elegant._card_url(page, contract)
+    assert isinstance(err.value, CardNotListedError) is listed
 
 
 async def test_probe_follows_the_listing_and_the_card() -> None:
