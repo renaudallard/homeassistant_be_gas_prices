@@ -192,8 +192,8 @@ def rows(
     """The worksheet named ``sheet``, or the first sheet file, as text: one
     ``{column: text}`` per row. Raises one of :data:`UNREADABLE` on a
     payload that is not a readable workbook, one that unpacks past
-    ``max_unpacked`` bytes, or one with a member read that unpacks past
-    ``max_member`` bytes."""
+    ``max_unpacked`` bytes, one with a member read that unpacks past
+    ``max_member`` bytes, or one whose cells show more text than that."""
     _check_directory(payload)
     try:
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
@@ -207,7 +207,7 @@ def rows(
             except KeyError:
                 strings: list[str] = []
             else:
-                strings = [_text(si) for si in shared.iterfind(_NS + "si")]
+                strings = [_text(si).strip() for si in shared.iterfind(_NS + "si")]
             member = _FIRST_SHEET if sheet is None else _sheet_member(members, sheet)
             tree = ET.fromstring(members.read(member))
     except (NotImplementedError, RuntimeError) as err:
@@ -215,6 +215,7 @@ def rows(
         # method or zip version the module does not know.
         raise zipfile.BadZipFile(str(err)) from err
     out: list[dict[str, str]] = []
+    shown = 0
     for row in tree.iterfind(f"{_NS}sheetData/{_NS}row"):
         cells: dict[str, str] = {}
         for cell in row.iterfind(_NS + "c"):
@@ -227,7 +228,15 @@ def rows(
                 if value is None or value.text is None:
                     continue
                 text = strings[int(value.text)] if kind == "s" else value.text
-            cells[cell.get("r", "").rstrip("0123456789")] = text.strip()
+            text = text.strip()
+            # Any number of cells can show one shared string, and the readers
+            # search every cell: 2 kB of zip made 4,000 cells of a million
+            # characters, 3 GB copied out here. The excise tariff, the
+            # largest workbook read, shows 195,000.
+            shown += len(text)
+            if shown > max_member:
+                raise ValueError("cells show more text than the size cap")
+            cells[cell.get("r", "").rstrip("0123456789")] = text
         out.append(cells)
     return out
 

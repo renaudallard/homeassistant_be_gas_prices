@@ -249,3 +249,25 @@ def test_a_string_s_runs_and_an_inline_string_are_read() -> None:
     assert xlsx.rows(_sheet_of(data, strings), max_unpacked=_CAP) == [
         {"A": "Fluvius Antwerpen", "B": "per kWh", "C": ""}
     ]
+
+
+def _shown(text: str, cells: int) -> bytes:
+    """A workbook with ``cells`` cells showing one shared string."""
+    rows = "".join(f'<row><c r="A{n}" t="s"><v>0</v></c></row>' for n in range(1, cells + 1))
+    return _sheet_of(f"<sheetData>{rows}</sheetData>", f"<si><t>{text}</t></si>")
+
+
+def test_a_string_many_cells_show_is_counted_for_each() -> None:
+    """2 kB of zip made each of its cells a copy of a million characters,
+    and Home Assistant short of 3 GB."""
+    payload = _shown(" " + "a" * 1_000_000, 4_000)
+    assert len(payload) < 20_000
+
+    def read() -> None:
+        with pytest.raises(ValueError, match="more text than the size cap"):
+            xlsx.rows(payload, max_unpacked=_CAP)
+
+    assert _peak(read) < 32 * 1024 * 1024
+    # Shown as often as fits, the string is one string.
+    rows = xlsx.rows(_shown(" " + "a" * 1_000, 4_000), max_unpacked=_CAP)
+    assert rows == [{"A": "a" * 1_000}] * 4_000
