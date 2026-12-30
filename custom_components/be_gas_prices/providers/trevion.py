@@ -101,7 +101,7 @@ from ._pdf import (
     printed_vat_rate,
 )
 from ._rates import Contract, IndexedRates
-from ._validity import earliest_priced_month, end_of_month, month_card, site_down
+from ._validity import earliest_priced_month, end_of_month, month_card, passed_over
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -253,6 +253,7 @@ async def _named_values(session: aiohttp.ClientSession, first: date) -> dict[str
     month it is for."""
     cards = await _cards_back_to(session, first)
     values: dict[str, float] = {}
+    empty: ExtractorError | None = None
     for month, url in cards.items():
         if month < first:
             continue
@@ -261,12 +262,13 @@ async def _named_values(session: aiohttp.ClientSession, first: date) -> dict[str
         except ExtractorError as err:
             # One dead link or empty file on the listing is no reason to
             # lose every other month; a supplier that is down is.
-            if site_down(str(err)):
-                raise
+            empty = passed_over(err) or empty
             continue
         found = published_index(text)
         if found is not None:
             values[f"{found[0]:%Y-%m}"] = found[1]
+    if empty is not None and not values:
+        raise empty
     return values
 
 

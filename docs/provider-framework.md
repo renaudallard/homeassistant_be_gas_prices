@@ -147,7 +147,7 @@ seen did, from one that turned the reader away (`TURNED_AWAY`), which the live
 check files. A web page at a card's own address stays a missing card: Mega and
 TotalEnergies answer one for a card they do not have. An empty answer there
 is a network error too (`fetch_pdf_bytes`): it says nothing of the card. A
-reader going over several cards passes one over all the same (`site_down`),
+reader going over several cards passes one over all the same (`passed_over`),
 since the site may serve that file empty for good, and the month card cache
 takes a card still empty a day later for none.
 

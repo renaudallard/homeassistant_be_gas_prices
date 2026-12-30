@@ -75,7 +75,7 @@ from ._energy_together import INDEX, card_month, last_known_index, parse_card
 from ._parse import require_contract
 from ._pdf import fetch_pdf_text, fetch_text
 from ._rates import Contract
-from ._validity import earliest_priced_month, future_month, month_card, site_down
+from ._validity import earliest_priced_month, future_month, month_card, passed_over
 from .base import ExtractorError, IndexTable, SupplierExtractor, SupplierSnapshot, no_card_listed
 
 _HOST = "https://www.belvus.be"
@@ -220,6 +220,7 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     months = await _listed(session, contract)
     first = earliest_priced_month(dt_util.now().date())
     values: dict[str, float] = {}
+    empty: ExtractorError | None = None
     for month in (month for month in months if month >= first):
         try:
             stated = index_value(
@@ -228,13 +229,12 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
         except ExtractorError as err:
             # One dead link, unreadable card or empty file is no reason to
             # lose every other month; a supplier that is down is.
-            if site_down(str(err)):
-                raise
+            empty = passed_over(err) or empty
             continue
         if stated is not None:
             values[stated[0]] = stated[1]
     if not values:
-        raise ExtractorError("Belvus: no card states a TTF_RLP value")
+        raise empty or ExtractorError("Belvus: no card states a TTF_RLP value")
     return {INDEX: values}
 
 

@@ -122,12 +122,20 @@ def passing_failure(message: str) -> bool:
     )
 
 
-def site_down(message: str) -> bool:
-    """Whether an ExtractorError message tells that the site cannot be read
-    now, which its other cards would meet too: a transient failure, but not
-    an empty answer. A site that is up gives one for a single file, for good
-    where the file was uploaded empty."""
-    return is_transient_fetch_error(message) and not message.endswith(EMPTY_ANSWER)
+def passed_over(err: ExtractorError) -> ExtractorError | None:
+    """Pass over one of several cards that ``err`` kept from being read.
+
+    Raises it where the site cannot be read now, which the other cards would
+    meet too: a transient failure, but not an empty answer. A site that is
+    up gives one for a single file, for good where the file was uploaded
+    empty. Returned then, for the caller to raise where none of the others
+    will do, since it may pass; None for a dead link or an unreadable card.
+    """
+    if str(err).endswith(EMPTY_ANSWER):
+        return err
+    if is_transient_fetch_error(str(err)):
+        raise err
+    return None
 
 
 async def day_card(

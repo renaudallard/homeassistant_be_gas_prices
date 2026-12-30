@@ -89,11 +89,10 @@ from ._pdf import (
     NL_MONTHS,
     fetch_pdf_text_layout,
     fetch_text,
-    is_transient_fetch_error,
     printed_vat_rate,
 )
 from ._rates import Contract, IndexedRates
-from ._validity import end_of_month, future_month, month_card, site_down
+from ._validity import end_of_month, future_month, month_card, passed_over
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -191,12 +190,9 @@ async def _read_month(
         try:
             snapshot = await _read(session, contract.contract_id, region, url)
         except ExtractorError as err:
-            if site_down(str(err)):
-                raise
             # Another year's card of the same name that cannot be read: the
             # one asked for may still be further down the listing.
-            if is_transient_fetch_error(str(err)):
-                empty = err
+            empty = passed_over(err) or empty
             continue
         if snapshot.valid_until == wanted:
             return snapshot
