@@ -898,6 +898,8 @@ def test_a_redirect_loop_is_named_without_a_status() -> None:
         ("https://www.energie.be/api/v1/data/document?key=Indexation", None),
         ("https://cdn.elegant.be/Current/Flex Gas_Residential.pdf", None),
         ("https://x.be/a`b`<i>[c](d)", "https://x.be/a%60b%60%3Ci%3E%5Bc%5D(d)"),
+        # What JSON makes of an escaped half of a surrogate pair.
+        ("https://x.be/ORES \ud83d.xlsx", "https://x.be/ORES%20?.xlsx"),
     ],
 )
 def test_an_address_is_quoted_as_a_url_holds_it(url: str, shown: str | None) -> None:

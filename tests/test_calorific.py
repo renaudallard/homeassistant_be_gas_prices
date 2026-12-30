@@ -206,6 +206,19 @@ async def test_the_key_goes_in_a_header_and_stays_out_of_errors(
     assert queries and all(key not in query for query in queries)
 
 
+async def test_a_path_holding_half_a_surrogate_pair_is_a_calorific_error(
+    socket_enabled: None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The list's JSON can escape one, and quoting it raised an error the
+    refresh does not catch."""
+    async with https_site(web.Application(), tmp_path) as site:
+        monkeypatch.setattr(calorific, "ATRIAS_API_URL", site.url(""))
+        with pytest.raises(CalorificError, match=r"^HTTP 404 fetching .*/2026%2F%3F\.txt$"):
+            await calorific.fetch_month(
+                site.session, client_context(), "0123abcd", "2026/\ud83d.txt"
+            )
+
+
 async def test_a_folder_list_nested_past_the_decoder_s_depth_is_a_calorific_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

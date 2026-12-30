@@ -298,6 +298,18 @@ async def test_a_listing_that_does_not_answer_never_raises() -> None:
     assert session.asked == [], "a listing that failed was asked again at once"
 
 
+async def test_an_address_holding_half_a_surrogate_pair_never_raises(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The listing's JSON can escape one: the message naming the address
+    raised, and with it the whole refresh."""
+    session: Any = _Session()
+    session.pages[cwape._LISTING_URL] = json.dumps([_listed("/ORES \ud83d.xlsx", 6202)]).encode()
+    await cwape.ensure_network(session, 2026, DSO_ORES)
+    [message] = [record.getMessage() for record in caplog.records if record.name == cwape.__name__]
+    assert message.startswith("CWaPE https://www.cwape.be/ORES%20?.xlsx could not be read: ")
+
+
 def test_a_document_s_replaced_file_is_the_one_billed() -> None:
     """The CWaPE put another file under a document already listed: both are
     held, for the same days and under the same number."""

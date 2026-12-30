@@ -185,9 +185,10 @@ def shown_url(url: str) -> str:
 
     Percent-encoded wherever a URL may not hold the character as it is, so
     markup that a page put in a link reaches a Repairs card as escapes
-    rather than as a link or an image there.
+    rather than as a link or an image there. Half a surrogate pair, which a
+    JSON listing can hold, shows as "?".
     """
-    return shown_text(quote(url, safe=":/?#@!$&'()*+,;=%~"))
+    return shown_text(quote(url, safe=":/?#@!$&'()*+,;=%~", errors="replace"))
 
 
 def error_text(err: BaseException) -> str:
