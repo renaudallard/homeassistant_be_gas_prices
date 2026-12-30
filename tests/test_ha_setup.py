@@ -1368,6 +1368,32 @@ async def test_a_card_an_older_release_stored_stays_its_month_s_too(
     assert entry.runtime_data._month_card("2026-09") == september
 
 
+@pytest.mark.freeze_time("2026-09-15 12:00:00+02:00")
+async def test_the_archive_s_card_an_older_release_stored_keeps_its_month(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    fetch: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The archive's September row, in hand in October while no card of it is
+    out, was stored with the instant September ended: read as October's, it
+    was filed as October's own card in November."""
+    september = replace(fetch.return_value, valid_until=None)
+    fetch.return_value = september
+    entry = await _setup(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    stored = hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"]
+    del stored["card_month"]
+    stored["fetched_at"] = "2026-09-30T22:00:00+00:00"
+    fetch.side_effect = ExtractorError("Engie: the card is for another region")
+    for moment in ("2026-10-20 12:00:00+02:00", "2026-11-02 12:00:00+01:00"):
+        freezer.move_to(moment)
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert entry.runtime_data._month_card("2026-09") == september
+        assert entry.runtime_data._month_card("2026-10") is None
+
+
 @pytest.mark.freeze_time("2026-09-30 23:30:00+02:00")
 async def test_a_last_correction_replaces_the_card_kept(
     hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory

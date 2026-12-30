@@ -134,9 +134,12 @@ class _StoreMixin:
         try:
             snapshot = snapshot_from_json(blob.get("snapshot"))
             fetched_at = datetime.fromisoformat(blob["fetched_at"])
-            # An older release's store names no month.
-            card_month = str(blob.get("card_month") or f"{dt_util.as_local(fetched_at):%Y-%m}")
-        except (SnapshotDecodeError, KeyError, TypeError, ValueError):
+            # An older release's store names no month. The card archive's row
+            # of a month over was given the time that month ended, the first
+            # instant of the next.
+            last = dt_util.as_local(fetched_at - timedelta(microseconds=1))
+            card_month = str(blob.get("card_month") or f"{last:%Y-%m}")
+        except (SnapshotDecodeError, KeyError, TypeError, ValueError, OverflowError):
             snapshot = None
             fetched_at = None
             card_month = None
