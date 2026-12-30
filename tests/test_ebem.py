@@ -471,6 +471,33 @@ async def test_a_lone_small_business_card_is_refused() -> None:
         await ebem.fetch(AsyncMock(), "ebem_variable", REGION_FLANDERS)
 
 
+@pytest.mark.parametrize(
+    "failure",
+    ["HTTP 404 fetching x", "expected a PDF at x, got 0 bytes of something else"],
+    ids=["dead link", "empty file"],
+)
+@pytest.mark.parametrize("turn", range(4))
+async def test_another_product_s_broken_card_does_not_hide_the_household_s(
+    failure: str, turn: int
+) -> None:
+    names = [*_SPLIT_NAMES][turn:] + [*_SPLIT_NAMES][:turn]
+
+    async def one_broken(session: object, url: str) -> str:
+        if "g@s-plus-huishoudelijk" in url:
+            raise ExtractorError(failure)
+        return await _split_pdf(session, url)
+
+    with (
+        patch.object(ebem, "fetch_text", AsyncMock(return_value=_split_listing(names))),
+        patch.object(ebem, "fetch_pdf_text_layout", one_broken),
+    ):
+        snap = await ebem.fetch(AsyncMock(), "ebem_variable", REGION_FLANDERS)
+        assert "gas-variabel-huishoudelijk" in snap.source_url
+        # Its own, which the ones that read are not, is told as it failed.
+        with pytest.raises(ExtractorError, match=f"^{failure}$"):
+            await ebem.fetch(AsyncMock(), "ebem_gas_plus", REGION_FLANDERS)
+
+
 async def test_a_card_that_does_not_answer_is_not_a_card_missing() -> None:
     """Which card it was cannot be told, so the month is asked again."""
     down = AsyncMock(side_effect=ExtractorError("HTTP 503 fetching x"))

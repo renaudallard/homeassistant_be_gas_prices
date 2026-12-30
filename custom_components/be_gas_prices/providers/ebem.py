@@ -100,6 +100,7 @@ from ._pdf import (
     MONTH_NAMES,
     fetch_pdf_text_layout,
     fetch_text,
+    is_transient_fetch_error,
     printed_vat_rate,
 )
 from ._rates import Contract, IndexedRates
@@ -187,17 +188,28 @@ async def _read(
     session: aiohttp.ClientSession, contract_id: str, region: str, urls: list[str]
 ) -> SupplierSnapshot:
     """The product's card among one month's gas cards. Two that could be it
-    are refused rather than one picked."""
+    are refused rather than one picked. One that cannot be read, a dead link
+    or an empty file, is another product's where the product's own reads; a
+    transient failure raises, the month being asked again for it."""
     contract = _CONTRACTS_BY_ID[contract_id]
-    cards = [(url, await fetch_pdf_text_layout(session, url)) for url in urls]
-    if len(cards) > 1:
-        count = len(cards)
+    cards: list[tuple[str, str]] = []
+    unread: ExtractorError | None = None
+    for url in urls:
+        try:
+            cards.append((url, await fetch_pdf_text_layout(session, url)))
+        except ExtractorError as err:
+            if is_transient_fetch_error(str(err)):
+                raise
+            unread = err
+    if len(urls) > 1:
         cards = [(url, text) for url, text in cards if _household_card(text, contract)]
-        if len(cards) != 1:
-            raise ExtractorError(
-                f"EBEM: {len(cards)} of the {count} gas cards of the month are"
-                f" {contract.title}'s for households, expected one"
-            )
+    if not cards and unread is not None:
+        raise unread
+    if len(cards) != 1:
+        raise ExtractorError(
+            f"EBEM: {len(cards)} of the {len(urls)} gas cards of the month are"
+            f" {contract.title}'s for households, expected one"
+        )
     url, text = cards[0]
     return parse_snapshot(contract_id, region, text, source_url=url)
 
