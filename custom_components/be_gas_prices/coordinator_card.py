@@ -229,13 +229,12 @@ class _CardMixin:
             self._force_refresh = False
             raise
 
-    def _keep_last_month(self) -> None:
-        """File the card in hand under its month once that is over, before
-        the next one replaces it."""
+    def _keep_card(self) -> None:
+        """File the card in hand under its month, before another replaces it:
+        the next month's once that is over, or before it is where a card has
+        no end date, or an older version shown again."""
         card, at, month = self._snapshot, self._fetched_at, self._month_in_hand()
-        if card is None or at is None or month is None:
-            return
-        if month < month_key(dt_util.now().date()):
+        if card is not None and at is not None and month is not None:
             self._months.keep(self.extractor.id, self.contract, self.region, month, card, at)
 
     async def _refresh_snapshot(self) -> None:
@@ -248,7 +247,7 @@ class _CardMixin:
             self.last_error = ""
             self._force_made = self._force_asked
             return
-        self._keep_last_month()
+        self._keep_card()
         if self.withdrawn:
             # Nothing to fetch: the last card held, from the store, else the
             # card of the last month it was sold, keeps pricing the contract.

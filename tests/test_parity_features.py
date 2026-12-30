@@ -719,6 +719,36 @@ async def test_an_earlier_contract_s_card_of_the_month_stays_in_hand(ends: str) 
     assert fetch.await_count == 3
 
 
+@pytest.mark.parametrize(
+    ("served", "named", "filed"),
+    [("2026-08", False, "2026-09"), ("2026-10", True, "2026-09"), ("2026-09", False, "again")],
+    ids=["an older version", "the next one", "the same, corrected"],
+)
+async def test_a_card_without_an_end_date_is_filed_under_its_own_month(
+    freezer: FrozenDateTimeFactory, served: str, named: bool, filed: str
+) -> None:
+    """Bolt's variable cards are in force until the next: an older version
+    shown again, or October's where Home Assistant's clock is still in
+    September, is not to take the place of September's in the store."""
+    september = replace(_flow_card(), publication_label="2026-09", valid_until=None)
+    other = replace(september, energy=FixedRates(price=0.07), publication_label=served)
+    fetch = AsyncMock(side_effect=[september, other])
+    stub = replace(engie.EXTRACTOR, fetch=fetch, fetch_for_month=None, fetch_index=None)
+    data = record_switch({**ENTRY, CONF_CONTRACT_START_DATE: "2026-09-01"}, date(2026, 9, 16))
+    kwh_days = {date(2026, 9, 1) + timedelta(days=day): 10.0 for day in range(30)}
+    cards = MonthCardCache()
+    billing = PeriodBilling(cards)
+    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        for day in (date(2026, 9, 29), date(2026, 9, 30)):
+            freezer.move_to(f"{day} 12:00:00+02:00")
+            [cost], _ = await billing.bill(
+                AsyncMock(), data, day, kwh_days, 5_000.0, use_archive=False
+            )
+    row = cards.get("engie", "engie_flow", "wallonia", "2026-09")
+    assert row is not None and row.snapshot == (other if filed == "again" else september)
+    assert ("2026-09" in cost.months_on_current_card) is named
+
+
 @pytest.mark.parametrize("ends", ["2026-09-30", None, "2026-08-31"])
 async def test_a_month_that_closed_is_billed_on_the_card_it_was_left_on(
     freezer: FrozenDateTimeFactory, ends: str | None
@@ -736,7 +766,6 @@ async def test_a_month_that_closed_is_billed_on_the_card_it_was_left_on(
     month = AsyncMock(side_effect=ExtractorError("HTTP 503 fetching x"))
     stub = replace(engie.EXTRACTOR, fetch=fetch, fetch_for_month=month, fetch_index=None)
     data = record_switch({**ENTRY, CONF_CONTRACT_START_DATE: "2026-09-01"}, date(2026, 9, 16))
-    data[CONF_PREVIOUS_CONTRACTS][0]["from"] = "2026-09-01"
     kwh_days = {date(2026, 9, 1) + timedelta(days=day): 10.0 for day in range(30)}
     cards = MonthCardCache()
     billing = PeriodBilling(cards)
@@ -757,6 +786,28 @@ async def test_a_month_that_closed_is_billed_on_the_card_it_was_left_on(
     assert ("2026-09" in bills[1].months_on_current_card) is not own
     assert month.await_count == 1
     assert (cards.get("engie", "engie_flow", "wallonia", "2026-09") is not None) is own
+
+
+async def test_the_last_month_s_card_still_served_is_filed_under_its_own(
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Left with August, set up on 1 September while August's card is still
+    the one online: August is billed on it once September's is out."""
+    september = _flow_card()
+    august = replace(september, energy=FixedRates(price=0.07), valid_until=date(2026, 8, 31))
+    fetch = AsyncMock(side_effect=[august, september])
+    stub = replace(engie.EXTRACTOR, fetch=fetch, fetch_for_month=None, fetch_index=None)
+    data = record_switch({**ENTRY, CONF_CONTRACT_START_DATE: "2026-08-01"}, date(2026, 9, 1))
+    kwh_days = {date(2026, 8, 1) + timedelta(days=day): 10.0 for day in range(31)}
+    billing = PeriodBilling(MonthCardCache())
+    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        for day in (date(2026, 9, 1), date(2026, 9, 2)):
+            freezer.move_to(f"{day} 12:00:00+02:00")
+            [cost], _ = await billing.bill(
+                AsyncMock(), data, day, kwh_days, 5_000.0, use_archive=False
+            )
+    assert _energy_price(cost) == approx(0.07)
+    assert cost.months_on_current_card == ()
 
 
 async def test_a_contract_signed_and_left_this_month_reads_its_card_once() -> None:

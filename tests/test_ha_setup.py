@@ -5551,6 +5551,24 @@ async def test_the_archive_stands_in_for_a_stale_card_with_no_end_date(
     assert data.snapshot.publication_label == "2026-10"
 
 
+@pytest.mark.freeze_time("2026-09-28 10:00:00+02:00")
+@pytest.mark.parametrize("shown", ["2026-08", "2026-10"])
+async def test_a_month_is_billed_on_no_other_version_of_a_card_with_no_end_date(
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory, shown: str
+) -> None:
+    """September ends with an older version shown again, or with October's
+    where Home Assistant's clock is behind Belgium's: either was filed as
+    September's own."""
+    september = replace(fetch.return_value, publication_label="2026-09", valid_until=None)
+    fetch.return_value = september
+    entry = await _setup(hass)
+    for moment, label in (("2026-09-30 10:00:00", shown), ("2026-10-02 10:00:00", "2026-10")):
+        fetch.return_value = replace(september, publication_label=label)
+        await _tick_at(hass, freezer, moment)
+        assert entry.runtime_data.data.snapshot == fetch.return_value
+    assert entry.runtime_data._month_card("2026-09") == september
+
+
 def _archive(rows: dict[str, ArchivedRow]) -> AsyncMock:
     """The card archive, holding ``rows`` by month."""
 

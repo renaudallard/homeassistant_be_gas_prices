@@ -77,8 +77,8 @@ CardSource = Literal["supplier", "archive"]
 @dataclass(frozen=True)
 class MonthCard:
     """A month's card and where it came from, or an absent month. A card
-    with no source is the one the entry held as its month ended, or an earlier
-    contract's as last read in the month (``keep``)."""
+    with no source is one the entry, or an earlier contract of it, was
+    priced on (``keep``)."""
 
     snapshot: SupplierSnapshot | None
     source: CardSource | None
@@ -265,8 +265,11 @@ def card_of_month(card: SupplierSnapshot, month: str) -> bool:
 
 def own_card(card: SupplierSnapshot, month: str) -> bool:
     """Whether a card served in ``month`` is the month's own: it ends with
-    it, or has no end date, being in force until the next one."""
-    return card.valid_until is None or card_of_month(card, month)
+    it, or has no end date, being in force until the next one, and names no
+    later month."""
+    if card.valid_until is None:
+        return card.publication_label <= month
+    return card_of_month(card, month)
 
 
 def newer(card: SupplierSnapshot, held: SupplierSnapshot) -> bool:
@@ -319,12 +322,15 @@ class MonthCardCache:
         the last such one, where neither archive has answered: a supplier
         without an archive serves it no more. The month is still asked for,
         at once and then daily as an absent one is, and an answer replaces
-        this card."""
+        this card. A card that is not the month's own is not filed, nor an
+        older version of one without an end date than the one filed."""
         key = self._key(supplier, contract, region, month)
         held = self._rows.get(key)
+        if not own_card(snapshot, month):
+            return
         if held is None or held.snapshot is None:
             self._rows[key] = MonthCard(snapshot, None, fetched_at, reread=True)
-        elif held.source is None:
+        elif held.source is None and not newer(held.snapshot, snapshot):
             # The supplier corrected it while it still served that month's.
             self._rows[key] = replace(held, snapshot=snapshot)
 

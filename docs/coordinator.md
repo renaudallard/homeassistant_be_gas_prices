@@ -140,15 +140,16 @@ cards (`issues.sync_issues`).
    over in Belgium (`card_key_due` on `belgian_today`), not by Home
    Assistant's date: east of Belgium that turns while a card can still be
    uploaded for the day. The card in hand is filed under its own month at
-   the first tick after that month (`_keep_last_month`): the month it ends
-   with, or for a card in force until another replaces it the last one it
-   was known in force in (`_card_month`): when the supplier served it, or
-   the month of the archive's row. An earlier contract's card is filed under
-   the month it was read in as it is read, where it is that month's own
-   (`PeriodBilling._current_card`). Such a card stands while neither archive
-   answers, and where neither has the month (Dots's with the card archive
-   kept out), is asked for once a day as an absent month is, and gives way
-   to their answer. The first
+   each tick (`_keep_card`): the month it ends with, or for a card in force
+   until another replaces it the last one it was known in force in
+   (`_card_month`): when the supplier served it, or the month of the
+   archive's row. An earlier contract's is filed as it is read
+   (`PeriodBilling._current_card`). A card with no end date is filed under no
+   month before the one it names, and an older version of it does not replace
+   the one filed (`MonthCardCache.keep`). Such a card stands while neither
+   archive answers, and where neither has the month (Dots's with the card
+   archive kept out), is asked for once a day as an absent month is, and
+   gives way to their answer. The first
    tick does this in the background, because it is what setup waits on, and
    prices again on them when done (`async_reprice`), without asking the
    supplier or Atrias again.

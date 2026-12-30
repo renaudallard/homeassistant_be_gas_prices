@@ -520,13 +520,14 @@ class PeriodBilling:
         use_archive: bool,
     ) -> SupplierSnapshot | None:
         key = (extractor.id, contract, region)
+        month = month_key(today)
         held = self._cards.get(key)
         if held is not None and held[0] == today:
             return held[1]
         if self._other_region.get(key) != today:
             try:
                 card, _source = await current_card(
-                    session, extractor, contract, region, f"{today:%Y-%m}", use_archive=use_archive
+                    session, extractor, contract, region, month, use_archive=use_archive
                 )
             except ExtractorError as err:
                 _LOGGER.debug("%s card for an earlier contract not read: %s", extractor.label, err)
@@ -540,11 +541,10 @@ class PeriodBilling:
                 if held is not None and stays_in_hand(held[1], card, today):
                     card = held[1]
                 self._cards[key] = (today, card)
-                month = month_key(today)
-                if own_card(card, month):
-                    # What the month is billed on once it is over, where
-                    # neither archive answers for it.
-                    self._months.keep(extractor.id, contract, region, month, card, dt_util.utcnow())
+                # What its month is billed on once it is over, where neither
+                # archive answers for it.
+                own = month if card.valid_until is None else month_key(card.valid_until)
+                self._months.keep(*key, own, card, dt_util.utcnow())
                 return card
         # Nothing held, as after a restart: the card archive's row for the
         # month stands in, as it does for the entry's own card, read once a
@@ -553,9 +553,7 @@ class PeriodBilling:
         stand_in = self._stand_ins.get(key)
         if held is None and use_archive and (stand_in is None or stand_in[0] != today):
             try:
-                row = await fetch_archived_card(
-                    session, extractor.id, contract, region, f"{today:%Y-%m}"
-                )
+                row = await fetch_archived_card(session, *key, month)
             except ArchiveUnavailable as err:
                 _LOGGER.debug("Card archive row for an earlier contract not read: %s", err)
             else:
