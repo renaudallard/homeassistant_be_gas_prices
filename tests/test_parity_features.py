@@ -113,6 +113,7 @@ from custom_components.be_gas_prices.providers import _pdf, engie
 from custom_components.be_gas_prices.providers._rates import Contract, FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers._resolve import resolve_for_delivery, resolve_network
 from custom_components.be_gas_prices.providers.base import (
+    CardNotListedError,
     CardNotReadableError,
     ExtractorError,
     OtherRegionCardError,
@@ -1225,7 +1226,7 @@ async def test_the_walk_back_to_a_last_card_reads_a_shared_page_once() -> None:
 
     stub = replace(
         engie.EXTRACTOR,
-        fetch=AsyncMock(side_effect=ExtractorError("HTTP 404 fetching x")),
+        fetch=AsyncMock(side_effect=CardNotListedError("Engie: no gas card listed")),
         fetch_for_month=fetch_for_month,
         fetch_index=None,
     )
@@ -1621,7 +1622,8 @@ def test_month_cards_of_an_older_schema_are_kept(monkeypatch: pytest.MonkeyPatch
 
 @pytest.mark.parametrize("use_archive", [True, False], ids=["archive", "supplier alone"])
 @pytest.mark.parametrize(
-    "silent", ["supplier", "listing", "archive", "archive, images", "december's card"]
+    "silent",
+    ["supplier", "listing", "listing gone", "archive", "archive, images", "december's card"],
 )
 async def test_an_earlier_contract_waits_for_a_card_nobody_answered_about(
     use_archive: bool, silent: str, freezer: FrozenDateTimeFactory
@@ -1640,6 +1642,8 @@ async def test_an_earlier_contract_waits_for_a_card_nobody_answered_about(
             raise CardNotReadableError("Engie: a card of page images")
         if failing and silent == "listing":
             raise ExtractorError("Engie: the listing links no gas card")
+        if failing and silent == "listing gone":
+            raise ExtractorError("HTTP 404 fetching https://x/cards")
         raise down if failing and silent == "supplier" else region
 
     async def for_month(_s: object, _c: str, _r: str, first: date) -> SupplierSnapshot | None:

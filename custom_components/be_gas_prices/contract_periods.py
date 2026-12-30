@@ -76,12 +76,7 @@ from .month_cards import (
 from .network_sheet import ensure_network_sheet
 from .pricing import PricingError
 from .providers._messages import shown_text
-from .providers._pdf import (
-    guarded,
-    is_not_filed_error,
-    is_transient_fetch_error,
-    memoise_text_fetches,
-)
+from .providers._pdf import guarded, is_transient_fetch_error, memoise_text_fetches
 from .providers._rates import EnergyRates
 from .providers.base import (
     CardNotListedError,
@@ -512,8 +507,8 @@ class PeriodBilling:
         self._stand_ins: dict[tuple[str, str, str], tuple[date, SupplierSnapshot]] = {}
         # The day the card linked for a contract last read as another region's.
         self._other_region: dict[tuple[str, str, str], date] = {}
-        # The contracts whose supplier, and the card archive where it is
-        # read, answered that there is no card.
+        # The contracts whose supplier lists no card, the card archive, where
+        # it is read, holding none for the month either.
         self._absent: set[tuple[str, str, str]] = set()
         self._tables: dict[str, tuple[date, IndexTable | None]] = {}
 
@@ -547,9 +542,9 @@ class PeriodBilling:
                 _LOGGER.debug("%s card for an earlier contract not read: %s", extractor.label, err)
                 if isinstance(err, OtherRegionCardError):
                     self._other_region[key] = today
-                # A page that lists nothing, as one empty or under
-                # maintenance, tells nothing.
-                absent = isinstance(err, CardNotListedError) or is_not_filed_error(str(err))
+                # Only a listing of the supplier's other cards tells that
+                # there is none: not a page empty, under maintenance or gone.
+                absent = isinstance(err, CardNotListedError)
                 if isinstance(err, CardNotReadableError):
                     # current_card asked the archive itself for a card it
                     # cannot read.

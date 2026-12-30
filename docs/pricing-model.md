@@ -295,13 +295,14 @@ billed from it, on its own signing card and typed figures (a contract on
 the custom supplier on the card typed for it). Their last month's card is
 their current card: a month without a card of its own is billed on it, or
 on today's card when it is not held or cannot price the household. Where the
-supplier, and the card archive when it is read, answered that there is no
-card of today's either (Bolt's variable card of January 2027 is Flanders'
-alone), it is billed on the latest card before that month. A contract its
-supplier withdrew has no card of today's: the months after it was last sold,
-and a month whose own card cannot price the household, are billed on the last
-card it was sold on, its network off the sheets from the year after that
-card's (above).
+supplier lists no card of today's either (Bolt's variable card of January
+2027 is Flanders' alone), nor does the card archive hold one, it is billed on
+the latest card before that month. A supplier that does not answer, or
+answers with anything but a listing of its other cards, leaves it unpriced
+until it does. A contract its supplier withdrew has no card of today's: the
+months after it was last sold, and a month whose own card cannot price the
+household, are billed on the last card it was sold on, its network off the
+sheets from the year after that card's (above).
 
 - `rolling_year_kwh`: the 365 days before today, whose own row holds only
   the hours so far, up to 15 missing days scaled across; more missing and it
