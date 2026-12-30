@@ -256,7 +256,8 @@ against what the cards print for the DSO (see
   as another document beside the first, and the one the service numbered
   last (the `node-<n>` of its `rendered_entity`) is billed: RESA's 2027 grid
   came out again on 30 November 2026. The listing is read again every six
-  hours, so a grid listed during the year is read then. On ORES for 2026:
+  hours, so a grid listed during the year is read then; an answer naming no
+  gas grid at all is a failure, logged as a warning. On ORES for 2026:
   30,10 and 132,95 EUR a year, 0,0404664 and 0,0208089 EUR/kWh.
 
 ## The card archive

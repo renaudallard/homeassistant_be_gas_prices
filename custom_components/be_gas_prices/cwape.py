@@ -274,7 +274,8 @@ async def read_listing(session: aiohttp.ClientSession) -> list[_Document]:
 def parse_listing(text: str) -> list[_Document]:
     """The listing's gas grids that apply to one year, each with its
     operator, year, address and the number the service gave its
-    document."""
+    document. Raises where there is none: an error answered as JSON would
+    read as the CWaPE publishing no grid."""
     payload: Any = json.loads(text)
     documents: list[_Document] = []
     for item in payload if isinstance(payload, list) else ():
@@ -301,6 +302,8 @@ def parse_listing(text: str) -> list[_Document]:
                 str(grd), int(span[1]), _SITE + str(path), 0 if node is None else int(node[1])
             )
         )
+    if not documents:
+        raise ValueError("it lists no gas grid")
     return documents
 
 

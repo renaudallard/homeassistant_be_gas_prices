@@ -298,6 +298,26 @@ async def test_a_listing_that_does_not_answer_never_raises() -> None:
     assert session.asked == [], "a listing that failed was asked again at once"
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [{"message": "Service unavailable"}, None, [], [{"field_document_type": "203"}]],
+    ids=["an error", "null", "empty", "unreadable"],
+)
+async def test_a_listing_without_a_gas_grid_is_logged(
+    caplog: pytest.LogCaptureFixture, answer: object
+) -> None:
+    """Read as the CWaPE publishing none, it left the network to what the
+    household typed, in silence for six hours."""
+    session: Any = _Session()
+    session.pages[cwape._LISTING_URL] = json.dumps(answer).encode()
+    caplog.set_level(logging.WARNING)
+    for _ in range(2):
+        await cwape.ensure_network(session, 2026, DSO_ORES)
+    assert [record.getMessage() for record in caplog.records] == [
+        "CWaPE document listing could not be read: it lists no gas grid"
+    ]
+
+
 async def test_an_address_holding_half_a_surrogate_pair_never_raises(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
