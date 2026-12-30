@@ -82,6 +82,7 @@ from .providers._pdf import (
     shown_text,
 )
 from .providers._rates import EnergyRates
+from .providers._validity import passing_failure
 from .providers.base import (
     CardNotReadableError,
     ExtractorError,
@@ -510,6 +511,9 @@ class PeriodBilling:
         self._stand_ins: dict[tuple[str, str, str], tuple[date, SupplierSnapshot]] = {}
         # The day the card linked for a contract last read as another region's.
         self._other_region: dict[tuple[str, str, str], date] = {}
+        # The contracts whose supplier, and the card archive where it is
+        # read, answered that there is no card.
+        self._absent: set[tuple[str, str, str]] = set()
         self._tables: dict[str, tuple[date, IndexTable | None]] = {}
 
     def _current(self, supplier: str, contract: str, region: str) -> SupplierSnapshot | None:
@@ -532,7 +536,8 @@ class PeriodBilling:
         held = self._cards.get(key)
         if held is not None and held[0] == today:
             return held[1]
-        if self._other_region.get(key) != today:
+        absent = self._other_region.get(key) == today
+        if not absent:
             try:
                 card, _source = await current_card(
                     session, extractor, contract, region, f"{today:%Y-%m}", use_archive=use_archive
@@ -541,9 +546,12 @@ class PeriodBilling:
                 _LOGGER.debug("%s card for an earlier contract not read: %s", extractor.label, err)
                 if isinstance(err, OtherRegionCardError):
                     self._other_region[key] = today
-                elif isinstance(err, CardNotReadableError):
-                    # current_card asks the archive itself for a card it
+                absent = not passing_failure(str(err))
+                if isinstance(err, CardNotReadableError):
+                    # current_card asked the archive itself for a card it
                     # cannot read.
+                    if not isinstance(err.__cause__, ArchiveUnavailable):
+                        self._absent.add(key)
                     return self._current(*key)
             else:
                 self._cards[key] = (today, card)
@@ -560,9 +568,12 @@ class PeriodBilling:
                 )
             except ArchiveUnavailable as err:
                 _LOGGER.debug("Card archive row for an earlier contract not read: %s", err)
+                absent = False
             else:
                 if row is not None:
                     self._stand_ins[key] = (today, row)
+        if absent:
+            self._absent.add(key)
         return self._current(*key)
 
     async def _last_card(
@@ -578,8 +589,15 @@ class PeriodBilling:
         ``before``, for one whose card nobody has: the card in hand of an
         entry still on it. Bolt's variable versions may come out for one
         region only, which leaves the others without one of that month.
-        Asked for back a month at a time, up to a month not read, which may
-        have had one."""
+        Asked for back a month at a time. None while a card that is later
+        may still turn up, its supplier or the archive not having answered:
+        billed on an older one meanwhile, the year's cost would move and
+        come back an hour later."""
+        key = (extractor.id, contract, region)
+        if key not in self._absent:
+            return None
+        if card_key_due(before, belgian_today()) and self._months.get(*key, before) is None:
+            return None
         for month in _months_back(before):
             try:
                 await self._months.card(
@@ -587,10 +605,11 @@ class PeriodBilling:
                 )
             except (ExtractorError, ArchiveUnavailable) as err:
                 _LOGGER.debug("%s card for %s not read: %s", extractor.label, month, err)
-                break
-            if self._held(extractor.id, contract, region, month) is not None:
-                break
-        return self._last_held(extractor.id, contract, region, before)
+                if self._months.get(*key, month) is None:
+                    return None
+            if (card := self._held(*key, month)) is not None:
+                return card
+        return None
 
     def _held(
         self, supplier: str, contract: str, region: str, month: str
@@ -603,7 +622,10 @@ class PeriodBilling:
     def _last_held(
         self, supplier: str, contract: str, region: str, before: str
     ) -> SupplierSnapshot | None:
-        """The latest card held of a month before ``before``."""
+        """The card :meth:`_last_card` gives, off what is held, for a
+        contract whose card nobody has."""
+        if (supplier, contract, region) not in self._absent:
+            return None
         cards = (self._held(supplier, contract, region, month) for month in _months_back(before))
         return next((card for card in cards if card is not None), None)
 

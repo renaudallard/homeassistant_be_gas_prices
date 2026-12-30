@@ -188,7 +188,8 @@ async def current_card(
     with an OCR engine every day and files the reading as an ordinary row,
     leaving out every line on which the engine refused a mark, so a figure
     in the row was read whole. Raises the fetch's error where there is no
-    such row, or the entry keeps the archive out.
+    such row, or the entry keeps the archive out, and from the archive's
+    where it did not answer.
 
     A card put up before its month began (OCTA+'s, on the last day of the
     month before) is not yet in force: the running month's own card, from
@@ -206,7 +207,7 @@ async def current_card(
             row = await fetch_archived_row(session, extractor.id, contract, region, month)
         except ArchiveUnavailable as unavailable:
             _LOGGER.debug("card archive unavailable: %s", unavailable)
-            row = None
+            raise err from unavailable
         if row is None:
             raise err from None
         return row.snapshot, "ocr" if row.read_by_ocr else "archive"
