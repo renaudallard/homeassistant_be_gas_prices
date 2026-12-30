@@ -59,7 +59,11 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.be_gas_prices import excise_law, tarbel
 from custom_components.be_gas_prices.const import CARD_ARCHIVE_URL, EXCISE_LAW_URL
-from custom_components.be_gas_prices.month_cards import fetch_archived_card, fetch_archived_row
+from custom_components.be_gas_prices.month_cards import (
+    ArchiveUnavailable,
+    fetch_archived_card,
+    fetch_archived_row,
+)
 from custom_components.be_gas_prices.providers import (
     _energyvision_index,
     _pdf,
@@ -502,7 +506,8 @@ def _nested(depth: int) -> Any:
 async def test_a_damaged_row_is_no_card(damage: str) -> None:
     """Dated another month than its own, a row would be kept in place of
     every later one, and one nested past what Python quotes took the whole
-    entry down."""
+    entry down. Python 3.13 already gives up on decoding that one, where 3.14
+    reads it: it is no row then, and asked for again."""
     row = snapshot_to_json(_snapshot("acme_fix", "2026-09", 0.08))
     if damage == "next month":
         row["valid_until"] = "2026-10-31"
@@ -516,7 +521,14 @@ async def test_a_damaged_row_is_no_card(damage: str) -> None:
         row["schema"] = "@"
     body = json.dumps(row).replace('"@"', "[" * 50_000 + "1" + "]" * 50_000)
     reader = _Session({f"{CARD_ARCHIVE_URL}/acme/acme_fix/wallonia/2026-09.json": body.encode()})
-    assert await fetch_archived_card(reader, "acme", "acme_fix", "wallonia", "2026-09") is None  # type: ignore[arg-type]
+    asked = fetch_archived_card(reader, "acme", "acme_fix", "wallonia", "2026-09")  # type: ignore[arg-type]
+    try:
+        json.loads(body)
+    except RecursionError:
+        with pytest.raises(ArchiveUnavailable, match="no card archive row"):
+            await asked
+    else:
+        assert await asked is None
 
 
 async def test_a_card_is_filed_under_the_month_its_label_names(
