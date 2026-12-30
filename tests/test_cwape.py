@@ -337,14 +337,15 @@ async def test_an_operator_listed_for_neither_year_is_logged_once_a_backoff(
     session: Any = _Session()
     session.pages[cwape._LISTING_URL] = json.dumps([row]).encode()
     caplog.set_level(logging.INFO)
-    for _ in range(2):
-        await cwape.ensure_network(session, 2026, DSO_ORES)
+    for year in (2023, 2026, 2023, 2026):
+        await cwape.ensure_network(session, year, DSO_ORES)
         cwape._listing = None
     assert [(record.levelname, record.getMessage()) for record in caplog.records] == [
         (
             "WARNING",
-            "The CWaPE lists no gas grid for ores of 2026 or 2025, no earlier one stands in",
+            f"The CWaPE lists no gas grid for ores of {years}, no earlier one stands in",
         )
+        for years in ("2023 or 2022", "2026 or 2025")
     ]
     # The year before's stands in while the year's is not out.
     caplog.clear()

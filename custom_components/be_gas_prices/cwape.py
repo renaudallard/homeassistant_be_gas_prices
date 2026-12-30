@@ -175,7 +175,7 @@ async def ensure_network(session: aiohttp.ClientSession, year: int, dso: str) ->
     held, and the year before's where those do not cover it, never raising.
     Nothing for a key that is not a Walloon gas operator. A workbook listed
     that gives no grid is logged once, and an operator listed for neither
-    year once a backoff, with the grid that stands in.
+    year once a backoff for each ``year``, with the grid that stands in.
     """
     operator = _OPERATORS.get(dso)
     if operator is None:
@@ -215,10 +215,10 @@ async def ensure_network(session: aiohttp.ClientSession, year: int, dso: str) ->
             bool(documents)
             and not _covers(dso, year)
             and not any(grid_documents(documents, near, operator) for near in (year, year - 1))
-            and not _backing_off(dso)
+            and not _backing_off(f"{dso} {year}")
         )
         if unlisted:
-            _failed_at[dso] = dt_util.utcnow()
+            _failed_at[f"{dso} {year}"] = dt_util.utcnow()
     if unlisted:
         held = valid_on(_grids.get(dso, {}).values(), date(year, 1, 1))
         _LOGGER.warning(
@@ -238,13 +238,13 @@ async def ensure_network(session: aiohttp.ClientSession, year: int, dso: str) ->
         )
 
 
-def _backing_off(url: str) -> bool:
-    failed = _failed_at.get(url)
+def _backing_off(key: str) -> bool:
+    failed = _failed_at.get(key)
     if failed is None:
         return False
     if (dt_util.utcnow() - failed).total_seconds() < _FAILURE_RETRY_S:
         return True
-    del _failed_at[url]
+    del _failed_at[key]
     return False
 
 
