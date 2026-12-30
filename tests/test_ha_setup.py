@@ -2120,7 +2120,6 @@ async def test_the_running_month_on_another_month_s_card_is_named(
         CONF_CONTRACT: "octaplus_boostfix",
         CONF_REGION: REGION_WALLONIA,
         CONF_DSO: DSO_ORES,
-        "from": "2026-09-01",
         "until": "2026-09-09",
     }
     with (
