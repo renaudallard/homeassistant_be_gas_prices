@@ -44,8 +44,14 @@ _SHOWN = 500
 
 
 def shown_text(text: str) -> str:
-    """``text`` cut to :data:`_SHOWN` characters, for a message."""
-    return text if len(text) <= _SHOWN else f"{text[:_SHOWN]}..."
+    """``text`` cut to :data:`_SHOWN` characters, for a message.
+
+    Half a surrogate pair, which pypdf reads off a font map naming one and a
+    JSON listing can hold, shows as "?": Home Assistant cannot send a state
+    holding one, so the sensor quoting it went missing from the frontend.
+    """
+    cut = text if len(text) <= _SHOWN else f"{text[:_SHOWN]}..."
+    return cut.encode("utf-8", "replace").decode("utf-8")
 
 
 def shown_url(url: str) -> str:
@@ -53,8 +59,7 @@ def shown_url(url: str) -> str:
 
     Percent-encoded wherever a URL may not hold the character as it is, so
     markup that a page put in a link reaches a Repairs card as escapes
-    rather than as a link or an image there. Half a surrogate pair, which a
-    JSON listing can hold, shows as "?".
+    rather than as a link or an image there.
     """
     return shown_text(quote(url, safe=":/?#@!$&'()*+,;=%~", errors="replace"))
 

@@ -39,6 +39,7 @@ from unittest.mock import MagicMock, patch
 import aiohttp
 import pytest
 from aiohttp import web
+from homeassistant.helpers.json import json_bytes
 from multidict import CIMultiDict, CIMultiDictProxy
 from yarl import URL
 
@@ -896,6 +897,17 @@ def test_a_redirect_loop_is_named_without_a_status() -> None:
 )
 def test_an_address_is_quoted_as_a_url_holds_it(url: str, shown: str | None) -> None:
     assert _messages.shown_url(url) == (shown or url.replace(" ", "%20"))
+
+
+@pytest.mark.parametrize("length", [1, _messages._SHOWN - 1, _messages._SHOWN + 1])
+def test_a_card_quoted_with_half_a_surrogate_pair_can_be_sent(length: int) -> None:
+    """Home Assistant leaves a state that JSON refuses out of what it sends."""
+    text = "\ud800".rjust(length, "x") + "\U0001f525é"
+    assert _messages.error_text(ExtractorError(text)) == _messages.shown_text(text)
+    shown = _messages.shown_text(text)
+    assert "\ud800" not in shown
+    assert json_bytes({"last_error": shown})
+    assert _messages.shown_text("Tarief é\U0001f525") == "Tarief é\U0001f525"
 
 
 async def _card_behind(prefix: bytes, folder: Path) -> bytes:
