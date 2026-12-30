@@ -76,10 +76,15 @@ from .month_cards import (
 from .network_sheet import ensure_network_sheet
 from .pricing import PricingError
 from .providers._messages import shown_text
-from .providers._pdf import guarded, is_transient_fetch_error, memoise_text_fetches
+from .providers._pdf import (
+    guarded,
+    is_not_filed_error,
+    is_transient_fetch_error,
+    memoise_text_fetches,
+)
 from .providers._rates import EnergyRates
-from .providers._validity import passing_failure
 from .providers.base import (
+    CardNotListedError,
     CardNotReadableError,
     ExtractorError,
     IndexTable,
@@ -542,7 +547,9 @@ class PeriodBilling:
                 _LOGGER.debug("%s card for an earlier contract not read: %s", extractor.label, err)
                 if isinstance(err, OtherRegionCardError):
                     self._other_region[key] = today
-                absent = not passing_failure(str(err))
+                # A page that lists nothing, as one empty or under
+                # maintenance, tells nothing.
+                absent = isinstance(err, CardNotListedError) or is_not_filed_error(str(err))
                 if isinstance(err, CardNotReadableError):
                     # current_card asked the archive itself for a card it
                     # cannot read.

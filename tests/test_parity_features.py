@@ -1550,7 +1550,9 @@ def test_month_cards_of_an_older_schema_are_kept(monkeypatch: pytest.MonkeyPatch
 
 
 @pytest.mark.parametrize("use_archive", [True, False], ids=["archive", "supplier alone"])
-@pytest.mark.parametrize("silent", ["supplier", "archive", "archive, images", "december's card"])
+@pytest.mark.parametrize(
+    "silent", ["supplier", "listing", "archive", "archive, images", "december's card"]
+)
 async def test_an_earlier_contract_waits_for_a_card_nobody_answered_about(
     use_archive: bool, silent: str, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -1566,6 +1568,8 @@ async def test_an_earlier_contract_waits_for_a_card_nobody_answered_about(
     async def fetch(_s: object, _c: str, _r: str) -> SupplierSnapshot:
         if silent == "archive, images":
             raise CardNotReadableError("Engie: a card of page images")
+        if failing and silent == "listing":
+            raise ExtractorError("Engie: the listing links no gas card")
         raise down if failing and silent == "supplier" else region
 
     async def for_month(_s: object, _c: str, _r: str, first: date) -> SupplierSnapshot | None:
