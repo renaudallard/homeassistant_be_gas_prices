@@ -51,11 +51,7 @@ from custom_components.be_gas_prices.providers import (
     mega,
     sparki,
 )
-from custom_components.be_gas_prices.providers.base import (
-    CardNotFiledError,
-    CardNotListedError,
-    ExtractorError,
-)
+from custom_components.be_gas_prices.providers.base import CardNotListedError, ExtractorError
 from tests import fixture_page
 
 
@@ -185,7 +181,7 @@ async def test_no_file_under_any_name_of_two_months_is_a_card_missing() -> None:
             "head_or_raise",
             AsyncMock(side_effect=ExtractorError("HTTP 404 fetching x")),
         ),
-        pytest.raises(CardNotFiledError, match="or the month before"),
+        pytest.raises(CardNotListedError, match="or the month before"),
     ):
         await energyvision.fetch(
             AsyncMock(), "energyvision_gas_goedkope_groene_stroom", REGION_WALLONIA

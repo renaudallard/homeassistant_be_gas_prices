@@ -191,7 +191,7 @@ from ._pdf import (
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
 from ._validity import card_or_none, day_card, end_of_month, made_by
 from .base import (
-    CardNotFiledError,
+    CardNotListedError,
     DsoOverlay,
     ExtractorError,
     IndexTable,
@@ -460,7 +460,7 @@ async def _current_upload(
             shown = found[-1]
         return shown
     # Every name asked for answered that it holds no file.
-    raise CardNotFiledError(
+    raise CardNotListedError(
         f"EnergyVision: no {contract.code} {card.token} card for {first:%Y-%m} or the month before"
     )
 

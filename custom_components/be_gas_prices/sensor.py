@@ -165,8 +165,6 @@ def _month_attributes(data: CoordinatorData) -> dict[str, Any]:
     return {
         # The earlier contracts no card priced that supplied part of it.
         "unpriced_contracts": list(data.unpriced_this_month),
-        # The month, where one of them is billed on another month's card.
-        "months_on_current_card": [m for m in data.months_on_current_card if m == month],
         "kwh": round(sum(bill.kwh for bill in bills), 1),
         "energy_eur": round(sum(bill.energy_cost for bill in bills), 2),
         "network_eur": round(sum(bill.network_cost for bill in bills), 2),

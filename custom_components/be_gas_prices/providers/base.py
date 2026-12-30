@@ -285,11 +285,6 @@ class CardNotListedError(ExtractorError):
     """
 
 
-class CardNotFiledError(CardNotListedError):
-    """No file under any of the names the card could have, asked without a
-    listing: a site moved or gone answers the same."""
-
-
 class OtherRegionCardError(CardNotListedError):
     """The card linked for the region is another region's, and was read as
     one: the region has none listed, and nothing is wrong with that card."""

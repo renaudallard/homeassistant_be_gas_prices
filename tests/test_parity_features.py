@@ -31,7 +31,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any, ClassVar
 from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
@@ -113,8 +113,6 @@ from custom_components.be_gas_prices.providers import _pdf, engie
 from custom_components.be_gas_prices.providers._rates import Contract, FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers._resolve import resolve_for_delivery, resolve_network
 from custom_components.be_gas_prices.providers.base import (
-    CardNotFiledError,
-    CardNotListedError,
     CardNotReadableError,
     ExtractorError,
     OtherRegionCardError,
@@ -583,10 +581,6 @@ async def test_an_earlier_contract_s_card_of_another_region_is_fetched_once_a_da
     with (
         patch.dict(providers.EXTRACTORS, {"engie": stub}),
         patch("custom_components.be_gas_prices.contract_periods.fetch_archived_card", row),
-        patch(
-            "custom_components.be_gas_prices.month_cards.fetch_archived_card",
-            AsyncMock(return_value=None),
-        ),
     ):
         for today, down in ((date(2027, 1, 20), (0, 0, 0)), (date(2027, 1, 21), (1,))):
             for gone in down:
@@ -614,65 +608,6 @@ async def test_an_earlier_contract_s_card_of_another_region_is_fetched_once_a_da
     assert prices == [prices[0], prices[0], pytest.approx(0.09)]
     assert billing.priced_from(data, today) != drawn_from[0]
     assert [card for card, _dso in billing.sheet_cards(data, today)] == [row.return_value]
-
-
-@pytest.mark.parametrize("use_archive", [True, False], ids=["archive", "supplier's own"])
-@pytest.mark.parametrize("held", [True, False], ids=["held", "asked for"])
-async def test_an_earlier_contract_nobody_has_a_card_for_is_billed_on_its_last(
-    use_archive: bool, held: bool, freezer: FrozenDateTimeFactory
-) -> None:
-    """Bolt left in January in Wallonia, whose January card came out for
-    Flanders only: billed on December's, as before the switch, and January
-    is named. It left the year's cost unknown for good. A 2025 card, which
-    prints no network, is passed over."""
-    fetch = AsyncMock(side_effect=OtherRegionCardError("Engie: the card is for flanders"))
-    december = replace(_flow_card(), energy=FixedRates(price=0.09))
-    cards = {"2026-10": _flow_card(), "2026-11": december, "2026-12": replace(december, dsos={})}
-
-    async def row(_s: object, _e: str, _c: str, _r: str, month: str) -> SupplierSnapshot | None:
-        if held and month < "2027-01":
-            raise ExtractorError("HTTP 503") if _s is None else ArchiveUnavailable("HTTP 503")
-        return cards.get(month)
-
-    async def for_month(_s: object, _c: str, _r: str, first: date) -> SupplierSnapshot | None:
-        return None if use_archive else await row(None, "", "", "", f"{first:%Y-%m}")
-
-    stub = replace(engie.EXTRACTOR, fetch=fetch, fetch_for_month=for_month, fetch_index=None)
-    data = record_switch(dict(ENTRY), date(2027, 1, 10))
-    kwh_days = {date(2027, 1, 1) + timedelta(days=day): 10.0 for day in range(60)}
-    months = MonthCardCache()
-    if held:
-        for month, card in cards.items():
-            months.keep("engie", "engie_flow", "wallonia", month, card, datetime.now(tz=UTC))
-    billing = PeriodBilling(months)
-
-    async def bill(today: date) -> tuple[list[RunningCosts], list[Unpriced]]:
-        freezer.move_to(datetime(today.year, today.month, today.day, 11, tzinfo=UTC))
-        return await billing.bill(
-            AsyncMock(), data, today, kwh_days, 5_000.0, use_archive=use_archive
-        )
-
-    asked = AsyncMock(side_effect=row)
-    with (
-        patch.dict(providers.EXTRACTORS, {"engie": stub}),
-        patch("custom_components.be_gas_prices.contract_periods.fetch_archived_card", asked),
-        patch("custom_components.be_gas_prices.month_cards.fetch_archived_card", asked),
-    ):
-        for today in (date(2027, 1, 20), date(2027, 1, 20), date(2027, 2, 3)):
-            [cost], missing = await bill(today)
-            assert missing == []
-            assert cost.months_on_current_card == ("2027-01",)
-            assert _energy_price(cost) == pytest.approx(0.09)
-            assert [card for card, _dso in billing.sheet_cards(data, today)] == [december]
-        drawn_from = billing.priced_from(data, today)
-        if not use_archive:
-            return
-        # January's own, filed after all.
-        cards["2027-01"] = _flow_card()
-        [cost], missing = await bill(date(2027, 2, 5))
-    assert cost.months_on_current_card == ()
-    assert _energy_price(cost) != pytest.approx(0.09)
-    assert billing.priced_from(data, date(2027, 2, 5)) != drawn_from
 
 
 def test_a_contract_that_ended_last_year_is_not_billed_this_year() -> None:
@@ -1214,75 +1149,6 @@ async def test_an_earlier_contract_s_months_read_a_shared_page_once() -> None:
     assert web.asked == ["https://acme.test/listing"]
 
 
-@pytest.mark.freeze_time("2026-07-20 10:00:00+02:00")
-async def test_the_walk_back_to_a_last_card_reads_a_shared_page_once() -> None:
-    """A contract left this month that no month back holds a card of: the
-    page the months share is read once by the fill and once by the walk."""
-    web = _Web()
-    months: list[date] = []
-
-    async def fetch_for_month(_session: Any, _contract: str, _region: str, first: date) -> None:
-        months.append(first)
-        await _pdf.fetch_text(web, "https://acme.test/listing")  # type: ignore[arg-type]
-
-    stub = replace(
-        engie.EXTRACTOR,
-        fetch=AsyncMock(side_effect=CardNotListedError("Engie: no gas card listed")),
-        fetch_for_month=fetch_for_month,
-        fetch_index=None,
-    )
-    data = record_switch(dict(ENTRY), date(2026, 7, 10))
-    kwh_days = {date(2026, 7, 1) + timedelta(days=day): 10.0 for day in range(20)}
-    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
-        costs, missing = await PeriodBilling(MonthCardCache()).bill(
-            AsyncMock(), data, date(2026, 7, 20), kwh_days, 5_000.0, use_archive=False
-        )
-    assert costs == [] and len(missing) == 1
-    assert len(months) == 11
-    assert web.asked == ["https://acme.test/listing"] * 2
-
-
-async def test_the_walk_back_stops_asking_a_supplier_that_is_down(
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """The months known to have no card were each asked for again at every
-    tick of an outage, one timeout after another, past the one that has it."""
-    december = replace(_flow_card(), energy=FixedRates(price=0.09))
-    down = False
-    months: list[str] = []
-
-    async def fetch_for_month(
-        _session: Any, _contract: str, _region: str, first: date
-    ) -> SupplierSnapshot | None:
-        months.append(f"{first:%Y-%m}")
-        if down:
-            raise ExtractorError("network error fetching x: TimeoutError")
-        return december if first == date(2025, 12, 1) else None
-
-    stub = replace(
-        engie.EXTRACTOR,
-        fetch=AsyncMock(side_effect=CardNotListedError("Engie: no gas card listed")),
-        fetch_for_month=fetch_for_month,
-        fetch_index=None,
-    )
-    data = record_switch(dict(ENTRY), date(2026, 7, 10))
-    kwh_days = {date(2026, 1, 1) + timedelta(days=day): 10.0 for day in range(200)}
-    billing = PeriodBilling(MonthCardCache())
-    asked: list[int] = []
-    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
-        for day in (20, 21):
-            freezer.move_to(datetime(2026, 7, day, 12, tzinfo=UTC))
-            months.clear()
-            [cost], missing = await billing.bill(
-                AsyncMock(), data, date(2026, 7, day), kwh_days, 5_000.0, use_archive=False
-            )
-            assert missing == [] and _energy_price(cost) == pytest.approx(0.09)
-            asked.append(len(months))
-            down = True
-    # Each month of this year once, then once more by the walk.
-    assert asked == [7, 7]
-
-
 async def test_a_ranking_quotes_a_typed_card_among_the_suppliers() -> None:
     """A custom household's own contract is no supplier's: handed to the
     ranking, it is quoted and sorted with the others."""
@@ -1661,79 +1527,3 @@ def test_month_cards_of_an_older_schema_are_kept(monkeypatch: pytest.MonkeyPatch
     cache.load_json(stored, reread=True)
     held = cache.get("engie", "engie_flow", "wallonia", "2026-07")
     assert held is not None and held.snapshot == card and held.reread
-
-
-@pytest.mark.parametrize("use_archive", [True, False], ids=["archive", "supplier alone"])
-@pytest.mark.parametrize(
-    "silent",
-    [
-        "supplier",
-        "listing",
-        "listing gone",
-        "no file",
-        "archive",
-        "archive, images",
-        "december's card",
-    ],
-)
-async def test_an_earlier_contract_waits_for_a_card_nobody_answered_about(
-    use_archive: bool, silent: str, freezer: FrozenDateTimeFactory
-) -> None:
-    """Home Assistant restarted with the router still down: the contract left
-    in January was billed on December's card for an hour, 36 EUR more in the
-    year's cost, which the recorder kept. It waits for an answer, and once
-    told there is no card stays on the last one whatever fails after."""
-    down = ExtractorError("network error fetching https://x: Cannot connect to host")
-    region = OtherRegionCardError("Engie: the card is for flanders")
-    december = replace(_flow_card(), energy=FixedRates(price=0.09))
-    failing = True
-
-    async def fetch(_s: object, _c: str, _r: str) -> SupplierSnapshot:
-        if silent == "archive, images":
-            raise CardNotReadableError("Engie: a card of page images")
-        if failing and silent == "listing":
-            raise ExtractorError("Engie: the listing links no gas card")
-        if failing and silent == "listing gone":
-            raise ExtractorError("HTTP 404 fetching https://x/cards")
-        if failing and silent == "no file":
-            raise CardNotFiledError("Engie: no card for 2027-01 or the month before")
-        raise down if failing and silent == "supplier" else region
-
-    async def for_month(_s: object, _c: str, _r: str, first: date) -> SupplierSnapshot | None:
-        if failing and silent == "december's card" and first == date(2026, 12, 1):
-            raise down
-        return {date(2026, 11, 1): _flow_card(), date(2026, 12, 1): december}.get(first)
-
-    async def row(*_args: object) -> SupplierSnapshot | None:
-        if failing and silent.startswith("archive"):
-            raise ArchiveUnavailable("network error fetching https://y")
-        return None
-
-    stub = replace(engie.EXTRACTOR, fetch=fetch, fetch_for_month=for_month, fetch_index=None)
-    data = record_switch(dict(ENTRY), date(2027, 1, 10))
-    kwh_days = {date(2027, 1, 1) + timedelta(days=day): 10.0 for day in range(20)}
-    billing = PeriodBilling(MonthCardCache())
-    asked = AsyncMock(side_effect=row)
-    told = []
-    with (
-        patch.dict(providers.EXTRACTORS, {"engie": stub}),
-        patch("custom_components.be_gas_prices.contract_periods.fetch_archived_card", asked),
-        patch("custom_components.be_gas_prices.month_cards.fetch_archived_card", asked),
-        patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", asked),
-    ):
-        # Down, back, down again an hour later and the day after.
-        for day, hour in ((20, 10), (20, 11), (20, 12), (21, 13)):
-            failing = hour != 11
-            freezer.move_to(datetime(2027, 1, day, hour, tzinfo=UTC))
-            costs, missing = await billing.bill(
-                AsyncMock(),
-                data,
-                date(2027, 1, day),
-                kwh_days,
-                5_000.0,
-                use_archive=use_archive,
-            )
-            assert len(costs) + len(missing) == 1
-            told.append(_energy_price(costs[0]) if costs else None)
-    waits = use_archive or not silent.startswith("archive")
-    assert told == [None if waits else pytest.approx(0.09)] + [pytest.approx(0.09)] * 3

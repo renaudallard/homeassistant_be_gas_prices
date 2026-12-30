@@ -67,10 +67,6 @@ _LOGGER = logging.getLogger(__name__)
 # again: the archive can capture a month late, and a supplier can reissue.
 _ABSENT_TTL = timedelta(days=1)
 
-# How many months, the running one included, are looked back over for a card
-# to stand in.
-CARD_MONTHS_BACK = 12
-
 # A row is a few kB: the largest of the 3,037 the archive held on 5 November
 # 2026 was 4 kB. One past this is refused as it streams rather than parsed
 # on the event loop.
@@ -204,8 +200,7 @@ async def current_card(
     with an OCR engine every day and files the reading as an ordinary row,
     leaving out every line on which the engine refused a mark, so a figure
     in the row was read whole. Raises the fetch's error where there is no
-    such row, or the entry keeps the archive out, and from the archive's
-    where it did not answer.
+    such row, or the entry keeps the archive out.
 
     A card put up before its month began (OCTA+'s, on the last day of the
     month before) is not yet in force: the running month's own card, from
@@ -223,7 +218,7 @@ async def current_card(
             row = await fetch_archived_row(session, extractor.id, contract, region, month)
         except ArchiveUnavailable as unavailable:
             _LOGGER.debug("card archive unavailable: %s", unavailable)
-            raise err from unavailable
+            row = None
         if row is None:
             raise err from None
         return row.snapshot, "ocr" if row.read_by_ocr else "archive"

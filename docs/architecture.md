@@ -176,13 +176,11 @@ async_setup_entry                       __init__.py
   the Store.
 - A month whose own card cannot be read is billed on the current card (for
   an earlier contract, its last month's card while it is held and can price
-  the household, with no current card its latest one before that month,
-  once the supplier's listing and the archive name none, and for a
-  contract its supplier withdrew, the last card it was sold on) and named in
-  the year cost's `months_on_current_card` attribute. A contract its
-  supplier withdrew has no card after the last it was sold on, which is the
-  card of every month after it, current contract or earlier, and those
-  months are not named.
+  the household, and for a contract its supplier withdrew, the last card it
+  was sold on) and named in the year cost's `months_on_current_card`
+  attribute. A contract its supplier withdrew has no card after the last it
+  was sold on, which is the card of every month after it, current contract
+  or earlier, and those months are not named.
 
 ## Adding a supplier
 

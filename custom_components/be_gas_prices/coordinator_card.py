@@ -41,7 +41,6 @@ from .bill import add_months, month_key
 from .const import CONF_CARD_ARCHIVE, CONF_DSO, DEFAULT_CARD_ARCHIVE, SUPPLIER_CUSTOM
 from .contract_periods import last_month_sold
 from .month_cards import (
-    CARD_MONTHS_BACK,
     ArchivedRow,
     ArchiveUnavailable,
     MonthCardCache,
@@ -76,6 +75,8 @@ SNAPSHOT_STALE_AFTER_VALIDITY = timedelta(days=7)
 # finishes, while a supplier that never finishes answering cannot hold the
 # tick for good.
 CARD_FETCH_BUDGET_S = 180
+# The card archive is asked back this many months for a card to stand in.
+_ARCHIVE_MONTHS_BACK = 12
 
 
 def _newer(card: SupplierSnapshot, held: SupplierSnapshot) -> bool:
@@ -422,7 +423,7 @@ class _CardMixin:
             return
         today = dt_util.now().date()
         year, month = today.year, today.month
-        for _ in range(CARD_MONTHS_BACK):
+        for _ in range(_ARCHIVE_MONTHS_BACK):
             key = f"{year}-{month:02d}"
             try:
                 row = await fetch_archived_row(

@@ -2092,46 +2092,6 @@ async def test_a_withdrawn_contract_with_no_card_at_all_retries_and_says_why(
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
-@pytest.mark.parametrize(("until", "this_month"), [("2026-08-31", []), ("2026-09-09", ["2026-09"])])
-async def test_the_month_s_cost_says_it_is_on_an_older_card(
-    hass: HomeAssistant, fetch: AsyncMock, until: str, this_month: list[str]
-) -> None:
-    """A contract left this month that nobody has a card for is billed on its
-    last one, which only the year's cost told."""
-    days = {date(2026, 1, 1) + timedelta(days=day): 10.0 for day in range(258)}
-    july = replace(fetch.return_value, valid_until=date(2026, 7, 31))
-    stub = replace(
-        providers.EXTRACTORS["octaplus"],
-        fetch=AsyncMock(side_effect=OtherRegionCardError("OCTA+: the card is for flanders")),
-        fetch_for_month=AsyncMock(
-            side_effect=lambda _s, _c, _r, month: july if month == date(2026, 7, 1) else None
-        ),
-        fetch_index=None,
-    )
-    left = {
-        CONF_SUPPLIER: "octaplus",
-        CONF_CONTRACT: "octaplus_boostfix",
-        CONF_REGION: REGION_WALLONIA,
-        CONF_DSO: DSO_ORES,
-        "until": until,
-    }
-    with (
-        patch.dict(providers.EXTRACTORS, {"octaplus": stub}),
-        patch(
-            "custom_components.be_gas_prices.coordinator.GasCoordinator._read_meter",
-            AsyncMock(return_value=("energy", days)),
-        ),
-    ):
-        await _setup(hass, {**DATA, CONF_PREVIOUS_CONTRACTS: [left]})
-    month = hass.states.get("sensor.engie_flow_current_month_cost")
-    assert month is not None and month.state != "unknown"
-    assert month.attributes["unpriced_contracts"] == []
-    assert month.attributes["months_on_current_card"] == this_month
-    year = hass.states.get("sensor.engie_flow_current_year_cost")
-    assert year is not None and until[:7] in year.attributes["months_on_current_card"]
-
-
-@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
 @pytest.mark.parametrize(("until", "this_month"), [("2026-05-31", []), ("2026-09-09", ["dats24"])])
 async def test_an_earlier_contract_that_cannot_be_priced_is_named(
     hass: HomeAssistant, fetch: AsyncMock, until: str, this_month: list[str]
