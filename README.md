@@ -526,8 +526,8 @@ so new dates or figures under *Edit settings* price the months before the
 renewal on the new card too. A change on 1 January is recorded too: the
 contract left bills nothing this year, but it tells how long you have been its
 supplier's customer, which the fee for leaving early can turn on. An entry
-installed after a change later in the year is set up with the contract you
-had, then the change is recorded.
+installed after a change this year, one on 1 January included, is set up
+with the contract you had, then the change is recorded.
 
 ## Checking an Eneco bill
 

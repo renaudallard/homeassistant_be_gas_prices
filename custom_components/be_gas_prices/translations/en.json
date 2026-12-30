@@ -32,13 +32,13 @@
       },
       "contract": {
         "title": "Contract",
-        "description": "Pick your product. The start date is optional: for a fixed or indexed contract, the price card in force the day supply started gives the price you pay. If you signed on another card, an earlier month's or one reissued within its month (Elegant's fixed card, Bolt's and OCTA+'s fixed cards of March 2026, Mega's of March and April 2026, Bolt's variable cards of June 2026, EnergyVision's of 2 March and 10 November 2026), set the day you signed under Advanced. A product marked † is no longer sold: pick it only if your contract still runs on it. It is then priced on its last card, or, with a start date, on the card of your contract. If you changed contract after 1 January of this year, or it was renewed after that day, set up the one you had before, then record the change under \"Configure\": the months before it are billed on the card you had.",
+        "description": "Pick your product. The start date is optional: for a fixed or indexed contract, the price card in force the day supply started gives the price you pay. If you signed on another card, an earlier month's or one reissued within its month (Elegant's fixed card, Bolt's and OCTA+'s fixed cards of March 2026, Mega's of March and April 2026, Bolt's variable cards of June 2026, EnergyVision's of 2 March and 10 November 2026), set the day you signed under Advanced. A product marked † is no longer sold: pick it only if your contract still runs on it. It is then priced on its last card, or, with a start date, on the card of your contract. If you changed contract this year, 1 January included, or it was renewed, set up the one you had before, then record the change under \"Configure\": the months before it are billed on the card you had.",
         "data": {
           "contract": "Contract",
           "contract_start_date": "Contract start date"
         },
         "data_description": {
-          "contract_start_date": "The first day of supply, as on your bill. For a contract renewed on 1 January of this year or before, the first day of its last renewal."
+          "contract_start_date": "The first day of supply, as on your bill. For a contract renewed in an earlier year, the first day of its last renewal."
         },
         "sections": {
           "advanced": {

@@ -32,13 +32,13 @@
       },
       "contract": {
         "title": "Contrat",
-        "description": "Choisissez votre produit. La date de début est facultative : pour un contrat fixe ou indexé, la carte tarifaire en vigueur le jour où la fourniture a commencé donne le prix que vous payez. Si vous avez signé sur une autre carte, celle d'un mois antérieur ou une carte rééditée en cours de mois (la carte fixe d'Elegant, les cartes fixes de Bolt et d'OCTA+ de mars 2026, celles de Mega de mars et avril 2026, les cartes variables de Bolt de juin 2026, celles d'EnergyVision du 2 mars et du 10 novembre 2026), indiquez le jour de votre signature sous Avancé. Un produit marqué † n'est plus vendu : choisissez-le seulement si votre contrat court encore sur ce produit. Il est alors calculé sur sa dernière carte tarifaire, ou, avec une date de début, sur la carte de votre contrat. Si vous avez changé de contrat après le 1er janvier de cette année, ou s'il a été renouvelé après ce jour, configurez celui que vous aviez avant, puis enregistrez le changement via « Configurer » : les mois qui le précèdent sont calculés sur la carte que vous aviez.",
+        "description": "Choisissez votre produit. La date de début est facultative : pour un contrat fixe ou indexé, la carte tarifaire en vigueur le jour où la fourniture a commencé donne le prix que vous payez. Si vous avez signé sur une autre carte, celle d'un mois antérieur ou une carte rééditée en cours de mois (la carte fixe d'Elegant, les cartes fixes de Bolt et d'OCTA+ de mars 2026, celles de Mega de mars et avril 2026, les cartes variables de Bolt de juin 2026, celles d'EnergyVision du 2 mars et du 10 novembre 2026), indiquez le jour de votre signature sous Avancé. Un produit marqué † n'est plus vendu : choisissez-le seulement si votre contrat court encore sur ce produit. Il est alors calculé sur sa dernière carte tarifaire, ou, avec une date de début, sur la carte de votre contrat. Si vous avez changé de contrat cette année, 1er janvier compris, ou s'il a été renouvelé, configurez celui que vous aviez avant, puis enregistrez le changement via « Configurer » : les mois qui le précèdent sont calculés sur la carte que vous aviez.",
         "data": {
           "contract": "Contrat",
           "contract_start_date": "Date de début du contrat"
         },
         "data_description": {
-          "contract_start_date": "Le premier jour de fourniture, comme sur votre facture. Pour un contrat renouvelé le 1er janvier de cette année ou avant, le premier jour de son dernier renouvellement."
+          "contract_start_date": "Le premier jour de fourniture, comme sur votre facture. Pour un contrat renouvelé une année antérieure, le premier jour de son dernier renouvellement."
         },
         "sections": {
           "advanced": {
