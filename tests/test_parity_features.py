@@ -38,7 +38,6 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from freezegun import freeze_time
-from freezegun.api import FrozenDateTimeFactory
 from homeassistant.util import dt as dt_util
 
 from custom_components.be_gas_prices import providers, snapshot_codec
@@ -1320,49 +1319,6 @@ async def test_a_month_no_one_holds_is_asked_again_after_a_day(freezer: Any) -> 
 
 
 _ARCHIVED = "custom_components.be_gas_prices.month_cards.fetch_archived_card"
-
-
-@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
-@pytest.mark.parametrize("month", ["2026-07", "2026-07-15"])
-@pytest.mark.parametrize("archive_up", [True, False])
-async def test_a_card_served_empty_for_a_day_is_none(
-    freezer: FrozenDateTimeFactory, month: str, archive_up: bool
-) -> None:
-    """A server at fault at first, asked again every tick. Empty a day later
-    it is the file, no card: asked for ever, a contract signed that month
-    kept a card not read just now whatever was typed. Not while the card
-    archive, which may hold it, is down, nor on a second fault months after
-    the first."""
-
-    async def own(session: Any, _c: str, _r: str, _day: date) -> SupplierSnapshot | None:
-        await _pdf.fetch_pdf_text(session, "https://x.test/card.pdf")
-        return None
-
-    extractor = replace(engie.EXTRACTOR, fetch_for_month=own, fetch_on_day=own)
-    cache = MonthCardCache()
-    told: list[str] = []
-    body = AsyncMock(return_value=b"")
-    row = AsyncMock(side_effect=None if archive_up else ArchiveUnavailable("HTTP 503"))
-    row.return_value = None
-    with patch(_ARCHIVED, row), patch.object(_pdf, "fetch_bytes", body):
-        for hours in (0, 24 * 90, 1, 22, 1, 23, 1):
-            freezer.tick(timedelta(hours=hours))
-            before = body.await_count
-            try:
-                held = await cache.card(
-                    AsyncMock(), extractor, "engie_flow", "wallonia", month, use_archive=True
-                )
-            except ExtractorError as err:
-                assert str(err).endswith("empty answer")
-                told.append("failed")
-            else:
-                assert held.snapshot is None
-                told.append("none" if body.await_count > before else "none, held")
-    # A day's own card is the supplier's alone to give.
-    if archive_up or month == "2026-07-15":
-        assert told == ["failed"] * 4 + ["none", "none, held", "none"]
-    else:
-        assert told == ["failed"] * 7
 
 
 async def test_a_past_month_is_read_from_the_card_archive_first() -> None:

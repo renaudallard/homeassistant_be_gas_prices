@@ -38,12 +38,7 @@ from email.utils import parsedate_to_datetime
 
 from homeassistant.util import dt as dt_util
 
-from ._pdf import (
-    EMPTY_ANSWER,
-    is_missing_card_error,
-    is_not_filed_error,
-    is_transient_fetch_error,
-)
+from ._pdf import is_missing_card_error, is_not_filed_error, is_transient_fetch_error
 from .base import ExtractorError, SupplierSnapshot
 
 
@@ -120,22 +115,6 @@ def passing_failure(message: str) -> bool:
     return is_transient_fetch_error(message) or (
         is_missing_card_error(message) and not is_not_filed_error(message)
     )
-
-
-def passed_over(err: ExtractorError) -> ExtractorError | None:
-    """Pass over one of several cards that ``err`` kept from being read.
-
-    Raises it where the site cannot be read now, which the other cards would
-    meet too: a transient failure, but not an empty answer. A site that is
-    up gives one for a single file, for good where the file was uploaded
-    empty. Returned then, for the caller to raise where none of the others
-    will do, since it may pass; None for a dead link or an unreadable card.
-    """
-    if str(err).endswith(EMPTY_ANSWER):
-        return err
-    if is_transient_fetch_error(str(err)):
-        raise err
-    return None
 
 
 async def day_card(

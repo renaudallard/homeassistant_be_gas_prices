@@ -692,10 +692,9 @@ Every hour, each entry runs one refresh:
   archive holds is asked again a day later, and at the next hourly tick
   where the card archive did not answer or not with a card. The card of the
   day you signed, or of the day supply started, is asked again at the next
-  hourly tick where its supplier's site did not answer, or with a page in its
-  place, and for a day where it answered with nothing. Mega's site answers
-  with a page for every card it does not have, so there a page waits a day as
-  well.
+  hourly tick where its supplier's site did not answer or served a page in
+  its place. Mega's site answers with a page for every card it does not
+  have, so there a page waits a day as well.
 - **The card archive's VAT and law tables**, once a day each, for an entry
   with the card archive option on, and its network table too where a
   contract of the year takes its network from a sheet; a failure keeps what

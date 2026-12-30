@@ -1805,7 +1805,6 @@ async def test_a_certificate_that_does_not_verify_is_filed() -> None:
     [
         ("HTTP 403 fetching https://acme.test/", 1),
         (f"network error fetching https://acme.test/: {TURNED_AWAY}", 1),
-        ("network error fetching https://acme.test/card.pdf: empty answer", 1),
         (
             "network error fetching https://acme.test/: "
             "the site sent a page that only reloads itself, such as a bot check",

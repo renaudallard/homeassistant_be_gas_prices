@@ -33,6 +33,7 @@ from collections.abc import Callable
 from datetime import date, datetime
 from functools import cache
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -52,7 +53,8 @@ from custom_components.be_gas_prices.const import (
     TIER_T2,
     TIER_T3,
 )
-from custom_components.be_gas_prices.providers import luminus
+from custom_components.be_gas_prices.providers import _pdf, luminus
+from custom_components.be_gas_prices.providers._pdf import fetch_pdf_text
 from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers.base import ExtractorError
 from tests import FIXTURES, approx, fixture_page, fixture_text
@@ -707,7 +709,7 @@ async def test_fetch_for_month_is_none_for_a_card_that_is_not_there() -> None:
             luminus,
             "fetch_pdf_text",
             AsyncMock(
-                side_effect=ExtractorError("expected a PDF at x, got 20 bytes of something else")
+                side_effect=ExtractorError("expected a PDF at x, got 0 bytes of something else")
             ),
         ),
     ):
@@ -747,7 +749,7 @@ async def test_fetch_for_month_takes_the_month_in_brussels_time() -> None:
             luminus,
             "fetch_pdf_text",
             AsyncMock(
-                side_effect=ExtractorError("expected a PDF at x, got 20 bytes of something else")
+                side_effect=ExtractorError("expected a PDF at x, got 0 bytes of something else")
             ),
         ),
     ):
@@ -810,6 +812,28 @@ async def test_a_card_missing_at_its_address_is_read_from_the_archive() -> None:
     asked = [c.args[1] for c in fetched.call_args_list]
     assert "productId=a1paa000002QbZ5AAK&date=2026-11&" in asked[1]
     assert asked[2] == snap.source_url
+
+
+async def test_an_empty_card_under_the_new_id_is_read_under_the_old_one() -> None:
+    """An empty file is no card, as the 404 it may as well have been: taken
+    for a site that does not answer, it kept the good one from being asked."""
+    served = _basicflex_cards(_BASICFLEX_V_NOVEMBER)
+
+    async def serve(session: Any, url: str, **kwargs: Any) -> str:
+        if "productId=a1paa000002QbZ5AAK&" in url:
+            return await fetch_pdf_text(session, url)
+        return served(session, url)
+
+    with (
+        freeze_time(datetime(2026, 11, 1, 12)),
+        patch.object(luminus, "fetch_text", AsyncMock(side_effect=_products)),
+        patch.object(luminus, "fetch_pdf_text", AsyncMock(side_effect=serve)),
+        patch.object(_pdf, "fetch_bytes", AsyncMock(return_value=b"")) as empty,
+    ):
+        snap = await luminus.fetch(AsyncMock(), "luminus_basicflex", REGION_FLANDERS)
+    empty.assert_awaited_once()
+    assert snap.valid_until == date(2026, 11, 30)
+    assert "productId=a1p0800000CEbfNAAT&" in snap.source_url
 
 
 async def test_a_card_missing_from_the_archive_too_fails_as_missing() -> None:

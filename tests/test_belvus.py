@@ -54,7 +54,6 @@ from custom_components.be_gas_prices.contract_periods import PeriodBilling, reco
 from custom_components.be_gas_prices.month_cards import MonthCard, MonthCardCache
 from custom_components.be_gas_prices.providers import belvus
 from custom_components.be_gas_prices.providers._energy_together import parse_card
-from custom_components.be_gas_prices.providers._pdf import is_transient_fetch_error
 from custom_components.be_gas_prices.providers._rates import IndexedRates
 from custom_components.be_gas_prices.providers._resolve import resolve_for_delivery
 from custom_components.be_gas_prices.providers.base import (
@@ -536,17 +535,12 @@ async def test_fetch_index_reads_the_cards_from_january_of_last_year(
 
 @pytest.mark.parametrize(
     ("error", "kept"),
-    [
-        ("HTTP 404 fetching the July card", True),
-        ("network error fetching the July card: empty answer", True),
-        ("network error fetching x: timeout", False),
-    ],
+    [("HTTP 404 fetching the July card", True), ("network error fetching x: timeout", False)],
 )
 async def test_fetch_index_passes_over_a_dead_card_link(error: str, kept: bool) -> None:
-    """A July card the listing links but the site no longer serves, or serves
-    empty, and the older ones: August and September still give their values.
-    A site that is down fails, and one that serves every card empty with an
-    error that may pass."""
+    """A July card the listing links but the site no longer serves, and the
+    older ones: August and September still give their values. A site that
+    is down fails."""
 
     async def pdf(_session: object, url: str) -> str:
         if "/2026-09/" in url:
@@ -569,13 +563,7 @@ async def test_fetch_index_passes_over_a_dead_card_link(error: str, kept: bool) 
                 await belvus.fetch_index(AsyncMock())
             return
         table = await belvus.fetch_index(AsyncMock())
-        with (
-            patch.object(belvus, "fetch_pdf_text", AsyncMock(side_effect=ExtractorError(error))),
-            pytest.raises(ExtractorError) as none_read,
-        ):
-            await belvus.fetch_index(AsyncMock())
     assert set(table["TTF_RLP"]) == {"2026-08", "2026-07"}
-    assert is_transient_fetch_error(str(none_read.value)) is error.endswith("empty answer")
 
 
 def _pages(

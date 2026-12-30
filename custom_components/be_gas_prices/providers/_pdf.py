@@ -115,14 +115,14 @@ def is_transient_fetch_error(message: str) -> bool:
     one (parse error, 404, non-PDF payload) that needs a code fix.
 
     The fetch helpers in this module wrap aiohttp surface errors with three
-    stable prefixes: ``network error fetching`` (timeout / reset / DNS, a web
-    page that links nowhere, or an empty answer for a card), ``storage error
-    fetching`` (the object store behind the url refused the read) and
-    ``HTTP <status>``. A bare ``network error`` is always transient. Among
-    HTTP statuses, 5xx plus 408 / 429 / 403 are transient (the
-    Cloudflare-fronted suppliers intermittently answer an otherwise healthy
-    resource with a 403 anti-bot challenge or a 429 that succeeds on retry);
-    404 / 410 mean the card was renamed or withdrawn and must fail fast.
+    stable prefixes: ``network error fetching`` (timeout / reset / DNS, or a
+    web page that links nowhere), ``storage error fetching`` (the object
+    store behind the url refused the read) and ``HTTP <status>``. A bare
+    ``network error`` is always transient. Among HTTP statuses, 5xx plus
+    408 / 429 / 403 are transient (the Cloudflare-fronted suppliers
+    intermittently answer an otherwise healthy resource with a 403 anti-bot
+    challenge or a 429 that succeeds on retry); 404 / 410 mean the card was
+    renamed or withdrawn and must fail fast.
     """
     if message.startswith("network error fetching"):
         return True
@@ -289,8 +289,6 @@ _RELOADS_RE = re.compile(
 # What fetch_text's message ends with for a page that links nowhere and does
 # not reload itself: the site turned the reader away.
 TURNED_AWAY = "the site sent a page without links, such as a refusal"
-# What fetch_pdf_bytes's message ends with for an answer without a byte.
-EMPTY_ANSWER = "empty answer"
 
 
 def _links_nowhere(body: str) -> bool:
@@ -585,10 +583,6 @@ async def fetch_pdf_bytes(session: aiohttp.ClientSession, url: str, *, timeout: 
     Shared by the three ``fetch_pdf_text*`` variants.
     """
     payload = await fetch_bytes(session, url, timeout=timeout)
-    if not payload:
-        # A server at fault, which says nothing of the card: taken for a
-        # card not there, a signing day was priced without it for a day.
-        raise ExtractorError(f"network error fetching {shown_url(url)}: {EMPTY_ANSWER}")
     if not is_pdf_payload(payload):
         # An object store refusing the read is the one non-PDF payload no
         # code change can fix, so it gets its own prefix and lands on the

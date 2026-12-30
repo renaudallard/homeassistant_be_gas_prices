@@ -47,7 +47,6 @@ from homeassistant.util import dt as dt_util
 from .const import CARD_ARCHIVE_URL
 from .providers._messages import error_text
 from .providers._pdf import (
-    EMPTY_ANSWER,
     checked_request,
     guarded,
     is_transient_fetch_error,
@@ -263,9 +262,6 @@ class MonthCardCache:
 
     def __init__(self) -> None:
         self._rows: dict[str, MonthCard] = {}
-        # When the supplier first and last answered with an empty file for a
-        # card.
-        self._empty: dict[str, tuple[datetime, datetime]] = {}
 
     @staticmethod
     def _key(supplier: str, contract: str, region: str, month: str) -> str:
@@ -353,10 +349,7 @@ class MonthCardCache:
             try:
                 snapshot = await guarded(extractor.label, fetcher(session, contract, region, day))
             except ExtractorError as err:
-                if not self._stays_empty(key, str(err), now) or unavailable is not None:
-                    unavailable = err
-            else:
-                self._empty.pop(key, None)
+                unavailable = err
             if snapshot is not None:
                 source = "supplier"
         if snapshot is None and unavailable is not None:
@@ -375,22 +368,6 @@ class MonthCardCache:
             )
         self._rows[key] = row
         return row
-
-    def _stays_empty(self, key: str, message: str, now: datetime) -> bool:
-        """Whether the supplier has answered with an empty file for a day: a
-        file it put up empty, which is no card, rather than a server at
-        fault. Asked for every tick for good, it left the contract signed
-        that month with a card not read just now, whatever was typed. Two
-        answers days apart, for a month only an action asks for, are two
-        faults."""
-        if not message.endswith(EMPTY_ANSWER):
-            self._empty.pop(key, None)
-            return False
-        first, last = self._empty.get(key, (now, now))
-        if now - last > 2 * _ABSENT_TTL:
-            first = now
-        self._empty[key] = (first, now)
-        return now - first >= _ABSENT_TTL
 
     def to_json(self) -> dict[str, Any]:
         """The held cards for the entry's store; absent months are not kept

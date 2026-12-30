@@ -387,11 +387,11 @@ aiohttp's `ClientConnectorCertificateError` counts (api.atrias.be changed its
 chain on 10 November 2026). The other is a site that turned the check away on
 the last attempt (`turned_away`): a 403, a page without links that does not
 reload itself, such as a firewall's "Request Rejected", a maintenance page or
-a supplier's own page that came to link nowhere, an empty file for a card, or
-an object store's error document in the card's place, as Luminus's store sent
-for every card from 10 August 2026. Of those only the codes Azure and S3 send
-with a 5xx (`_STORE_DOWN`) stay transient. The integration still takes each
-for a site that does not answer. After three such fetches in
+a supplier's own page that came to link nowhere, or an object store's error
+document in the card's place, as Luminus's store sent for every card from
+10 August 2026. Of those only the codes Azure and S3 send with a 5xx
+(`_STORE_DOWN`) stay transient. The integration still takes each for a site
+that does not answer. After three such fetches in
 a row the supplier is given up on for the run: its remaining cards and its
 index publication are reported as transient without being fetched, so a host
 that never answers does not run the job into its timeout. Both scripts

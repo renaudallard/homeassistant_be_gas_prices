@@ -54,7 +54,6 @@ from custom_components.be_gas_prices.providers._rates import IndexedRates
 from custom_components.be_gas_prices.providers.base import (
     CardNotReadableError,
     ExtractorError,
-    SupplierSnapshot,
     stand_in_name,
 )
 from tests import approx, fixture_page, fixture_text
@@ -439,37 +438,6 @@ async def test_fetch_for_month_reads_past_another_year_s_unreadable_card() -> No
         snap = await sparki.fetch_for_month(
             AsyncMock(), "sparki_self_service", REGION_FLANDERS, date(2026, 9, 1)
         )
-    assert snap is not None
-    assert snap.valid_until == date(2026, 9, 30)
-
-
-@pytest.mark.parametrize("empty", ["2027", "2026"])
-async def test_fetch_for_month_reads_past_an_empty_card(empty: str) -> None:
-    """One year's September card served empty does not hide the other's; the
-    one asked for served empty is asked again, not taken for none."""
-    name = "Sparki_Tariefkaart_september_Particulier_SelfService_Gas_NL.pdf"
-    listing = "".join(f'<a href="{UPLOADS}/{year}/09/{name}">x</a>' for year in (2027, 2026))
-
-    async def pdf(_session: object, url: str) -> str:
-        if f"/{empty}/" in url:
-            raise ExtractorError(f"network error fetching {url}: empty answer")
-        return _card(SS_NL).replace("2026", url.split("/")[-3])
-
-    async def read() -> SupplierSnapshot | None:
-        return await sparki.fetch_for_month(
-            AsyncMock(), "sparki_self_service", REGION_FLANDERS, date(2026, 9, 1)
-        )
-
-    with (
-        freeze_time(datetime(2027, 9, 15, 12)),
-        patch.object(sparki, "fetch_text", AsyncMock(return_value=listing)),
-        patch.object(sparki, "fetch_pdf_text_layout", AsyncMock(side_effect=pdf)),
-    ):
-        if empty == "2026":
-            with pytest.raises(ExtractorError, match="empty answer"):
-                await read()
-            return
-        snap = await read()
     assert snap is not None
     assert snap.valid_until == date(2026, 9, 30)
 

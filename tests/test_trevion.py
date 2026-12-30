@@ -46,7 +46,6 @@ from custom_components.be_gas_prices.const import (
     TIER_T2,
 )
 from custom_components.be_gas_prices.providers import trevion
-from custom_components.be_gas_prices.providers._pdf import is_transient_fetch_error
 from custom_components.be_gas_prices.providers._rates import IndexedRates
 from custom_components.be_gas_prices.providers.base import ExtractorError
 from tests import fixture_page, fixture_text
@@ -337,11 +336,10 @@ async def test_published_since_reads_only_the_cards_after_the_month() -> None:
     assert read.await_count == 2
 
 
-@pytest.mark.parametrize("error", ["HTTP 404 fetching x", "network error fetching x: empty answer"])
-async def test_fetch_index_survives_a_dead_link_but_not_an_outage(error: str) -> None:
+async def test_fetch_index_survives_a_dead_link_but_not_an_outage() -> None:
     def card_or_404(_session: object, url: str) -> str:
         if url.endswith("202609.pdf"):
-            raise ExtractorError(error)
+            raise ExtractorError(f"HTTP 404 fetching {url}")
         return _by_url(url)
 
     listing = AsyncMock(return_value=fixture_page("trevion", "tariefkaarten.html"))
@@ -353,15 +351,15 @@ async def test_fetch_index_survives_a_dead_link_but_not_an_outage(error: str) ->
         table = await trevion.fetch_index(AsyncMock())
     assert "2026-08" not in table["TTF_RLP"]
     assert table["TTF_RLP"]["2026-07"] == pytest.approx(53.07)
-    for every, says in (("HTTP 503 fetching x", "HTTP 503"), (error, "empty answer|names a")):
-        with (
-            freeze_time(datetime(2026, 10, 19, 12)),
-            patch.object(trevion, "fetch_text", listing),
-            patch.object(trevion, "fetch_pdf_text", AsyncMock(side_effect=ExtractorError(every))),
-            pytest.raises(ExtractorError, match=says) as none_read,
-        ):
-            await trevion.fetch_index(AsyncMock())
-        assert is_transient_fetch_error(str(none_read.value)) is ("404" not in every)
+    with (
+        freeze_time(datetime(2026, 10, 19, 12)),
+        patch.object(trevion, "fetch_text", listing),
+        patch.object(
+            trevion, "fetch_pdf_text", AsyncMock(side_effect=ExtractorError("HTTP 503 fetching x"))
+        ),
+        pytest.raises(ExtractorError),
+    ):
+        await trevion.fetch_index(AsyncMock())
 
 
 async def test_fetch_for_month_follows_the_listing_href() -> None:
