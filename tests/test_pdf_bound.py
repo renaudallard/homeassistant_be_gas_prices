@@ -311,6 +311,20 @@ def test_a_form_that_fails_to_decode_counts_each_time_it_is_drawn(
         extract_pdf_text(_form_pdf(form, draws + 1, attrs=attrs))
 
 
+def test_a_filter_pypdf_quotes_counts_each_time_its_form_is_drawn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The error names the filter, a string of the card's own length: 10 MB
+    of one drawn 2 000 times took 7,6 s behind a stream of one byte."""
+    monkeypatch.setattr(_pdf_bound, "_MAX_DECODED_STREAM_BYTES", 1 << 20)
+    attrs = b"/Filter(" + b"A" * 100_000 + b")"
+    draws = (1 << 20) // 100_000
+    with pytest.raises(CardNotReadableError, match="no text layer"):
+        extract_pdf_text(_form_pdf(b"x", draws, attrs=attrs))
+    with pytest.raises(ExtractorError, match=r"^PDF streams decode to more than"):
+        extract_pdf_text(_form_pdf(b"x", draws + 1, attrs=attrs))
+
+
 def test_the_failure_count_is_put_over_wrappers_that_lack_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -340,7 +354,9 @@ def test_the_failure_count_is_put_over_wrappers_that_lack_it(
         for _draw in range(2):
             with pytest.raises(ValueError, match="not decoded"):
                 first(bad)
-    assert reading.left == _pdf_bound._MAX_DECODED_STREAM_BYTES - 6
+    # Its length and its error's, each time.
+    counted = 2 * (len(b"bad") + len("not decoded"))
+    assert reading.left == _pdf_bound._MAX_DECODED_STREAM_BYTES - counted
 
 
 def _fonts_pdf(pages: int, to_unicode: bytes) -> bytes:

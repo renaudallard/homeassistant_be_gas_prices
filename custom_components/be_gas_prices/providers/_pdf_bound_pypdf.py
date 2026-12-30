@@ -452,9 +452,10 @@ def _count_pypdf_references() -> None:
 
 
 def _count_pypdf_failures() -> None:
-    """Have a stream pypdf fails to decode count its length while a card is
-    read: nothing is kept of it, so a form that fails is decoded again at
-    each of its draws, and a 21 kB file drawing one 12 000 times took 66 s.
+    """Have a stream pypdf fails to decode count its length, and its error's,
+    while a card is read: nothing is kept of it, so a form that fails is
+    decoded again at each of its draws, and a 21 kB file drawing one 12 000
+    times took 66 s.
     Done once whatever the copy of this module, over the other wrappers too
     where a release of either integration from before put them in place
     without this one."""
@@ -465,10 +466,12 @@ def _count_pypdf_failures() -> None:
     def counted(stream: StreamObject) -> bytes:
         try:
             return decode(stream)
-        except Exception:
+        except Exception as err:
             reading = _READING.get()
             if reading is not None:
-                reading.charge(len(stream._data))
+                # The filter's name, which the error quotes, is the card's to
+                # make as long as it likes.
+                reading.charge(len(stream._data) + len(str(err)))
             raise
 
     setattr(counted, _MARK, True)
