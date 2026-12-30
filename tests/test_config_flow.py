@@ -58,6 +58,8 @@ from custom_components.be_gas_prices.const import (
     CONF_CONVERSION_MODE,
     CONF_CUSTOM_CONNECTION_FEE,
     CONF_CUSTOM_CONTRIBUTION,
+    CONF_CUSTOM_EXCISE_HIGH,
+    CONF_CUSTOM_EXCISE_LOW,
     CONF_CUSTOM_FEE,
     CONF_CUSTOM_METERING,
     CONF_CUSTOM_NETWORK_FROM_SHEET,
@@ -748,6 +750,47 @@ async def test_settings_saved_as_shown_the_year_after_a_change_stay_the_same(
     result = await _household_options(hass, result["flow_id"])
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.data.get(CONF_YTD_FROM_CONTRACT_START) is held
+
+
+@pytest.mark.parametrize("held", [None, False, True])
+async def test_custom_settings_saved_as_shown_stay_the_same(
+    hass: HomeAssistant, held: bool | None
+) -> None:
+    """The box taking the network off the operator's sheet came on 6 November
+    2026: an entry from before it, saved as shown, stored it unticked, an
+    edit that starts the check of the past months' prices again."""
+    entry = _entry(hass)
+    energy = {CONF_CUSTOM_PRICE: 8.0, CONF_CUSTOM_FEE: 60.0}
+    network = {
+        CONF_CUSTOM_T1_FIXED: 15.0,
+        CONF_CUSTOM_T1_PROP: 2.0,
+        CONF_CUSTOM_T2_FIXED: 80.0,
+        CONF_CUSTOM_T2_PROP: 1.0,
+        CONF_CUSTOM_TRANSPORT: 0.165,
+        CONF_CUSTOM_METERING: 0.0,
+        CONF_CUSTOM_EXCISE_LOW: 1.09286,
+        CONF_CUSTOM_EXCISE_HIGH: 1.09286,
+    }
+    data = {**entry.data, CONF_SUPPLIER: SUPPLIER_CUSTOM, CONF_CONTRACT: CUSTOM_CONTRACT}
+    data |= {**energy, **network, CONF_DAILY_COMPARE: False}
+    if held is not None:
+        data[CONF_CUSTOM_NETWORK_FROM_SHEET] = held
+    hass.config_entries.async_update_entry(entry, data=data)
+    result = await _settings_to_contract(hass, entry, REGION_WALLONIA, SUPPLIER_CUSTOM)
+    for user_input in (
+        {CONF_CONTRACT: CUSTOM_CONTRACT},
+        {CONF_DSO: DSO_ORES},
+        {key: str(value) for key, value in energy.items()},
+        # The page sends the box it shows, ticked or not.
+        {
+            **{key: str(value) for key, value in network.items()},
+            CONF_CUSTOM_NETWORK_FROM_SHEET: bool(held),
+        },
+    ):
+        result = await hass.config_entries.options.async_configure(result["flow_id"], user_input)
+    result = await _household_options(hass, result["flow_id"])
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert dict(entry.data) == data
 
 
 async def test_settings_unfold_the_figures_the_entry_holds(hass: HomeAssistant) -> None:

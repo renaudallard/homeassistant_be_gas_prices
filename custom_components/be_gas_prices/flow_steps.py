@@ -672,9 +672,11 @@ class _FlowSteps:
                         self._data.pop(key, None)
                     else:
                         self._data[key] = value
-                self._data[CONF_CUSTOM_NETWORK_FROM_SHEET] = bool(
-                    user_input.get(CONF_CUSTOM_NETWORK_FROM_SHEET, False)
-                )
+                from_sheet = bool(user_input.get(CONF_CUSTOM_NETWORK_FROM_SHEET, False))
+                if from_sheet or CONF_CUSTOM_NETWORK_FROM_SHEET in self._data:
+                    # Left unticked on an entry from before the box, it is not
+                    # stored, as the year box in _contract_step is not.
+                    self._data[CONF_CUSTOM_NETWORK_FROM_SHEET] = from_sheet
                 return await self.async_step_household()
         return self._custom_form(
             "custom_network", keys, (CONF_CUSTOM_NETWORK_FROM_SHEET,), user_input, errors
