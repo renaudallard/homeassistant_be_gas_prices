@@ -66,6 +66,10 @@ _LOGGER = logging.getLogger(__name__)
 # again: the archive can capture a month late, and a supplier can reissue.
 _ABSENT_TTL = timedelta(days=1)
 
+# How many months, the running one included, are looked back over for a card
+# to stand in.
+CARD_MONTHS_BACK = 12
+
 # A row is a few kB: the largest of the 3,037 the archive held on 5 November
 # 2026 was 4 kB. One past this is refused as it streams rather than parsed
 # on the event loop.

@@ -31,13 +31,14 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, ClassVar
 from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
 from freezegun import freeze_time
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.util import dt as dt_util
 
 from custom_components.be_gas_prices import providers, snapshot_codec
@@ -580,6 +581,10 @@ async def test_an_earlier_contract_s_card_of_another_region_is_fetched_once_a_da
     with (
         patch.dict(providers.EXTRACTORS, {"engie": stub}),
         patch("custom_components.be_gas_prices.contract_periods.fetch_archived_card", row),
+        patch(
+            "custom_components.be_gas_prices.month_cards.fetch_archived_card",
+            AsyncMock(return_value=None),
+        ),
     ):
         for today, down in ((date(2027, 1, 20), (0, 0, 0)), (date(2027, 1, 21), (1,))):
             for gone in down:
@@ -607,6 +612,65 @@ async def test_an_earlier_contract_s_card_of_another_region_is_fetched_once_a_da
     assert prices == [prices[0], prices[0], pytest.approx(0.09)]
     assert billing.priced_from(data, today) != drawn_from[0]
     assert [card for card, _dso in billing.sheet_cards(data, today)] == [row.return_value]
+
+
+@pytest.mark.parametrize("use_archive", [True, False], ids=["archive", "supplier's own"])
+@pytest.mark.parametrize("held", [True, False], ids=["held", "asked for"])
+async def test_an_earlier_contract_nobody_has_a_card_for_is_billed_on_its_last(
+    use_archive: bool, held: bool, freezer: FrozenDateTimeFactory
+) -> None:
+    """Bolt left in January in Wallonia, whose January card came out for
+    Flanders only: billed on December's, as before the switch, and January
+    is named. It left the year's cost unknown for good. A 2025 card, which
+    prints no network, is passed over."""
+    fetch = AsyncMock(side_effect=OtherRegionCardError("Engie: the card is for flanders"))
+    december = replace(_flow_card(), energy=FixedRates(price=0.09))
+    cards = {"2026-10": _flow_card(), "2026-11": december, "2026-12": replace(december, dsos={})}
+
+    async def row(_s: object, _e: str, _c: str, _r: str, month: str) -> SupplierSnapshot | None:
+        if held and month < "2027-01":
+            raise ExtractorError("HTTP 503") if _s is None else ArchiveUnavailable("HTTP 503")
+        return cards.get(month)
+
+    async def for_month(_s: object, _c: str, _r: str, first: date) -> SupplierSnapshot | None:
+        return None if use_archive else await row(None, "", "", "", f"{first:%Y-%m}")
+
+    stub = replace(engie.EXTRACTOR, fetch=fetch, fetch_for_month=for_month, fetch_index=None)
+    data = record_switch(dict(ENTRY), date(2027, 1, 10))
+    kwh_days = {date(2027, 1, 1) + timedelta(days=day): 10.0 for day in range(60)}
+    months = MonthCardCache()
+    if held:
+        for month, card in cards.items():
+            months.keep("engie", "engie_flow", "wallonia", month, card, datetime.now(tz=UTC))
+    billing = PeriodBilling(months)
+
+    async def bill(today: date) -> tuple[list[RunningCosts], list[Unpriced]]:
+        freezer.move_to(datetime(today.year, today.month, today.day, 11, tzinfo=UTC))
+        return await billing.bill(
+            AsyncMock(), data, today, kwh_days, 5_000.0, use_archive=use_archive
+        )
+
+    asked = AsyncMock(side_effect=row)
+    with (
+        patch.dict(providers.EXTRACTORS, {"engie": stub}),
+        patch("custom_components.be_gas_prices.contract_periods.fetch_archived_card", asked),
+        patch("custom_components.be_gas_prices.month_cards.fetch_archived_card", asked),
+    ):
+        for today in (date(2027, 1, 20), date(2027, 1, 20), date(2027, 2, 3)):
+            [cost], missing = await bill(today)
+            assert missing == []
+            assert cost.months_on_current_card == ("2027-01",)
+            assert _energy_price(cost) == pytest.approx(0.09)
+            assert [card for card, _dso in billing.sheet_cards(data, today)] == [december]
+        drawn_from = billing.priced_from(data, today)
+        if not use_archive:
+            return
+        # January's own, filed after all.
+        cards["2027-01"] = _flow_card()
+        [cost], missing = await bill(date(2027, 2, 5))
+    assert cost.months_on_current_card == ()
+    assert _energy_price(cost) != pytest.approx(0.09)
+    assert billing.priced_from(data, date(2027, 2, 5)) != drawn_from
 
 
 def test_a_contract_that_ended_last_year_is_not_billed_this_year() -> None:
