@@ -142,7 +142,7 @@ async def ensure_network(session: aiohttp.ClientSession, year: int) -> None:
     """Read ``year``'s sheet unless it is held or failed lately, and the year
     before's while it is not served. A sheet served that gives no network is
     logged once a backoff, with the earlier year's that stands in, and so is
-    one not served that has none. Never raises."""
+    one not served where the year before's is not held. Never raises."""
     unread: list[int] = []
     unfiled = False
     for wanted in (year, year - 1):
@@ -183,9 +183,13 @@ async def ensure_network(session: aiohttp.ClientSession, year: int) -> None:
             wanted,
             stand_in_text(max((held for held in _held if held < wanted), default=None)),
         )
-    if unfiled and cached_network(year) is None:
+    if unfiled and not {year, year - 1} & _held.keys():
         # A year whose sheet is not out yet has the year before's.
-        _LOGGER.warning("Brugel serves no %d gas tariff sheet, %s", year, stand_in_text(None))
+        _LOGGER.warning(
+            "Brugel serves no %d gas tariff sheet, %s",
+            year,
+            stand_in_text(max((held for held in _held if held < year), default=None)),
+        )
 
 
 async def read_network(session: aiohttp.ClientSession, year: int) -> SheetNetwork | None:

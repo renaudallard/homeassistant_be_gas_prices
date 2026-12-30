@@ -262,7 +262,8 @@ async def ensure_area_network(session: aiohttp.ClientSession, year: int, dso: st
     sheet for the year yet. Nothing for a key that is not a Fluvius area.
 
     A sheet listed that gives no network is logged once a backoff, with the
-    earlier year's that stands in, and so is one not listed that has none.
+    earlier year's that stands in, and so is one not listed where the year
+    before's is not held.
     Never raises: the caller is the coordinator tick.
     """
     if dso not in _AREA_SLUGS:
@@ -305,17 +306,22 @@ async def ensure_area_network(session: aiohttp.ClientSession, year: int, dso: st
                 continue
             _area[key] = terms
             break
+    held = [held_year for held_year, area in _area if area == dso]
     for wanted in unread:
-        earlier = (held for held, area in _area if area == dso and held < wanted)
         _LOGGER.warning(
             "Fluvius lists a %d gas sheet for %s that gives no network, %s",
             wanted,
             dso,
-            stand_in_text(max(earlier, default=None)),
+            stand_in_text(max((other for other in held if other < wanted), default=None)),
         )
-    if unlisted and cached_area_network(year, dso) is None:
+    if unlisted and not {year, year - 1} & set(held):
         # A year whose sheet is not out yet has the year before's.
-        _LOGGER.warning("Fluvius lists no %d gas sheet for %s, %s", year, dso, stand_in_text(None))
+        _LOGGER.warning(
+            "Fluvius lists no %d gas sheet for %s, %s",
+            year,
+            dso,
+            stand_in_text(max((other for other in held if other < year), default=None)),
+        )
 
 
 async def read_area_network(

@@ -39,7 +39,11 @@ import pytest
 
 from custom_components.be_gas_prices import fluvius
 from custom_components.be_gas_prices.fluvius import ensure_tariff_sheet
-from custom_components.be_gas_prices.providers.base import CardNotListedError, ExtractorError
+from custom_components.be_gas_prices.providers.base import (
+    CardNotListedError,
+    ExtractorError,
+    SheetNetwork,
+)
 from tests.test_xlsx import _rewritten
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "fluvius"
@@ -290,16 +294,27 @@ async def test_a_listing_naming_no_sheet_at_all_is_a_failure(
     ]
 
 
+@pytest.mark.parametrize("held", [None, 2024])
 async def test_an_area_listed_for_neither_year_is_logged_once_a_backoff(
-    caplog: pytest.LogCaptureFixture,
+    caplog: pytest.LogCaptureFixture, held: int | None
 ) -> None:
-    """The listing names other areas alone: no year waiting for its sheet."""
+    """The listing names other areas alone: no year waiting for its sheet,
+    and an older one read for a past bill stands in."""
     caplog.set_level(logging.INFO)
+    if held is not None:
+        fluvius._area[(held, "fluvius_west")] = SheetNetwork(
+            t1_fixed=20.0,
+            t1_proportional=0.03,
+            t2_fixed=100.0,
+            t2_proportional=0.01,
+            metering_per_year=19.0,
+        )
+    stands_in = "no earlier one stands in" if held is None else f"{held}'s stands in"
     session: Any = _Session()
     for _ in range(2):
         await fluvius.ensure_area_network(session, 2026, "fluvius_west")
     assert [(record.levelname, record.getMessage()) for record in caplog.records] == [
-        ("WARNING", "Fluvius lists no 2026 gas sheet for fluvius_west, no earlier one stands in")
+        ("WARNING", f"Fluvius lists no 2026 gas sheet for fluvius_west, {stands_in}")
     ]
 
 
