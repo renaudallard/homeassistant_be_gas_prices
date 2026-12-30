@@ -187,19 +187,18 @@ more than the first 500 characters of a cell.
 (`with_moved_fallbacks`). When the usual address answers that it has no card
 (`is_missing_card_error`: a 404 or 410, or a web page in its place), when its
 listing names none (`CardNotListedError`, which Elegant raises when its
-listing links no card for the product), or with a card of a month before the
-running one, the wrapper asks the supplier's own pages for the product's card
-of the running month (`FALLBACKS`: Elegant's listing by the archive key,
-Engie's prices pages by family, rate and region, Dots's product page) and
-reads each address with the module's `_read`, the read step its `fetch`
-uses. The first card whose `valid_until` is the running month's end is kept
-and the address logged; with none the usual answer stands, the error or the
-older card, and a search that fails is one that found none, whatever it
-raised: a page that cannot be read, or one with a link `urljoin` refuses,
-goes to the debug log. A parse error or a network failure at the usual
-address is no sign of a move and is never searched for. An Engie sibling
-under the same family code is offered by the candidates but marked, and the
-wrapper skips it.
+listing links other cards and none for the product), or with a card of a month
+before the running one, the wrapper asks the supplier's own pages for the
+product's card of the running month (`FALLBACKS`: Elegant's listing by the
+archive key, Engie's prices pages by family, rate and region, Dots's product
+page) and reads each address with the module's `_read`, the read step its
+`fetch` uses. The first card whose `valid_until` is the running month's end is
+kept and the address logged; with none the usual answer stands, the error or
+the older card, and a search that fails is one that found none, whatever it
+raised: a page that cannot be read, or one with a link `urljoin` refuses, goes
+to the debug log. A parse error or a network failure at the usual address is
+no sign of a move and is never searched for. An Engie sibling under the same
+family code is offered by the candidates but marked, and the wrapper skips it.
 
 A search runs on the event loop over a page of up to 8 MiB, so it does
 little per link. Of Dots's page only the links that spell a card's address

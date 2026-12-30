@@ -205,7 +205,7 @@ def _card_url(html: str, contract: _ContractDef) -> str:
     if not found:
         raise no_card_listed(
             f"Elegant: no {contract.name} gas card on the listing",
-            re.search("gas_residential", html, re.IGNORECASE),
+            re.search("_residential", html, re.IGNORECASE),
         )
     return found[max(found)]
 

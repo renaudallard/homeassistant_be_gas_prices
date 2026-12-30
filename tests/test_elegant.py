@@ -348,6 +348,8 @@ def test_a_stable_address_in_markup_is_read_too() -> None:
         ('<html><a href="/contact">Site en maintenance</a></html>', False),
         (f'<a href="https://www.datocms-assets.com/198110/{_FLEX}">Flex</a>', True),
         ('<a href="https://elegant.be/x/FlexGas_Residential.pdf">Flex</a>', True),
+        # Renamed, which the search for a moved card reads off the listing.
+        ('<a href="https://elegant.be/Current/Zeker%20Gaz_Residential.pdf">x</a>', True),
     ],
 )
 def test_a_page_without_a_card_is_not_a_card_not_listed(page: str, listed: bool) -> None:
