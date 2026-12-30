@@ -323,7 +323,9 @@ async def _read_on(
     path = _archived_chart_path(body, contract)
     if path is None:
         return None
-    url = f"{_ARCHIVE_CHART_URL}?tariffChartPath={quote(path, safe='')}"
+    # Half a surrogate pair, which the answer's JSON can hold, is asked for as
+    # "?": an address that has no card.
+    url = f"{_ARCHIVE_CHART_URL}?tariffChartPath={quote(path, safe='', errors='replace')}"
     return await _read(session, contract.contract_id, region, url)
 
 

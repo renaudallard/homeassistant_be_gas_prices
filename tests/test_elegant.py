@@ -449,6 +449,21 @@ async def test_fetch_for_month_asks_the_archive_for_the_first_of_the_month() -> 
     )
 
 
+async def test_an_archived_address_holding_half_a_surrogate_pair_has_no_card() -> None:
+    """It raised UnicodeEncodeError, which no caller expects of a card."""
+    answer = fixture_page("elegant", "archive_search_2026-03-15_gas.json")
+    search = AsyncMock(return_value=answer.replace("FlexGas_20260301", "FlexGas_\\ud800"))
+    chart = AsyncMock(side_effect=ExtractorError("HTTP 404 fetching x"))
+    with (
+        patch.object(elegant, "fetch_text", search),
+        patch.object(elegant, "fetch_pdf_text_layout", chart),
+    ):
+        month = date(2026, 3, 1)
+        found = await elegant.fetch_for_month(AsyncMock(), "elegant_flex", REGION_FLANDERS, month)
+    assert found is None
+    assert "FlexGas_%3F" in chart.call_args.args[1]
+
+
 async def test_fetch_on_day_asks_the_archive_for_the_day_signed() -> None:
     """The archive answers the offers in force on the day: on the 25th
     March's third Zeker & Vast card, not the 1st's."""
