@@ -89,9 +89,10 @@ _URL: Final = (
 )
 # 2026's sheet is filed under the first, 2027's under the second.
 _NAMES: Final = ("Gaz", "gaz")
-# The years read off the period's grid, none having a sheet of its own.
 # 2024's sheet is published as page images and is not read: holding 2023's
 # instead would have it stand in for 2024.
+_IMAGES_YEAR: Final = 2024
+# The years read off the period's grid, none having a sheet of its own.
 _GRID_URLS: Final = {
     2025: "https://brugel.brussels/publication/document/notype/2024/fr/Grille-tarifaire-2025-2029-Gaz.pdf",
 }
@@ -161,8 +162,10 @@ async def ensure_network(session: aiohttp.ClientSession, year: int) -> None:
                     unread.append(wanted)
             except (ExtractorError, aiohttp.ClientError, TimeoutError) as err:
                 # A warning, since what stands in for it bills in silence,
-                # unless none is filed for the year, as in its first days.
-                log = _LOGGER.debug if is_not_filed_error(str(err)) else _LOGGER.warning
+                # unless none is filed for the year, as in its first days,
+                # or it is the one known not to read.
+                expected = is_not_filed_error(str(err)) or wanted == _IMAGES_YEAR
+                log = _LOGGER.debug if expected else _LOGGER.warning
                 log("Brugel %d gas tariff sheet not read: %s", wanted, error_text(err))
                 terms = None
             if terms is None:

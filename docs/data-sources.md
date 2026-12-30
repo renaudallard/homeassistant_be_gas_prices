@@ -242,7 +242,7 @@ against what the cards print for the DSO (see
   EUR a year, 0,0183942 and 0,012825 EUR/kWh, 23,20 EUR a year. Only the text headed "Année <year>" is read,
   up to its "Remarques générales", so neither the empty table the grid
   prints after them nor a later year is. 2024's sheet is page images and is
-  not read.
+  not read, which is logged at debug alone.
 - **Wallonia** (`cwape.py`): the operator's approved grid, found through the
   CWaPE's documents service, `https://www.cwape.be/rest/documents?_format=json`
   with `documents_types[]=203` (ORES is operator 453, RESA 225, and each file

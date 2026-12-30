@@ -7,13 +7,17 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from custom_components.be_gas_prices import brugel
 from custom_components.be_gas_prices.providers._pdf_render import extract_pdf_text
-from custom_components.be_gas_prices.providers.base import ExtractorError, SheetNetwork
+from custom_components.be_gas_prices.providers.base import (
+    CardNotReadableError,
+    ExtractorError,
+    SheetNetwork,
+)
 
 _SHEET_2026 = (Path(__file__).parent / "fixtures" / "brugel" / "gaz_2026.pdf").read_bytes()
 _SHEET_2027 = (Path(__file__).parent / "fixtures" / "brugel" / "gaz_2027.pdf").read_bytes()
@@ -373,6 +377,26 @@ async def test_a_sheet_not_fetched_is_logged_once_a_backoff(
     said = caplog.records[0].getMessage()
     assert said.startswith("Brugel 2027 gas tariff sheet not read: HTTP 503 fetching https://")
     assert brugel.cached_network(2027) == brugel.parse_network(_text())
+
+
+@pytest.mark.parametrize(("year", "warned"), [(2024, []), (2027, ["WARNING"])])
+async def test_only_the_sheet_known_to_be_images_is_left_unsaid(
+    caplog: pytest.LogCaptureFixture, year: int, warned: list[str]
+) -> None:
+    """2024's is page images, which every reading of that year would tell."""
+
+    class _Images(_Session):
+        def get(self, url: str, *_a: object, **_k: object) -> _Response:
+            self.asked.append(url)
+            return _Response(_SHEET_2026) if f"az-{year}" in url else _Response(b"", 404)
+
+    caplog.set_level(logging.INFO)
+    images = CardNotReadableError("card has no text layer")
+    session: Any = _Images()
+    with patch.object(brugel, "render_in_thread", AsyncMock(side_effect=images)):
+        await brugel.ensure_network(session, year)
+    assert brugel.cached_network(year) is None
+    assert [record.levelname for record in caplog.records] == warned
 
 
 class _GridSession(_Session):
