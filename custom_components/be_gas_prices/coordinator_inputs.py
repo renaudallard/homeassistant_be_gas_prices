@@ -86,12 +86,8 @@ from .coordinator_data import Conversion
 from .gas_meter import MeterKind
 from .month_cards import ArchiveUnavailable, MonthCardCache
 from .pricing import PriceBreakdown, PricingError
-from .providers._pdf import (
-    guarded,
-    is_transient_fetch_error,
-    memoise_text_fetches,
-    shown_text,
-)
+from .providers._messages import shown_text
+from .providers._pdf import guarded, is_transient_fetch_error, memoise_text_fetches
 from .providers._rates import EnergyRates
 from .providers.base import ExtractorError, IndexTable, SupplierExtractor, SupplierSnapshot
 from .running_costs import Household, months_between

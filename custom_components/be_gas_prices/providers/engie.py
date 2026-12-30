@@ -66,6 +66,7 @@ import aiohttp
 from homeassistant.util import dt as dt_util
 
 from ..const import REGION_BRUSSELS, REGION_FLANDERS, REGION_WALLONIA
+from ._messages import shown_text
 from ._network import (
     FLUVIUS_LABELS,
     FLUVIUS_MERGED,
@@ -96,7 +97,7 @@ from ._parse import (
     stated_unit,
     to_float,
 )
-from ._pdf import MONTH_NAMES, fetch_pdf_text, fetch_text, shown_text
+from ._pdf import MONTH_NAMES, fetch_pdf_text, fetch_text
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
 from ._validity import end_of_month, month_card
 from .base import (

@@ -45,9 +45,9 @@ import aiohttp
 from homeassistant.util import dt as dt_util
 
 from .const import CARD_ARCHIVE_URL
+from .providers._messages import error_text
 from .providers._pdf import (
     checked_request,
-    error_text,
     guarded,
     is_transient_fetch_error,
     read_capped,

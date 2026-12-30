@@ -45,7 +45,7 @@ from yarl import URL
 from custom_components.be_gas_prices import month_cards
 from custom_components.be_gas_prices.archive_table import ArchiveTable
 from custom_components.be_gas_prices.const import SUPPLIER_CUSTOM
-from custom_components.be_gas_prices.providers import _pdf, all_extractors
+from custom_components.be_gas_prices.providers import _messages, _pdf, all_extractors
 from custom_components.be_gas_prices.providers._pdf import (
     fetch_bytes,
     fetch_pdf_bytes,
@@ -475,7 +475,7 @@ async def test_an_address_off_https_or_on_the_household_network_is_never_asked(
         try:
             answer = await fetch(site.session, url)
         except ExtractorError as err:
-            assert str(err).startswith(f"refusing {_pdf.shown_url(url)}: not a")
+            assert str(err).startswith(f"refusing {_messages.shown_url(url)}: not a")
         else:
             # The probe, which answers None for what it cannot read.
             assert answer is None
@@ -849,7 +849,7 @@ async def test_an_address_in_a_message_is_escaped_and_cut(
             await fetch_text(site.session, url)
     message = str(err.value)
     assert not {"[", "]", "<", ">"} & set(message)
-    assert len(message) == len("HTTP 404 fetching ") + _pdf._SHOWN + len("...")
+    assert len(message) == len("HTTP 404 fetching ") + _messages._SHOWN + len("...")
 
 
 @pytest.mark.parametrize("fetch", [fetch_text, fetch_bytes, head_or_raise])
@@ -879,13 +879,13 @@ def test_a_redirect_loop_is_named_without_a_status() -> None:
     """TooManyRedirects carries no status of its own: aiohttp leaves it at
     0, which the message would show as if a server had answered it."""
     info = aiohttp.RequestInfo(URL("https://x.test/a"), "GET", CIMultiDictProxy(CIMultiDict()))
-    assert _pdf.error_text(aiohttp.TooManyRedirects(info, ())) == "TooManyRedirects"
+    assert _messages.error_text(aiohttp.TooManyRedirects(info, ())) == "TooManyRedirects"
     # aiohttp's own parser, without its C extensions, quotes a malformed
     # chunk of the body in its ClientPayloadError.
     payload = aiohttp.ClientPayloadError("400, message: ZZ ![pixel](https://example.com/p.png)")
-    assert _pdf.error_text(payload) == "ClientPayloadError"
+    assert _messages.error_text(payload) == "ClientPayloadError"
     error = aiohttp.ClientResponseError(info, (), status=400)
-    assert _pdf.error_text(error) == "ClientResponseError 400"
+    assert _messages.error_text(error) == "ClientResponseError 400"
 
 
 @pytest.mark.parametrize(
@@ -903,7 +903,7 @@ def test_a_redirect_loop_is_named_without_a_status() -> None:
     ],
 )
 def test_an_address_is_quoted_as_a_url_holds_it(url: str, shown: str | None) -> None:
-    assert _pdf.shown_url(url) == (shown or url.replace(" ", "%20"))
+    assert _messages.shown_url(url) == (shown or url.replace(" ", "%20"))
 
 
 async def _card_behind(prefix: bytes, folder: Path) -> bytes:

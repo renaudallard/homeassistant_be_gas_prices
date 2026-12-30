@@ -75,15 +75,9 @@ from .const import (
     CONVERSION_FACTOR_MAX,
     CONVERSION_FACTOR_MIN,
 )
+from .providers._messages import error_text, shown_text, shown_url
 from .providers._parse import to_float
-from .providers._pdf import (
-    checked_request,
-    error_text,
-    read_capped,
-    read_text_capped,
-    shown_text,
-    shown_url,
-)
+from .providers._pdf import checked_request, read_capped, read_text_capped
 from .providers.base import ExtractorError
 
 _INTERMEDIATES = Path(__file__).with_name("certs") / "godaddy_intermediates.pem"

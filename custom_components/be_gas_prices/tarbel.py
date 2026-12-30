@@ -74,7 +74,8 @@ from homeassistant.util import dt as dt_util
 
 from . import xlsx
 from .const import EXCISE_BAND_KWH, TARBEL_URL
-from .providers._pdf import error_text, fetch_bytes, shown_text
+from .providers._messages import error_text, shown_text
+from .providers._pdf import fetch_bytes
 from .providers.base import ExtractorError
 
 _LOGGER = logging.getLogger(__name__)

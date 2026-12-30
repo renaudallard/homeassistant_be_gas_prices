@@ -75,12 +75,8 @@ from .month_cards import (
 )
 from .network_sheet import ensure_network_sheet
 from .pricing import PricingError
-from .providers._pdf import (
-    guarded,
-    is_transient_fetch_error,
-    memoise_text_fetches,
-    shown_text,
-)
+from .providers._messages import shown_text
+from .providers._pdf import guarded, is_transient_fetch_error, memoise_text_fetches
 from .providers._rates import EnergyRates
 from .providers._validity import passing_failure
 from .providers.base import (

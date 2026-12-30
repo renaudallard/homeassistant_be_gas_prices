@@ -115,7 +115,7 @@ from .issues import sync_issues
 from .month_cards import MonthCardCache
 from .pricing import PricingError, fixed_costs
 from .providers import get as get_extractor
-from .providers._pdf import shown_text
+from .providers._messages import shown_text
 from .providers._resolve import resolve_for_delivery, tier_for
 from .providers.base import IndexTable, SupplierExtractor, SupplierSnapshot
 from .running_costs import (

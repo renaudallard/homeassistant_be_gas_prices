@@ -75,6 +75,7 @@ import aiohttp
 from homeassistant.util import dt as dt_util
 
 from ..const import DSO_RESA, REGION_FLANDERS, REGION_WALLONIA, VAT_RATE_REDUCED
+from ._messages import shown_text
 from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
@@ -98,7 +99,6 @@ from ._pdf import (
     is_pdf_payload,
     parse_json,
     render_pdf,
-    shown_text,
     strip_pdf_prefix,
 )
 from ._pdf_render import (

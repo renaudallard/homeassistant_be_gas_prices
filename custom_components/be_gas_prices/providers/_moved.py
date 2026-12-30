@@ -71,7 +71,8 @@ import aiohttp
 from homeassistant.util import dt as dt_util
 
 from . import dots, elegant, engie
-from ._pdf import error_text, fetch_text, is_missing_card_error, on_site
+from ._messages import error_text
+from ._pdf import fetch_text, is_missing_card_error, on_site
 from ._validity import end_of_month
 from .base import (
     CardNotListedError,

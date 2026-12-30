@@ -71,7 +71,8 @@ from homeassistant.util import dt as dt_util
 
 from . import xlsx
 from .const import DSO_ORES, DSO_RESA
-from .providers._pdf import error_text, fetch_bytes, fetch_text, shown_url
+from .providers._messages import error_text, shown_url
+from .providers._pdf import fetch_bytes, fetch_text
 from .providers.base import SheetNetwork, stand_in_text
 
 _LOGGER = logging.getLogger(__name__)

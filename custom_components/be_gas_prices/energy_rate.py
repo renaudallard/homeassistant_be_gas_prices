@@ -53,7 +53,7 @@ from .bill_cost import (
 )
 from .contract_periods import belgian_today, card_key_due, published_months, signing_keys_due
 from .pricing import PricingError
-from .providers._pdf import shown_text
+from .providers._messages import shown_text
 from .providers._rates import FixedRates
 from .running_costs import days_in_year, months_between
 

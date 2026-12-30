@@ -66,6 +66,7 @@ import aiohttp
 
 from ..const import DSO_RESA, REGION_FLANDERS, REGION_WALLONIA
 from . import mega
+from ._messages import shown_text
 from ._network import (
     FLUVIUS_LABELS,
     METERING,
@@ -90,7 +91,6 @@ from ._pdf import (
     fetch_text,
     is_transient_fetch_error,
     printed_vat_rate,
-    shown_text,
 )
 from ._rates import Contract, IndexedRates
 from ._validity import end_of_month, future_month, month_card

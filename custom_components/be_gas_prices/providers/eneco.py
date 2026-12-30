@@ -103,6 +103,7 @@ from ..const import (
     REGION_FLANDERS,
     REGION_WALLONIA,
 )
+from ._messages import error_text
 from ._network import (
     FLUVIUS_MERGED,
     METERING,
@@ -129,7 +130,6 @@ from ._parse import (
 )
 from ._pdf import (
     NL_MONTHS,
-    error_text,
     fetch_pdf_rendered,
     fetch_pdf_text,
     fetch_text,

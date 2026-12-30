@@ -75,8 +75,9 @@ from typing import Final
 import aiohttp
 from homeassistant.util import dt as dt_util
 
+from .providers._messages import error_text
 from .providers._parse import SIGN_CHARS, parse_sign, to_float
-from .providers._pdf import error_text, fetch_pdf_bytes, is_not_filed_error, render_in_thread
+from .providers._pdf import fetch_pdf_bytes, is_not_filed_error, render_in_thread
 from .providers._pdf_render import extract_pdf_text
 from .providers.base import ExtractorError, SheetNetwork, stand_in_text
 

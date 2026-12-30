@@ -71,7 +71,7 @@ from .gas_meter import (
 )
 from .manual_rate import KWH_FIGURES, typed_figure
 from .pricing import PricingError
-from .providers._pdf import shown_text
+from .providers._messages import shown_text
 from .running_costs import RunningCosts, months_between, running_costs, to_kwh
 
 if TYPE_CHECKING:

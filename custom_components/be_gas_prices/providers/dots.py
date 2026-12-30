@@ -70,6 +70,7 @@ import aiohttp
 
 from ..const import REGION_FLANDERS
 from . import mega
+from ._messages import shown_text
 from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
@@ -87,7 +88,7 @@ from ._network import (
     require_region,
 )
 from ._parse import require_contract, stated_unit, to_float
-from ._pdf import MONTH_NAMES, NL_MONTHS, fetch_pdf_text, printed_vat_rate, shown_text
+from ._pdf import MONTH_NAMES, NL_MONTHS, fetch_pdf_text, printed_vat_rate
 from ._rates import Contract, IndexedRates
 from ._validity import end_of_month
 from .base import (

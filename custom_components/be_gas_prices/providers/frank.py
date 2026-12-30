@@ -80,6 +80,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import REGION_FLANDERS
 from . import octaplus
+from ._messages import error_text
 from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
@@ -106,7 +107,6 @@ from ._parse import (
 from ._pdf import (
     MONTH_NAMES,
     NL_MONTHS,
-    error_text,
     fetch_pdf_text_layout,
     fetch_text,
     guarded,

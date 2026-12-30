@@ -49,7 +49,8 @@ from .month_cards import (
     current_card,
     fetch_archived_row,
 )
-from .providers._pdf import is_missing_card_error, is_transient_fetch_error, shown_text
+from .providers._messages import shown_text
+from .providers._pdf import is_missing_card_error, is_transient_fetch_error
 from .providers.base import (
     CardNotListedError,
     CardNotReadableError,

@@ -79,7 +79,8 @@ from .const import (
     DSO_FLUVIUS_WEST,
     DSO_FLUVIUS_ZENNE_DIJLE,
 )
-from .providers._pdf import error_text, fetch_bytes, fetch_text, shown_text
+from .providers._messages import error_text, shown_text
+from .providers._pdf import fetch_bytes, fetch_text
 from .providers.base import CardNotListedError, ExtractorError, SheetNetwork, stand_in_text
 
 _LOGGER = logging.getLogger(__name__)

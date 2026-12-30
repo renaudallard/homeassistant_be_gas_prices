@@ -85,6 +85,7 @@ from ..const import (
     REGION_FLANDERS,
     REGION_WALLONIA,
 )
+from ._messages import error_text, shown_text
 from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
@@ -114,11 +115,9 @@ from ._parse import (
 )
 from ._pdf import (
     MONTH_NAMES,
-    error_text,
     fetch_pdf_text_layout,
     head_freshness_key,
     printed_vat_rate,
-    shown_text,
 )
 from ._rates import ALL_REGIONS, Contract, FixedRates, IndexedRates, TariffKind
 from ._validity import end_of_month, future_month, last_closed_month, month_card
