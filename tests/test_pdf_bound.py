@@ -1149,6 +1149,28 @@ def test_a_brotli_stream_is_refused_whatever_filter_follows_it(filters: bytes) -
         extract_pdf_text(payload)
 
 
+def test_the_brotli_refusal_is_put_over_wrappers_that_lack_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The refusal of Brotli goes in over the wrappers a release from before
+    put in place without it, once: with an electricity integration of
+    before loaded first, a Brotli stream was read."""
+    from pypdf import filters
+
+    monkeypatch.setattr(filters.BrotliDecode, "decode", staticmethod(lambda data, *_: data))
+    _pdf_bound_pypdf._hold_pypdf_to_the_bound()
+    first = filters.BrotliDecode.decode
+    assert hasattr(first, _pdf_bound._MARK)
+    _pdf_bound_pypdf._hold_pypdf_to_the_bound()
+    assert filters.BrotliDecode.decode is first
+    assert first(b"x", None) == b"x"
+    with (
+        pytest.raises(ExtractorError, match=r"^PDF carries a Brotli stream"),
+        _pdf_bound._held_to_the_bound(),
+    ):
+        first(b"x", None)
+
+
 def _glyphs_pdf(pages: int, glyphs: int, *, draws: int = 0) -> bytes:
     """``pages`` pages sharing one content stream that shows ``glyphs``
     glyphs, each where no other is, and draws an empty form ``draws``
