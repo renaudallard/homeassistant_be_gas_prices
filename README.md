@@ -663,7 +663,8 @@ Every hour, each entry runs one refresh:
   again.
 - **The card archive's card**, for an entry with the option on, on every
   refresh while the card in hand is over or a day unconfirmed: this month's
-  file, then those of the months before it until one is there.
+  file, then those of the months before it until one is there, or until a
+  second answer is no file of the archive's.
 - **The supplier's index values**, for an indexed contract, twice a day.
 - **Atrias's calorific values**, once a day, only for an entry converting on
   its reception station, and only the months not held yet.

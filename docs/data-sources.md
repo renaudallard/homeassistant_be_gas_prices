@@ -191,8 +191,10 @@ sheet listed or served that gives no network is logged as a warning naming
 its year and the earlier sheet held that stands in, at most once every six
 hours (a CWaPE workbook once for the process, as it is not read again). So is
 a year whose sheet is not listed or served while the year before's, which
-stands in until it is out, is not held either. For a month whose own year's sheet is not held, what the card archive kept of that month's
-sheet stands in (`network.json`, below), then the latest earlier sheet held, all ahead of the figures typed
+stands in until it is out, is not held either, or for the CWaPE is not
+listed any more. For a month whose own year's sheet is not held, what the
+card archive kept of that month's sheet stands in (`network.json`, below),
+then the latest earlier sheet held, all ahead of the figures typed
 (`network_sheet.held_network`). The earlier year's sheet comes after the
 archive's row because the read of the year's sheet may have failed on the
 installation while the archive's run read it.
