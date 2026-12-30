@@ -5446,19 +5446,20 @@ async def test_an_early_card_is_taken_when_no_archive_has_the_month(
 
 
 @pytest.mark.freeze_time("2026-09-30 11:00:00+02:00")
+@pytest.mark.parametrize("says", ["HTTP 503 fetching x", "no card archive row at x"])
 async def test_a_card_archive_down_fails_an_early_card_s_fetch(
-    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
+    hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory, says: str
 ) -> None:
     """September's row is asked for again on the next tick, rather than the
     day being priced on October's card, and nothing says a layout changed."""
     entry = await _setup(hass, {**DATA, CONF_CARD_ARCHIVE: True})
     coordinator = entry.runtime_data
     fetch.return_value = _next_month(fetch.return_value)
-    down = AsyncMock(side_effect=ArchiveUnavailable("HTTP 503 fetching x"))
+    down = AsyncMock(side_effect=ArchiveUnavailable(says))
     with patch("custom_components.be_gas_prices.month_cards.fetch_archived_row", down):
         await coordinator.async_force_refresh(wait=True)
     assert coordinator.data.snapshot.publication_label == "2026-09"
-    assert "503" in coordinator.last_error
+    assert says in coordinator.last_error
     assert coordinator._failures == 0
 
 

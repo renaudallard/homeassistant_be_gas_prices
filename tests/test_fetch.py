@@ -361,41 +361,58 @@ async def test_a_caller_sizes_the_cap_of_its_own_text(socket_enabled: None, tmp_
         assert len(await fetch_text(site.session, site.url("/"), limit=9 + 8 * 1024)) == 9 + 8192
 
 
-async def test_an_archive_row_past_its_cap_is_not_parsed(
-    socket_enabled: None, tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    """Rows are a few kB. A larger one is refused as it streams, before
-    json.loads would hold the event loop on it."""
-
-    async def row(request: web.Request) -> web.Response:
-        return web.json_response([{}] * 100_000)
-
-    app = web.Application()
-    app.router.add_get("/rows/{tail:.*}", row)
-    async with https_site(app, tmp_path) as site:
-        assert await _archived_row(site.session, site.url("/card")) is None
-    assert "declared 400000 bytes (limit 262144)" in caplog.text
-
-
 # 100 kB, under every cap: the JSON decoder gives up on its depth with a
 # RecursionError, which is no ValueError.
 _NESTED = "[" * 100_000
 
 
-async def test_an_archive_row_nested_past_the_decoder_s_depth_is_not_read(
-    socket_enabled: None, tmp_path: Path, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    ("body", "says"),
+    [
+        # Rows are a few kB. A larger one is refused as it streams, before
+        # json.loads would hold the event loop on it.
+        ("[" + "{}, " * 100_000 + "{}]", r"declared 400004 bytes \(limit 262144\)"),
+        (_NESTED, "2026-11.json"),
+        ("<!DOCTYPE html><title>Back soon</title>", "Expecting value"),
+        ("", "Expecting value"),
+        ('{"schema": 21, "supplier": "acme", "contr', "Unterminated string"),
+        ("null", "2026-11.json$"),
+        ('{"message": "Not now"}', "2026-11.json$"),
+    ],
+    ids=["too large", "too deep", "a page", "empty", "cut short", "null", "another document"],
+)
+async def test_an_archive_answer_that_is_no_row_is_not_an_absent_month(
+    socket_enabled: None, tmp_path: Path, body: str, says: str
 ) -> None:
-    """The decoder's error escaped the read, and with it the tick."""
+    """It was taken for a month the archive does not hold, not asked again
+    for a day: a new entry was priced on another month's card meanwhile."""
 
     async def row(request: web.Request) -> web.Response:
-        return web.Response(text=_NESTED, content_type="application/json")
+        return web.Response(text=body, content_type="application/json")
+
+    app = web.Application()
+    app.router.add_get("/rows/{tail:.*}", row)
+    async with https_site(app, tmp_path) as site:
+        with pytest.raises(month_cards.ArchiveUnavailable, match=says) as raised:
+            await _archived_row(site.session, site.url("/card"))
+    assert "[[[" not in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [(404, "404: Not Found"), (200, '{"schema": 9999}'), (200, '{"schema": "x"}')],
+    ids=["none", "another release's", "damaged"],
+)
+async def test_a_month_the_archive_has_no_readable_row_of_is_absent(
+    socket_enabled: None, tmp_path: Path, status: int, body: str
+) -> None:
+    async def row(request: web.Request) -> web.Response:
+        return web.Response(text=body, status=status)
 
     app = web.Application()
     app.router.add_get("/rows/{tail:.*}", row)
     async with https_site(app, tmp_path) as site:
         assert await _archived_row(site.session, site.url("/card")) is None
-    assert "2026-11.json not read" in caplog.text
-    assert "[[[" not in caplog.text
 
 
 def test_json_nested_past_the_decoder_s_depth_is_an_extractor_error() -> None:
@@ -602,10 +619,10 @@ async def test_every_fetch_checks_a_redirect_before_following_it(
     async with device() as lan, https_site(_redirecting(lan.url + _ADMIN), tmp_path) as site:
         try:
             answer = await fetch(site.session, site.url("/card"))
-        except ExtractorError as err:
+        except (ExtractorError, month_cards.ArchiveUnavailable) as err:
             assert "refusing to follow it" in str(err)
         else:
-            # The two that answer None for what they cannot read.
+            # The one that answers None for what it cannot read.
             assert answer is None
     assert lan.asked == []
     assert len(site.asked) == 1

@@ -92,7 +92,7 @@ class MonthCard:
 
 
 class ArchiveUnavailable(Exception):
-    """GitHub did not answer; the month may well be there."""
+    """GitHub did not answer, or not with a row; the month may well be there."""
 
 
 class ArchivedRow(NamedTuple):
@@ -125,7 +125,9 @@ async def fetch_archived_row(
     region: str,
     month: str,
 ) -> ArchivedRow | None:
-    """The card archive's row for one month, or None where it holds none."""
+    """The card archive's row for one month, or None where it holds none this
+    release reads. Raises ArchiveUnavailable where the answer is no row at
+    all, as a page in its place or one cut short."""
     url = f"{CARD_ARCHIVE_URL}/{supplier}/{contract}/{region}/{month}.json"
     try:
         async with checked_request(session, url, timeout=20) as resp:
@@ -138,8 +140,9 @@ async def fetch_archived_row(
         raise ArchiveUnavailable(f"network error fetching {url}: {error_text(err)}") from err
     except (ExtractorError, ValueError, RecursionError) as err:
         # RecursionError: a row nested deeper than the JSON decoder's stack.
-        _LOGGER.warning("card archive row %s not read: %s", url, err)
-        return None
+        raise ArchiveUnavailable(f"no card archive row at {url}: {err}") from err
+    if not isinstance(blob, dict) or "schema" not in blob:
+        raise ArchiveUnavailable(f"no card archive row at {url}")
     try:
         snapshot = snapshot_from_json(blob)
     except (SnapshotDecodeError, RecursionError) as err:
@@ -226,7 +229,8 @@ async def current_card(
         try:
             row = await fetch_archived_row(session, extractor.id, contract, region, month)
         except ArchiveUnavailable as err:
-            raise ExtractorError(str(err)) from err
+            # Whatever the archive answered, no fault of the supplier's card.
+            raise ExtractorError(f"storage error fetching the card archive: {err}") from err
         if row is not None:
             running = row.snapshot
             source = "ocr" if row.read_by_ocr else "archive"
