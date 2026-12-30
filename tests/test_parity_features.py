@@ -38,6 +38,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from freezegun import freeze_time
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.util import dt as dt_util
 
 from custom_components.be_gas_prices import providers, snapshot_codec
@@ -716,6 +717,46 @@ async def test_an_earlier_contract_s_card_of_the_month_stays_in_hand(ends: str) 
         assert held is card
     # Read once a day all along.
     assert fetch.await_count == 3
+
+
+@pytest.mark.parametrize("ends", ["2026-09-30", None, "2026-08-31"])
+async def test_a_month_that_closed_is_billed_on_the_card_it_was_left_on(
+    freezer: FrozenDateTimeFactory, ends: str | None
+) -> None:
+    """Left on 15 September, its card read that month: once the month is
+    over and its own source only fails, that card bills it still, and not
+    today's. August's, still listed in September, is not September's own."""
+    september = replace(
+        _flow_card(),
+        energy=FixedRates(price=0.07),
+        valid_until=None if ends is None else date.fromisoformat(ends),
+    )
+    today = replace(september, energy=FixedRates(price=0.09), valid_until=date(2026, 10, 31))
+    fetch = AsyncMock(side_effect=[september, today])
+    month = AsyncMock(side_effect=ExtractorError("HTTP 503 fetching x"))
+    stub = replace(engie.EXTRACTOR, fetch=fetch, fetch_for_month=month, fetch_index=None)
+    data = record_switch({**ENTRY, CONF_CONTRACT_START_DATE: "2026-09-01"}, date(2026, 9, 16))
+    data[CONF_PREVIOUS_CONTRACTS][0]["from"] = "2026-09-01"
+    kwh_days = {date(2026, 9, 1) + timedelta(days=day): 10.0 for day in range(30)}
+    cards = MonthCardCache()
+    billing = PeriodBilling(cards)
+    bills = []
+    with patch.dict(providers.EXTRACTORS, {"engie": stub}):
+        for day in (date(2026, 9, 20), date(2026, 10, 3)):
+            freezer.move_to(f"{day} 12:00:00+02:00")
+            [cost], missing = await billing.bill(
+                AsyncMock(), data, day, kwh_days, 5_000.0, use_archive=False
+            )
+            assert missing == []
+            bills.append(cost)
+            # Kept over a restart.
+            cards.load_json(json.loads(json.dumps(cards.to_json())))
+    own = ends != "2026-08-31"
+    assert _energy_price(bills[0]) == approx(0.07)
+    assert _energy_price(bills[1]) == approx(0.07 if own else 0.09)
+    assert ("2026-09" in bills[1].months_on_current_card) is not own
+    assert month.await_count == 1
+    assert (cards.get("engie", "engie_flow", "wallonia", "2026-09") is not None) is own
 
 
 async def test_a_contract_signed_and_left_this_month_reads_its_card_once() -> None:

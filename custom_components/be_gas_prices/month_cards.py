@@ -77,7 +77,8 @@ CardSource = Literal["supplier", "archive"]
 @dataclass(frozen=True)
 class MonthCard:
     """A month's card and where it came from, or an absent month. A card
-    with no source is the one the entry held as its month ended (``keep``)."""
+    with no source is the one the entry held as its month ended, or an earlier
+    contract's as last read in the month (``keep``)."""
 
     snapshot: SupplierSnapshot | None
     source: CardSource | None
@@ -260,6 +261,12 @@ async def current_card(
 def card_of_month(card: SupplierSnapshot, month: str) -> bool:
     """Whether ``card`` ends with ``month``, "2026-12"."""
     return card.valid_until is not None and f"{card.valid_until:%Y-%m}" == month
+
+
+def own_card(card: SupplierSnapshot, month: str) -> bool:
+    """Whether a card served in ``month`` is the month's own: it ends with
+    it, or has no end date, being in force until the next one."""
+    return card.valid_until is None or card_of_month(card, month)
 
 
 def newer(card: SupplierSnapshot, held: SupplierSnapshot) -> bool:

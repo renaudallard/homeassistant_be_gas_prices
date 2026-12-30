@@ -141,9 +141,12 @@ cards (`issues.sync_issues`).
    the first tick after that month (`_keep_last_month`): the month it ends
    with, or for a card in force until another replaces it the last one it
    was known in force in (`_card_month`): when the supplier served it, or
-   the month of the archive's row. It stands where neither archive has the
-   month, Dots's with the card archive kept out, is asked for once a day as
-   an absent month is, and gives way to their answer. The first
+   the month of the archive's row. An earlier contract's card is filed under
+   the month it was read in as it is read, where it is that month's own
+   (`PeriodBilling._current_card`). Such a card stands while neither archive
+   answers, and where neither has the month (Dots's with the card archive
+   kept out), is asked for once a day as an absent month is, and gives way
+   to their answer. The first
    tick does this in the background, because it is what setup waits on, and
    prices again on them when done (`async_reprice`), without asking the
    supplier or Atrias again.

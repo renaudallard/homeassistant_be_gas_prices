@@ -71,6 +71,7 @@ from .month_cards import (
     MonthCardCache,
     current_card,
     fetch_archived_card,
+    own_card,
     stays_in_hand,
 )
 from .network_sheet import ensure_network_sheet
@@ -539,6 +540,11 @@ class PeriodBilling:
                 if held is not None and stays_in_hand(held[1], card, today):
                     card = held[1]
                 self._cards[key] = (today, card)
+                month = month_key(today)
+                if own_card(card, month):
+                    # What the month is billed on once it is over, where
+                    # neither archive answers for it.
+                    self._months.keep(extractor.id, contract, region, month, card, dt_util.utcnow())
                 return card
         # Nothing held, as after a restart: the card archive's row for the
         # month stands in, as it does for the entry's own card, read once a
@@ -642,7 +648,7 @@ class PeriodBilling:
                 continue
             contract, region = str(period[CONF_CONTRACT]), str(period[CONF_REGION])
             last = last_month_sold(extractor, contract, region)
-            # The month it was left in is held there only once it is over.
+            # The month it was left in is held there once its card is read.
             months = [last] if last else reversed(_months_between(start, end))
             rows = [self._months.get(extractor.id, contract, region, month) for month in months]
             held = [row.snapshot for row in rows if row is not None and row.snapshot is not None]
