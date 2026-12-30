@@ -1464,7 +1464,8 @@ async def test_a_card_served_empty_for_a_day_is_none(
     """A server at fault at first, asked again every tick. Empty a day later
     it is the file, no card: asked for ever, a contract signed that month
     kept a card not read just now whatever was typed. Not while the card
-    archive, which may hold it, is down."""
+    archive, which may hold it, is down, nor on a second fault months after
+    the first."""
 
     async def own(session: Any, _c: str, _r: str, _day: date) -> SupplierSnapshot | None:
         await _pdf.fetch_pdf_text(session, "https://x.test/card.pdf")
@@ -1477,7 +1478,7 @@ async def test_a_card_served_empty_for_a_day_is_none(
     row = AsyncMock(side_effect=None if archive_up else ArchiveUnavailable("HTTP 503"))
     row.return_value = None
     with patch(_ARCHIVED, row), patch.object(_pdf, "fetch_bytes", body):
-        for hours in (0, 1, 22, 1, 23, 1):
+        for hours in (0, 24 * 90, 1, 22, 1, 23, 1):
             freezer.tick(timedelta(hours=hours))
             before = body.await_count
             try:
@@ -1492,9 +1493,9 @@ async def test_a_card_served_empty_for_a_day_is_none(
                 told.append("none" if body.await_count > before else "none, held")
     # A day's own card is the supplier's alone to give.
     if archive_up or month == "2026-07-15":
-        assert told == ["failed", "failed", "failed", "none", "none, held", "none"]
+        assert told == ["failed"] * 4 + ["none", "none, held", "none"]
     else:
-        assert told == ["failed"] * 6
+        assert told == ["failed"] * 7
 
 
 async def test_a_past_month_is_read_from_the_card_archive_first() -> None:
