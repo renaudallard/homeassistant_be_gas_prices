@@ -824,3 +824,25 @@ async def test_a_render_of_ours_logs_what_pypdf_skips_at_debug(
     caplog.clear()
     assert await asyncio.to_thread(extract_pdf_text, payload) == text
     assert any(r.name == "pypdf._cmap" and r.levelno == logging.WARNING for r in caplog.records)
+
+
+async def test_what_pypdf_skips_is_worded_only_where_it_is_shown(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A warning can quote megabytes of the card at each draw of a form:
+    worded with nobody to read it, 2 000 of 10 MB took seconds."""
+    worded: list[None] = []
+
+    class _Quoted:
+        def __str__(self) -> str:
+            worded.append(None)
+            return "x" * 400
+
+    def render(_payload: bytes) -> str:
+        logging.getLogger("pypdf.filters").warning("Ignoring %(value)s", {"value": _Quoted()})
+        return "text"
+
+    for level, lines in ((logging.INFO, 0), (logging.DEBUG, 1)):
+        caplog.set_level(level, logger=_pdf.__name__)
+        assert await _pdf.render_in_thread(render, b"") == "text"
+        assert (len(worded), len(caplog.records)) == (lines, lines)

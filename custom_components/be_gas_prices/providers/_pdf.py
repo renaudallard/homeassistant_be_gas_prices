@@ -74,7 +74,10 @@ class _PypdfToDebug(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         if not getattr(_RENDERING, "active", False):
             return True
-        _LOGGER.debug("%s: %.300s", record.name, record.getMessage())
+        # Worded only where it is shown: a warning can quote megabytes of the
+        # card at each draw of a form.
+        if _LOGGER.isEnabledFor(logging.DEBUG):
+            _LOGGER.debug("%s: %.300s", record.name, record.getMessage())
         return False
 
 
