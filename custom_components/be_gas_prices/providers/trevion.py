@@ -109,6 +109,7 @@ from .base import (
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    no_card_listed,
 )
 
 _LISTING_URL = "https://trevion.be/tariefkaarten/"
@@ -190,9 +191,12 @@ def _check(contract_id: str, region: str) -> None:
 async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -> SupplierSnapshot:
     """The newest card on the listing."""
     _check(contract_id, region)
-    cards = _listed_cards(await fetch_text(session, _LISTING_URL))
+    listing = await fetch_text(session, _LISTING_URL)
+    cards = _listed_cards(listing)
     if not cards:
-        raise ExtractorError("Trevion: no Gas Flex card on the listing")
+        raise no_card_listed(
+            "Trevion: no Gas Flex card on the listing", "/Tariefkaart-Gas-" in listing
+        )
     return await _read(session, contract_id, region, cards[max(cards)])
 
 

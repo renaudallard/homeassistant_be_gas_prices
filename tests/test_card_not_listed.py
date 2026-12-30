@@ -50,6 +50,7 @@ from custom_components.be_gas_prices.providers import (
     frank,
     mega,
     sparki,
+    trevion,
 )
 from custom_components.be_gas_prices.providers.base import CardNotListedError, ExtractorError
 from tests import fixture_page
@@ -131,6 +132,15 @@ _CASES: list[tuple[ModuleType, str, str, str, str, Callable[[str], str], str]] =
         "sanity_gas_assets_nov.json",
         _without(r"HV "),
         '{"result": []}',
+    ),
+    (
+        trevion,
+        "trevion_gas_flex",
+        REGION_FLANDERS,
+        "trevion",
+        "tariefkaarten.html",
+        _without("Gas-Flex-Particulier"),
+        '<a href="/tariefkaarten/Tariefkaart-Groene-Stroom-Flex-Particulier-202609.pdf">',
     ),
 ]
 
