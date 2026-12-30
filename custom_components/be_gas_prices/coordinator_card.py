@@ -410,7 +410,8 @@ class _CardMixin:
         first one that holds a card and as soon as GitHub fails to answer,
         since a month it could not read may still hold one. An answer that is
         no row is passed over: the card before it prices the entry until the
-        month's own is read, being asked for again at each tick. A row that
+        month's own is read, being asked for again at each tick. A second one
+        is the site's own, a page in every row's place. A row that
         does not name the household's operator prices nothing here, and holds
         none. Taken only if it is newer than what is held
         (:meth:`_outdated_by`).
@@ -419,6 +420,7 @@ class _CardMixin:
             return
         today = dt_util.now().date()
         year, month = today.year, today.month
+        no_row = False
         for _ in range(_ARCHIVE_MONTHS_BACK):
             key = f"{year}-{month:02d}"
             try:
@@ -426,7 +428,9 @@ class _CardMixin:
                     self._session, self.extractor.id, self.contract, self.region, key
                 )
             except NoArchivedRow:
-                row = None
+                if no_row:
+                    return
+                no_row, row = True, None
             except ArchiveUnavailable as err:
                 _LOGGER.debug("card archive unavailable: %s", err)
                 return

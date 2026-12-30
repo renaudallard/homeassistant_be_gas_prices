@@ -5640,6 +5640,21 @@ async def test_an_archive_answer_that_is_no_row_leaves_the_month_before_s(
 
 
 @pytest.mark.freeze_time("2026-10-02 10:00:00+02:00")
+async def test_a_page_in_every_archive_row_s_place_is_asked_for_twice(
+    hass: HomeAssistant, fetch: AsyncMock
+) -> None:
+    """A proxy answering for GitHub answers so for every month."""
+    fetch.side_effect = ExtractorError("HTTP 503 fetching x")
+    archive = AsyncMock(side_effect=NoArchivedRow("no card archive row"))
+    entry = MockConfigEntry(domain=DOMAIN, data={**DATA, CONF_CARD_ARCHIVE: True})
+    entry.add_to_hass(hass)
+    with patch(_ARCHIVED_ROW, archive):
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert [call.args[-1] for call in archive.await_args_list] == ["2026-10", "2026-09"]
+
+
+@pytest.mark.freeze_time("2026-10-02 10:00:00+02:00")
 async def test_a_site_still_on_last_month_s_card_gives_way_to_the_archive(
     hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
 ) -> None:
