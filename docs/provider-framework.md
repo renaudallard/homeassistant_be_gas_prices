@@ -183,7 +183,7 @@ more than the first 500 characters of a cell.
 (`with_moved_fallbacks`). When the usual address answers that it has no card
 (`is_missing_card_error`: a 404 or 410, or a web page in its place), when its
 listing names none (`CardNotListedError`, which Elegant raises when its
-listing links other cards and none for the product), or with a card of a month
+listing links other gas cards and none for the product), or with a card of a month
 before the running one, the wrapper asks the supplier's own pages for the
 product's card of the running month (`FALLBACKS`: Elegant's listing by the
 archive key, Engie's prices pages by family, rate and region, Dots's product

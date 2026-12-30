@@ -203,9 +203,11 @@ def _card_url(html: str, contract: _ContractDef) -> str:
     )
     found: dict[int, str] = {int(upload): url for url, upload in pattern.findall(html)}
     if not found:
+        # Any name but an electricity card's, a gas card renamed being what
+        # the search for a moved card reads off the listing.
         raise no_card_listed(
             f"Elegant: no {contract.name} gas card on the listing",
-            re.search("_residential", html, re.IGNORECASE),
+            re.search("(?<!electricity)_residential", html, re.IGNORECASE),
         )
     return found[max(found)]
 
