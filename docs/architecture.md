@@ -179,7 +179,8 @@ async_setup_entry                       __init__.py
   the household, and for a contract its supplier withdrew, the last card it
   was sold on) and named in the year cost's `months_on_current_card`
   attribute, as is the running month where an earlier contract's supplier
-  still serves the last one's card, on the month's cost too. A contract its supplier withdrew has no card after the last it
+  still serves the last one's card, or already the next one's, on the
+  month's cost too. A contract its supplier withdrew has no card after the last it
   was sold on, which is the card of every month after it, current contract
   or earlier, and those months are not named.
 
