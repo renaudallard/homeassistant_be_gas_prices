@@ -73,9 +73,9 @@ from homeassistant.util import dt as dt_util
 from ..const import REGION_FLANDERS
 from ._energy_together import INDEX, card_month, last_known_index, parse_card
 from ._parse import require_contract
-from ._pdf import fetch_pdf_text, fetch_text, is_transient_fetch_error
+from ._pdf import fetch_pdf_text, fetch_text
 from ._rates import Contract
-from ._validity import earliest_priced_month, future_month, month_card
+from ._validity import earliest_priced_month, future_month, month_card, site_down
 from .base import ExtractorError, IndexTable, SupplierExtractor, SupplierSnapshot, no_card_listed
 
 _HOST = "https://www.belvus.be"
@@ -226,9 +226,9 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
                 await fetch_pdf_text(session, _card_url(contract, month.year, month.month))
             )
         except ExtractorError as err:
-            # One dead link or unreadable card is no reason to lose every
-            # other month; a supplier that is down is.
-            if is_transient_fetch_error(str(err)):
+            # One dead link, unreadable card or empty file is no reason to
+            # lose every other month; a supplier that is down is.
+            if site_down(str(err)):
                 raise
             continue
         if stated is not None:

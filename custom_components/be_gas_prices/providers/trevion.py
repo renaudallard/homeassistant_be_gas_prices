@@ -101,7 +101,7 @@ from ._pdf import (
     printed_vat_rate,
 )
 from ._rates import Contract, IndexedRates
-from ._validity import earliest_priced_month, end_of_month, month_card
+from ._validity import earliest_priced_month, end_of_month, month_card, site_down
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -259,9 +259,9 @@ async def _named_values(session: aiohttp.ClientSession, first: date) -> dict[str
         try:
             text = await fetch_pdf_text(session, url)
         except ExtractorError as err:
-            # One dead link on the listing is no reason to lose every other
-            # month; a supplier that is down is.
-            if is_transient_fetch_error(str(err)):
+            # One dead link or empty file on the listing is no reason to
+            # lose every other month; a supplier that is down is.
+            if site_down(str(err)):
                 raise
             continue
         found = published_index(text)

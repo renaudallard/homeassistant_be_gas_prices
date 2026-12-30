@@ -93,7 +93,7 @@ from ._pdf import (
     printed_vat_rate,
 )
 from ._rates import Contract, IndexedRates
-from ._validity import end_of_month, future_month, month_card
+from ._validity import end_of_month, future_month, month_card, site_down
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -184,19 +184,25 @@ async def _read_month(
 ) -> SupplierSnapshot | None:
     name = NL_MONTHS[year_month.month - 1]
     wanted = end_of_month(year_month.year, year_month.month)
+    empty: ExtractorError | None = None
     for month, url in listed_cards(await fetch_text(session, _LISTING_URL), contract, region):
         if month != name:
             continue
         try:
             snapshot = await _read(session, contract.contract_id, region, url)
         except ExtractorError as err:
-            if is_transient_fetch_error(str(err)):
+            if site_down(str(err)):
                 raise
             # Another year's card of the same name that cannot be read: the
             # one asked for may still be further down the listing.
+            if is_transient_fetch_error(str(err)):
+                empty = err
             continue
         if snapshot.valid_until == wanted:
             return snapshot
+    if empty is not None:
+        # It may have been the one asked for.
+        raise empty
     return None
 
 

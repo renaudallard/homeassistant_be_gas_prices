@@ -336,10 +336,11 @@ async def test_published_since_reads_only_the_cards_after_the_month() -> None:
     assert read.await_count == 2
 
 
-async def test_fetch_index_survives_a_dead_link_but_not_an_outage() -> None:
+@pytest.mark.parametrize("error", ["HTTP 404 fetching x", "network error fetching x: empty answer"])
+async def test_fetch_index_survives_a_dead_link_but_not_an_outage(error: str) -> None:
     def card_or_404(_session: object, url: str) -> str:
         if url.endswith("202609.pdf"):
-            raise ExtractorError(f"HTTP 404 fetching {url}")
+            raise ExtractorError(error)
         return _by_url(url)
 
     listing = AsyncMock(return_value=fixture_page("trevion", "tariefkaarten.html"))

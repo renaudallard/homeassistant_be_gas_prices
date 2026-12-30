@@ -289,6 +289,8 @@ _RELOADS_RE = re.compile(
 # What fetch_text's message ends with for a page that links nowhere and does
 # not reload itself: the site turned the reader away.
 TURNED_AWAY = "the site sent a page without links, such as a refusal"
+# What fetch_pdf_bytes's message ends with for an answer without a byte.
+EMPTY_ANSWER = "empty answer"
 
 
 def _links_nowhere(body: str) -> bool:
@@ -586,7 +588,7 @@ async def fetch_pdf_bytes(session: aiohttp.ClientSession, url: str, *, timeout: 
     if not payload:
         # A server at fault, which says nothing of the card: taken for a
         # card not there, a signing day was priced without it for a day.
-        raise ExtractorError(f"network error fetching {shown_url(url)}: empty answer")
+        raise ExtractorError(f"network error fetching {shown_url(url)}: {EMPTY_ANSWER}")
     if not is_pdf_payload(payload):
         # An object store refusing the read is the one non-PDF payload no
         # code change can fix, so it gets its own prefix and lands on the

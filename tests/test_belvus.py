@@ -535,11 +535,15 @@ async def test_fetch_index_reads_the_cards_from_january_of_last_year(
 
 @pytest.mark.parametrize(
     ("error", "kept"),
-    [("HTTP 404 fetching the July card", True), ("network error fetching x: timeout", False)],
+    [
+        ("HTTP 404 fetching the July card", True),
+        ("network error fetching the July card: empty answer", True),
+        ("network error fetching x: timeout", False),
+    ],
 )
 async def test_fetch_index_passes_over_a_dead_card_link(error: str, kept: bool) -> None:
-    """A July card the listing links but the site no longer serves, and the
-    older ones: August and September still give their values. A site that
+    """A July card the listing links but the site no longer serves, or serves
+    empty, and the older ones: August and September still give their values. A site that
     is down fails."""
 
     async def pdf(_session: object, url: str) -> str:

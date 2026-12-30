@@ -157,6 +157,7 @@ from custom_components.be_gas_prices.const import (  # noqa: E402
 )
 from custom_components.be_gas_prices.providers import all_extractors  # noqa: E402
 from custom_components.be_gas_prices.providers._pdf import (  # noqa: E402
+    EMPTY_ANSWER,
     TURNED_AWAY,
     fetch_text,
     is_transient_fetch_error,
@@ -440,14 +441,14 @@ _STORE_DOWN = frozenset(
 
 def turned_away(err: BaseException) -> bool:
     """Whether the site refused the check: a 403, a page without links that
-    does not reload itself, or an object store's error document but one that
-    says the store is down. A retry gets past some, so it is transient until
-    the last one, and may be for good after it: reported as transient then,
-    nobody would hear of it."""
+    does not reload itself, an empty file for a card, or an object store's
+    error document but one that says the store is down. A retry gets past
+    some, so it is transient until the last one, and may be for good after
+    it: reported as transient then, nobody would hear of it."""
     message = str(err)
     if message.startswith("storage error fetching "):
         return message.rpartition(": ")[2] not in _STORE_DOWN
-    return message.startswith("HTTP 403 ") or message.endswith(TURNED_AWAY)
+    return message.startswith("HTTP 403 ") or message.endswith((TURNED_AWAY, EMPTY_ANSWER))
 
 
 def _failure(label: str, err: BaseException) -> Check:
