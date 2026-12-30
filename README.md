@@ -853,10 +853,12 @@ costs. A month the index has not reached yet takes the latest value published,
 and a month after this one the card in hand; both are marked `provisional`
 unless the price is fixed, and `stand_in_card` marks a past month priced on
 the card in hand, or this month while the one in hand is still last month's
-card, or already the next month's. Where the card the contract was signed on could not be read
-just now, the month is named (`signing_month_not_read`) as `bill_cost` names
-it, and where nobody holds that card and you did not type its price or
-formula, the months are listed (`months_on_own_card`). The Eneco integration
+card, or already the next month's. A card without an end date, as Bolt's
+variable ones, becomes this month's once the supplier is seen serving it this
+month. Where the card the contract was signed on could not be read just now,
+the month is named (`signing_month_not_read`) as `bill_cost` names it, and
+where nobody holds that card and you did not type its price or formula, the
+months are listed (`months_on_own_card`). The Eneco integration
 calls it to project a yearly bill. Only an administrator can call it, since it
 fetches the cards of the months asked.
 

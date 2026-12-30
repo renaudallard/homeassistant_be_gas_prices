@@ -90,7 +90,8 @@ keep what they show.
   and `signing_month_not_read` as `bill_cost` gives it: the rates are then
   not on the contract's signed figures, but each month's card's as
   `stand_in_card` and `provisional` say (the card in hand for a month to
-  come, or for this one while the one in hand is another month's), or the
+  come, or for this one while the one in hand is another month's, which a
+  card without an end date no longer is once seen served this month), or the
   signing month's where only the signing day's read failed;
   `months_on_own_card` as `bill_cost` gives it, but for a fee not typed,
   which no rate holds. The Eneco integration reads `month` and
