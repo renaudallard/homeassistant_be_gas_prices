@@ -113,6 +113,7 @@ from custom_components.be_gas_prices.providers import _pdf, engie
 from custom_components.be_gas_prices.providers._rates import Contract, FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers._resolve import resolve_for_delivery, resolve_network
 from custom_components.be_gas_prices.providers.base import (
+    CardNotFiledError,
     CardNotListedError,
     CardNotReadableError,
     ExtractorError,
@@ -1665,7 +1666,15 @@ def test_month_cards_of_an_older_schema_are_kept(monkeypatch: pytest.MonkeyPatch
 @pytest.mark.parametrize("use_archive", [True, False], ids=["archive", "supplier alone"])
 @pytest.mark.parametrize(
     "silent",
-    ["supplier", "listing", "listing gone", "archive", "archive, images", "december's card"],
+    [
+        "supplier",
+        "listing",
+        "listing gone",
+        "no file",
+        "archive",
+        "archive, images",
+        "december's card",
+    ],
 )
 async def test_an_earlier_contract_waits_for_a_card_nobody_answered_about(
     use_archive: bool, silent: str, freezer: FrozenDateTimeFactory
@@ -1686,6 +1695,8 @@ async def test_an_earlier_contract_waits_for_a_card_nobody_answered_about(
             raise ExtractorError("Engie: the listing links no gas card")
         if failing and silent == "listing gone":
             raise ExtractorError("HTTP 404 fetching https://x/cards")
+        if failing and silent == "no file":
+            raise CardNotFiledError("Engie: no card for 2027-01 or the month before")
         raise down if failing and silent == "supplier" else region
 
     async def for_month(_s: object, _c: str, _r: str, first: date) -> SupplierSnapshot | None:
