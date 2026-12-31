@@ -81,6 +81,8 @@ _VAR_12 = "bolt_res_ng_fr_12.pdf"
 _VAR_11 = "bolt_res_ng_fr_11.pdf"
 # The first card printed for one region, on Bolt's CDN since 21 December 2026.
 _ONLINE_202701 = "online_res_ng_fr_vlg_20270101.pdf"
+_VAR_WAL_202701 = "bolt_res_ng_fr_wal_20270101.pdf"
+_FIX_BRU_202701 = "fix_res_ng_fr_bru_20270101.pdf"
 _VAR_URL = "https://files.boltenergie.be/pricelists/var/bolt_res_ng_fr_{}.pdf"
 _LISTING_202610 = "listing_fr_20261007.html"
 _BELGIUM = ZoneInfo("Europe/Brussels")
@@ -1173,48 +1175,73 @@ def test_a_card_of_one_region_is_held_to_its_product() -> None:
         bolt.parse_snapshot("bolt_variable", REGION_FLANDERS, _card(_ONLINE_202701))
 
 
-def test_a_walloon_card_of_one_region_prints_its_own_levies() -> None:
-    """As January's card would read for Wallonia: its networks, and the
-    connection fee it has to print."""
-    text = _card(_ONLINE_202701)
-    network = _card(_VAR_14)
-    rows = network[
-        network.index("Distribution et transport") : network.index("Taxes et redevances")
-    ]
-    start, end = text.index("Distribution et transport"), text.index("Taxes et redevances")
-    text = (text[:start] + rows + text[end:]).replace("Flandres Gaz", "Wallonie Gaz")
-    with pytest.raises(ExtractorError, match="Redevance de raccordement"):
-        bolt.parse_snapshot("bolt_variable_online", REGION_WALLONIA, text)
-    excise = "Accise fédérale (c€/kWh)"
-    assert text.count(excise) == 1
-    text = text.replace(excise, f"Redevance de raccordement (c€/kWh)\n 0,00750\n{excise}")
-    snap = bolt.parse_snapshot("bolt_variable_online", REGION_WALLONIA, text)
+def test_the_walloon_card_of_january_2027_is_read_whole() -> None:
+    """Its table has no "Relevé de compteur" column, where the cards of every
+    region print a dash in it."""
+    text = _card(_VAR_WAL_202701)
+    snap = bolt.parse_snapshot("bolt_variable", REGION_WALLONIA, text)
+    energy = _indexed(snap)
+    # "€ 10,99/ mois 9,81 c€/kWh", "7,274 c€/kWh 1,095 × TTF + 1,290".
+    assert energy.formula == "1,095 × TTF + 1,290"
+    assert energy.price == pytest.approx(0.0981)
+    assert energy.at(72.74) == pytest.approx(energy.price, abs=0.00005)
+    assert energy.yearly_fixed_fee == pytest.approx(10.99 * 12)
+    assert snap.minimum_fee is None
+    # "ORES (Namur) 4,662 33,97 2,378 152,71 0,1717".
     assert set(snap.dsos) == {DSO_ORES, DSO_RESA}
+    ores = snap.dsos[DSO_ORES]
+    assert ores.tiers[TIER_T1].proportional == pytest.approx(0.04662)
+    assert ores.tiers[TIER_T1].fixed_per_year == pytest.approx(33.97)
+    assert ores.tiers[TIER_T2].proportional == pytest.approx(0.02378)
+    assert ores.tiers[TIER_T2].fixed_per_year == pytest.approx(152.71)
+    assert ores.transport == pytest.approx(0.001717)
+    assert ores.metering_per_year == 0.0
+    # 2026's row, printed again: "TECTEO RESA 4,640 34,59 2,259 122,05".
+    assert snap.dsos[DSO_RESA].tiers[TIER_T1].fixed_per_year == pytest.approx(34.59)
+    assert _single_rate(snap.taxes) == pytest.approx(0.0120734)
     assert snap.taxes.connection_fee == pytest.approx(0.0000750)
-    assert _single_rate(snap.taxes) == pytest.approx(0.0109286)
+    assert snap.taxes.osp_by_caliber is None
 
 
-def test_a_brussels_card_of_one_region_has_to_print_its_levy_table() -> None:
-    """As January's card would read for Brussels."""
-    text = _card(_ONLINE_202701)
-    earlier = _card(_VAR_14)
-    rows = earlier[
-        earlier.index("Distribution et transport") : earlier.index("Taxes et redevances")
-    ]
-    start, end = text.index("Distribution et transport"), text.index("Taxes et redevances")
-    text = (text[:start] + rows + text[end:]).replace("Flandres Gaz", "Bruxelles Gaz")
-    with pytest.raises(ExtractorError, match="Brussels levy table not found"):
-        bolt.parse_snapshot("bolt_variable_online", REGION_BRUSSELS, text)
-    levy = earlier[earlier.index("Obligations de service publique") :]
-    levy = levy[: levy.index("Informations sur les éléments")]
-    heading = "Informations sur les composantes"
-    assert text.count(heading) == 1
-    text = text.replace(heading, levy + heading)
-    snap = bolt.parse_snapshot("bolt_variable_online", REGION_BRUSSELS, text)
-    assert set(snap.dsos) == {DSO_SIBELGA}
+@pytest.mark.parametrize(
+    ("printed", "instead", "told"),
+    [
+        ("Redevance de raccordement", "Autre redevance", "Redevance de raccordement"),
+        # A column announced and not printed is a table misread.
+        ("Coûts de distribution Transport", "Transport Relevé de compteur", "DSO rows not found"),
+    ],
+)
+def test_a_walloon_card_of_one_region_short_of_a_figure_is_refused(
+    printed: str, instead: str, told: str
+) -> None:
+    text = _card(_VAR_WAL_202701)
+    assert text.count(printed) == 1
+    with pytest.raises(ExtractorError, match=told):
+        bolt.parse_snapshot("bolt_variable", REGION_WALLONIA, text.replace(printed, instead))
+
+
+def test_the_brussels_card_of_january_2027_is_read_whole() -> None:
+    """A fixed card, its levy table headed "Obligations de service public"."""
+    text = _card(_FIX_BRU_202701)
+    snap = bolt.parse_snapshot("bolt_fix", REGION_BRUSSELS, text)
+    # "€ 8,99/ mois 8,20 c€/kWh".
+    assert _fixed(snap) == pytest.approx((0.0820, 8.99 * 12))
+    assert snap.valid_until == date(2027, 1, 31)
+    assert snap.minimum_fee is None
+    # "SIBELGA 1,990 15,90 1,447 43,07 0,1717 24,95".
+    sibelga = snap.dsos[DSO_SIBELGA]
+    assert sibelga.tiers[TIER_T1].proportional == pytest.approx(0.0199)
+    assert sibelga.tiers[TIER_T2].fixed_per_year == pytest.approx(43.07)
+    assert sibelga.metering_per_year == pytest.approx(24.95)
     assert snap.taxes.osp_by_caliber is not None
-    assert len(snap.taxes.osp_by_caliber) == 8
-    assert snap.taxes.osp_by_caliber["q10_gt5000"] == pytest.approx(12.54)
+    assert list(snap.taxes.osp_by_caliber.values()) == pytest.approx(
+        [3.69, 12.97, 31.55, 77.85, 155.69, 389.36, 541.36, 695.28]
+    )
+    assert _single_rate(snap.taxes) == pytest.approx(0.0120734)
+    heading = "Obligations de service public"
+    assert text.count(heading) == 1
+    with pytest.raises(ExtractorError, match="Brussels levy table not found"):
+        bolt.parse_snapshot("bolt_fix", REGION_BRUSSELS, text.replace(heading, "Obligations"))
 
 
 def test_a_card_of_one_region_may_print_the_energy_contribution() -> None:
@@ -1233,15 +1260,6 @@ def test_a_card_of_one_region_may_print_the_energy_contribution() -> None:
     assert printing(" -").energy_contribution == 0.0
     with pytest.raises(ExtractorError, match="Contribution"):
         printing("")
-
-
-def test_a_fixed_card_of_one_region_reads_its_price_and_ends_with_its_month() -> None:
-    """January's card as a fixed product would print it: no such card was out
-    when the layout was read."""
-    text = _card(_ONLINE_202701).replace("Bolt Variable Online", "Bolt Fixe")
-    snap = bolt.parse_snapshot("bolt_fix", REGION_FLANDERS, text)
-    assert _fixed(snap) == pytest.approx((0.1004, 5.99 * 12))
-    assert snap.valid_until == date(2027, 1, 31)
 
 
 @pytest.mark.parametrize(

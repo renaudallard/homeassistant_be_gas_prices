@@ -276,10 +276,10 @@ this integration prices like any other.
 > a new variable card on no fixed schedule and a contract keeps the card it
 > was signed on: one signed since February 2025 is priced on the card in
 > force that day, except in Flanders from 22 June to 31 July 2026, when the
-> card of all but the Plenty contracts leaves its network tariffs out. Bolt's
-> first card for January 2027 is for Flanders alone: an entry in a region it
-> prints no card for keeps the last one read, 2026's network tariffs
-> included, and the `extractor_card_missing` Repairs card says so.
+> card of all but the Plenty contracts leaves its network tariffs out. From
+> January 2027 Bolt prints a card per region: an entry in a region it links no
+> card for keeps the last one read, 2026's network tariffs included, and the
+> `extractor_card_missing` Repairs card says so.
 
 **Not supported, and why:**
 
@@ -961,7 +961,7 @@ sensor are redacted, so the file can be attached to an issue as it is.
   (2,12 c EUR/kWh against 2,27489); Bolt prints ORES's terms 0,091 c
   EUR/kWh low (4,198 and 2,115), RESA's mid tier as 2,259 for 2,529, and
   the Brussels levy of a small meter above 5 000 kWh as 12,54 EUR a year
-  for 12,59. Ecofix prints the same ORES terms and RESA mid tier, ORES's
+  for 12,59, and its January 2027 cards RESA's 2026 terms. Ecofix prints the same ORES terms and RESA mid tier, ORES's
   T3 term as 1,548 for 1,639, and gives RESA ORES's mid-tier fixed term
   (140,93 for 122,05). The daily live check reports each of these as a
   notice while the card prints that figure, and as a failure if it prints

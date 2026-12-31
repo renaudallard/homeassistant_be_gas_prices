@@ -196,8 +196,9 @@ The cards say gas is supplied only with Bolt's electricity contract
 
 Bolt Variable Online's January card, `online_res_ng_fr_vlg_20270101.pdf`,
 was on the CDN on 28 December 2026 (uploaded on the 21st), before the
-listing linked it. It is the only one read so far: the five other products,
-and `wal` and `bru`, answered 403.
+listing linked it. By 31 December the other products had theirs too, dated
+the same day, for each region but Plenty Variable Online, whose `wal` and
+`bru` answer 403. All sixteen are read.
 
 - Heading: "Carte tarifaire de consommation / Bolt Variable Online / Flandres
   Gaz Résidentiel / Caractéristiques / Mois de souscription : Janvier 2027".
@@ -209,8 +210,7 @@ and `wal` and `bru`, answered 403.
   `CardNotListedError`). An entry there, or one that left Bolt in the year,
   fetches that card once a day rather than every hour. The card archive does
   not take it for an unreadable card of the region, so the row of December's
-  card seen in force there in January stays. "Wallonie" and "Bruxelles" are
-  the earlier cards' words, not seen on such a heading yet.
+  card seen in force there in January stays.
 - Energy (`region_card_rates`): "€ 5,99/ mois 10,04 c€/kWh", the fee then the
   price with its unit.
 - Formula: "7,861 c€/kWh 1,054 × TTF + 1,190" under "TTF Formule tarifaire
@@ -218,18 +218,23 @@ and `wal` and `bru`, answered 403.
   in €/MWh, where the earlier cards print both in €/MWh. The heading states
   the VAT basis and no unit, so the formula is held to the printed price like
   the earlier ones: (7,861 x 1,054 + 1,190) x 1,06 = 10,04.
+- Outside Flanders the variable cards print "1,095 × TTF + 1,290" and a
+  higher platform fee (10,99 € a month against 8,99 for Bolt Variable, 7,99
+  against 5,99 online). The fixed price is the same in every region.
 - Network: the same columns, read by the same code, for the card's region
-  alone. The eight Fluvius rows are Fluvius's 2027 tariffs plus 6%.
+  alone. The eight Fluvius rows are Fluvius's 2027 tariffs plus 6%. The
+  Walloon table leaves out the metering column, "Relevé de compteur", which
+  held a dash before; a card heading it has to print it.
 - Levies: one value a row. The card prints the excise, "Accise fédérale
-  (c€/kWh) 1,09286", and leaves the energy contribution out, which is read as
-  none. A Walloon card has to print the connection fee and a Brussels one the
-  levy table, as before.
+  (c€/kWh) 1,20734" (Bolt Variable Online's of 21 December still 1,09286, for
+  Flanders), and leaves the energy contribution out, which is read as none. A
+  Walloon card has to print the connection fee and a Brussels one the levy
+  table, as before, now headed "Obligations de service public €/an".
 - "Durée : 1 an", renewed a year at a time, where the earlier variable cards
   had no end. No minimum on the fee of a contract left early. From
   1 January 2028 the card passes on the cost of emission allowances (ETS2).
-- The fixed products are read the same way without a formula, which no real
-  card has confirmed yet, nor that a clause on leaving early keeps the words
-  `minimum_fee` looks for.
+- The fixed products are read the same way without a formula. Their fee is
+  "calculée au prorata" too, with no minimum any more.
 
 ## The index
 
@@ -287,6 +292,14 @@ and `wal` and `bru`, answered 403.
   agree.
 - A single excise rate: 1,09286 is the law's first slice (10,31 EUR/MWh plus
   6%); the second slice (1,18296) is not printed.
+- The Walloon cards of January 2027 print RESA's 2026 row again, "4,640 34,59
+  2,259 122,05", where CWaPE's grid of 2027 gives 5,182, 35,21, 2,822 and
+  124,25.
+- The Brussels cards of January 2027 print Sibelga's 2026 row again, "1,990
+  15,90 1,447 43,07" and 24,95 for the meter, where Brugel's sheet of 2027
+  gives 1,825, 19,08, 1,349, 43,92 and 25,32.
+- The Flemish card of Variable Online of January 2027 prints 2026's
+  transport, 0,1654, where Bolt's other cards of the month print 0,1717.
 - The Brussels levy prints 12,54 for a small meter above 5 000 kWh where the
   Engie and Mega September cards print 12,59, and has no row above 160 m3/h
   (970,41 on those two cards).
@@ -448,8 +461,9 @@ pays pdfplumber's 45 s on a Raspberry Pi):
 - January 2027's card of one region: price, fee, formula, network and levies
   in Flanders, refused elsewhere and for another product; read as the current
   card, the month's and a signing day's; the formula, the price or the VAT
-  basis restated refused; a Walloon card, a Brussels one, one printing the
-  energy contribution and a fixed one made from it.
+  basis restated refused; one printing the energy contribution made from it;
+  Bolt Variable's in Wallonia and Bolt Fixe's in Brussels read whole, and
+  refused short of a levy or of a column they head.
 - The index: the October listing's months up to September, September's
   forward value left out on the 29 September listing, a listing without the
   series refused, `fetch_index` on Home Assistant's clock, the months read in

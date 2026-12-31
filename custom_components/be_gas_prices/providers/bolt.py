@@ -490,7 +490,7 @@ def parse_snapshot(
         supplier="bolt",
         contract=contract_id,
         energy=energy,
-        dsos=_dsos(text, region),
+        dsos=_dsos(text, region, own),
         taxes=_taxes(text, region, own),
         source_url=source_url,
         publication_label=f"{card_month:%Y-%m}",
@@ -516,10 +516,9 @@ _HEADING_RE = re.compile(
 # The layout of January 2027's first card, for one region: "Carte tarifaire de
 # consommation / Bolt Variable Online / Flandres Gaz Résidentiel /
 # Caractéristiques / Mois de souscription : Janvier 2027". pypdf puts the
-# product and the region on one line. The other two regions are named as the
-# earlier cards head their levies; no card of theirs has been seen. The product
-# ends on a character that is no space and the spaces after it are taken whole,
-# so that a long run of them is read once rather than from each place in it.
+# product and the region on one line. The product ends on a character that is
+# no space and the spaces after it are taken whole, so that a long run of them
+# is read once rather than from each place in it.
 _REGION_HEADING_RE = re.compile(
     r"Carte tarifaire de consommation\s+(?P<product>\S(?:[^\n]{0,60}?\S)??)\s++"
     r"(?P<region>Flandres|Wallonie|Bruxelles)\s+Gaz\s+Résidentiel\s+Caractéristiques\s+"
@@ -554,8 +553,10 @@ def _card_month(text: str, contract: _ContractDef) -> date:
 
 
 # Per tier the proportional term then the fixed one, then transport and the
-# metering fee ("-" in Wallonia).
+# metering fee ("-" in Wallonia), whose column a Walloon card of January 2027
+# leaves out with its heading.
 _COLUMNS = (T1_PROP, T1_FIXED, T2_PROP, T2_FIXED, TRANSPORT, METERING)
+_METERING_HEADING = "Relevé de compteur"
 _LABELS: dict[str, dict[str, str]] = {
     REGION_FLANDERS: FLUVIUS_LABELS,
     REGION_WALLONIA: {**ORES_LABELS, "TECTEO RESA": DSO_RESA},
@@ -563,19 +564,22 @@ _LABELS: dict[str, dict[str, str]] = {
 }
 
 
-def _read_dsos(text: str, region: str) -> dict[str, DsoOverlay]:
+def _read_dsos(
+    text: str, region: str, columns: tuple[str, ...] = _COLUMNS
+) -> dict[str, DsoOverlay]:
     return read_dsos(
         text,
         _LABELS[region],
-        _COLUMNS,
+        columns,
         supplier="Bolt",
         after="Distribution et transport",
         before="Taxes et redevances",
     )
 
 
-def _dsos(text: str, region: str) -> dict[str, DsoOverlay]:
-    dsos = _read_dsos(text, region)
+def _dsos(text: str, region: str, own: str | None) -> dict[str, DsoOverlay]:
+    without = own == REGION_WALLONIA and _METERING_HEADING not in text
+    dsos = _read_dsos(text, region, _COLUMNS[:-1] if without else _COLUMNS)
     require_region(dsos, region, "Bolt")
     return dsos
 
@@ -643,12 +647,18 @@ _OSP_ROW_RE = re.compile(
 )
 
 
+# "Obligations de service publique", "public €/an" from January 2027, and the
+# heading of the text below the tables.
+_OSP_START_RE = re.compile(r"Obligations de service publi(?:que|c)\b")
+_OSP_END_RE = re.compile(r"Informations sur les (?:éléments|composantes)")
+
+
 def _osp(text: str) -> dict[str, float]:
-    start = text.find("Obligations de service publique")
-    if start < 0:
+    start = _OSP_START_RE.search(text)
+    if start is None:
         raise ExtractorError("Bolt: Brussels levy table not found")
-    end = text.find("Informations sur les éléments", start)
-    block = text[start:] if end < 0 else text[start:end]
+    end = _OSP_END_RE.search(text, start.end())
+    block = text[start.end() : None if end is None else end.start()]
     amounts = [to_float(value) for value in _OSP_ROW_RE.findall(block)]
     return osp_table(amounts, supplier="Bolt", rows=8)
 
