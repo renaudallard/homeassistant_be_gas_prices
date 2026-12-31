@@ -45,7 +45,7 @@ from functools import partial
 from itertools import pairwise
 from typing import Any, Literal
 
-from homeassistant.components.sensor import ATTR_STATE_CLASS, SensorStateClass
+from homeassistant.components.sensor import SensorStateClass
 from homeassistant.const import UnitOfEnergy, UnitOfVolume
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -60,6 +60,11 @@ MeterKind = Literal["volume", "energy"]
 # A volume reported with no unit, or in the ASCII spelling of cubic metres,
 # is cubic metres already: there is nothing to convert and nothing to misread.
 _ALREADY_CUBIC_METRES = frozenset({None, "m3"})
+
+# Where a sensor gives its state class. Home Assistant's own constant for it
+# warns since 2027.1 and goes in 2028.2, and the enum that replaces it is not
+# in the oldest release supported.
+_STATE_CLASS_ATTRIBUTE = "state_class"
 
 # The recorder compiles statistics of a sensor with any of these, and of
 # no other.
@@ -276,10 +281,10 @@ def carries_outages(hass: HomeAssistant, entity_id: str) -> bool:
 def _state_class(hass: HomeAssistant, entity_id: str) -> object:
     state = hass.states.get(entity_id)
     if state is not None:
-        return state.attributes.get(ATTR_STATE_CLASS)
+        return state.attributes.get(_STATE_CLASS_ATTRIBUTE)
     entry = er.async_get(hass).async_get(entity_id)
     capabilities = None if entry is None else entry.capabilities
-    return None if capabilities is None else capabilities.get(ATTR_STATE_CLASS)
+    return None if capabilities is None else capabilities.get(_STATE_CLASS_ATTRIBUTE)
 
 
 def compiled(hass: HomeAssistant, sid: str) -> bool:
