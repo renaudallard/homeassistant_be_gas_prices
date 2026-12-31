@@ -606,27 +606,31 @@ async def test_dashboard_settings_in_an_unknown_form_are_reported(
     assert "choose the gas meter in the entry's settings" in caplog.text
 
 
+@pytest.mark.parametrize("error", [WriteError("No space left"), asyncio.CancelledError()])
 @pytest.mark.parametrize(
     ("loads_again", "then", "loads"), [(True, (METER, 1), 2), (False, (None, 0), 1)]
 )
 async def test_an_energy_manager_that_failed_is_loaded_again(
     hass: HomeAssistant,
     caplog: pytest.LogCaptureFixture,
+    error: BaseException,
     loads_again: bool,
     then: tuple[str | None, int],
     loads: int,
 ) -> None:
     """On a full disk 2027.1 cannot store the dashboard's settings in their
     new form and fails to load them, which read as a dashboard without a gas
-    meter until a restart. Before 2026.7 asking again would wait forever."""
+    meter until a restart. A load another integration gave up on ends
+    cancelled, which failed every update until then. Before 2026.7 asking
+    again would wait forever."""
     prefs = {"energy_sources": [_source("gas", METER)]}
-    load = AsyncMock(side_effect=[WriteError("No space left"), SimpleNamespace(data=prefs)])
+    load = AsyncMock(side_effect=[error, SimpleNamespace(data=prefs)])
     with (
         patch("homeassistant.components.energy.async_get_manager", load),
         patch.object(gas_meter, "_LOADS_AGAIN", loads_again),
     ):
         assert await gas_meter.discover_energy_gas_meter(hass) == (None, 0)
-        assert "could not be loaded: WriteError('No space left')" in caplog.text
+        assert f"could not be loaded: {error!r}" in caplog.text
         assert await gas_meter.discover_energy_gas_meter(hass) == then
         assert await gas_meter.discover_energy_gas_meter(hass) == then
     assert load.await_count == loads
@@ -682,6 +686,21 @@ async def test_home_assistant_loads_the_energy_manager_again(
         else:
             again = (METER, 1)
         assert await gas_meter.discover_energy_gas_meter(hass) == again
+
+
+async def test_a_shutdown_ends_the_load_of_the_energy_manager(hass: HomeAssistant) -> None:
+    async def slow(hass: HomeAssistant) -> None:
+        await asyncio.Event().wait()
+
+    with (
+        patch("homeassistant.components.energy.async_get_manager", slow),
+        patch.object(gas_meter, "_ENERGY_MANAGER_TIMEOUT_S", 0.01),
+    ):
+        assert await gas_meter.discover_energy_gas_meter(hass) == (None, None)
+        load = hass.data[gas_meter._ENERGY_MANAGER_LOAD]
+        load.cancel()
+        await asyncio.wait([load], timeout=1)
+    assert load.cancelled()
 
 
 async def test_a_slow_energy_manager_is_left_to_finish(hass: HomeAssistant) -> None:

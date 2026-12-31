@@ -162,15 +162,23 @@ async def _energy_manager(hass: HomeAssistant) -> Any | None:
         )
     except ImportError:
         return None
+    failure: BaseException
     try:
         return await async_get_manager(hass)
+    except asyncio.CancelledError as err:
+        # Another integration gave up on the load this one waits for too,
+        # unless it is this task that is cancelled, by a shutdown.
+        task = asyncio.current_task()
+        if task is None or task.cancelling():
+            raise
+        failure = err
     except Exception as err:  # whatever the energy component raised
-        _LOGGER.warning(
-            "the Energy dashboard's settings, where the gas meter is looked up, "
-            "could not be loaded: %r",
-            err,
-        )
-        return _NOT_LOADED
+        failure = err
+    _LOGGER.warning(
+        "the Energy dashboard's settings, where the gas meter is looked up, could not be loaded: %r",
+        failure,
+    )
+    return _NOT_LOADED
 
 
 def recorder_loaded(hass: HomeAssistant) -> bool:
