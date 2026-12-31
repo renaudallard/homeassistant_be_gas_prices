@@ -46,7 +46,7 @@ from itertools import pairwise
 from typing import Any, Literal
 
 from homeassistant.components.sensor import SensorStateClass
-from homeassistant.const import UnitOfEnergy, UnitOfVolume
+from homeassistant.const import MAJOR_VERSION, MINOR_VERSION, UnitOfEnergy, UnitOfVolume
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -70,14 +70,17 @@ _STATE_CLASS_ATTRIBUTE = "state_class"
 # no other.
 _COMPILED = frozenset(c.value for c in SensorStateClass)
 
-# How long a coordinator tick waits for the energy manager singleton. A failed
-# first load of .storage/energy leaves it waiting forever, and one tick is the
-# most that should cost. The wait is all the timeout gives up: the load runs
-# in a task of its own, shared by every tick, because cancelling it would
-# leave the singleton waiting forever for every caller, the Energy dashboard
-# included.
+# How long a coordinator tick waits for the energy manager singleton. The wait
+# is all the timeout gives up: the load runs in a task of its own, shared by
+# every tick. Before Home Assistant 2026.7 a first load of .storage/energy
+# that failed or was cancelled leaves the singleton waiting forever for every
+# caller, the Energy dashboard included.
 _ENERGY_MANAGER_TIMEOUT_S = 10.0
 _ENERGY_MANAGER_LOAD: HassKey[asyncio.Task[Any]] = HassKey("be_gas_prices_energy_manager")
+# What the load gives when the energy component failed to load its settings,
+# and whether asking for them again can work.
+_NOT_LOADED = object()
+_LOADS_AGAIN = (MAJOR_VERSION, MINOR_VERSION) >= (2026, 7)
 
 # A change is one sum less another, and on a bucket that did not move it
 # can come out a float step off zero after imported or adjusted statistics
@@ -104,13 +107,15 @@ async def discover_energy_gas_meter(hass: HomeAssistant) -> tuple[str | None, in
     """The first gas source of the Energy dashboard, and how many it lists.
 
     (None, 0) when none is configured, the energy component is not
-    available or its settings hold no list of sources, (None, None) while
-    the energy manager is still loading and the count is not known.
-    One meter is billed; the count lets the caller say that the others are
-    ignored.
+    available or its settings failed to load or hold no list of sources,
+    (None, None) while the energy manager is still loading and the count is
+    not known. One meter is billed; the count lets the caller say that the
+    others are ignored.
     """
     load = hass.data.get(_ENERGY_MANAGER_LOAD)
-    if load is None:
+    if load is None or (_LOADS_AGAIN and load.done() and load.result() is _NOT_LOADED):
+        # A load that failed is made again: from Home Assistant 2027.1 a full
+        # disk is enough to fail it, and may have room by now.
         load = hass.data[_ENERGY_MANAGER_LOAD] = hass.async_create_background_task(
             _energy_manager(hass), "be_gas_prices energy manager"
         )
@@ -148,9 +153,9 @@ async def discover_energy_gas_meter(hass: HomeAssistant) -> tuple[str | None, in
 
 
 async def _energy_manager(hass: HomeAssistant) -> Any | None:
-    """The energy manager, or None when the energy component is not available
-    or failed to load it. The failure is logged here, where no caller may be
-    left to see it."""
+    """The energy manager, None when the energy component is not available,
+    or _NOT_LOADED when it failed to load it. The failure is logged here,
+    where no caller may be left to see it."""
     try:
         from homeassistant.components.energy import (  # type: ignore[attr-defined]
             async_get_manager,
@@ -160,8 +165,12 @@ async def _energy_manager(hass: HomeAssistant) -> Any | None:
     try:
         return await async_get_manager(hass)
     except Exception as err:  # whatever the energy component raised
-        _LOGGER.debug("energy manager unavailable: %s", err)
-        return None
+        _LOGGER.warning(
+            "the Energy dashboard's settings, where the gas meter is looked up, "
+            "could not be loaded: %r",
+            err,
+        )
+        return _NOT_LOADED
 
 
 def recorder_loaded(hass: HomeAssistant) -> bool:

@@ -180,12 +180,15 @@ cards (`issues.sync_issues`).
    reads no meter either: it publishes the held figures as setup's tick
    does, for the meter they were read off, keeps them in the Store and
    leaves the meter card alone. It does not leave `meter_reads_pending`
-   set, since a load that failed never ends: the ranking and the price
-   history go ahead on the held volume, or the typed one when none is held,
-   and the next tick that names the meter reads it. A read the recorder
-   fails (`meter_error`, the `meter_unit` card) is held the same way: the
-   last figures stand for that tick, priced on the held volume, rather than
-   unknown, and the Store keeps the figures of the last read that answered.
+   set, since before Home Assistant 2026.7 a load asked for after one that
+   failed never ends: the ranking and the price history go ahead on the held
+   volume, or the typed one when none is held, and the next tick that names
+   the meter reads it. A load seen to fail is logged and reads as a dashboard
+   without a gas meter; from 2026.7 the next tick loads again. A read the
+   recorder fails (`meter_error`, the `meter_unit` card) is held the same way
+   as a slow load: the last figures stand for that tick, priced on the held
+   volume, rather than unknown, and the Store keeps the figures of the last
+   read that answered.
    A meter that gets no more statistics (`no_statistics_cause`: no state
    and no entity registry entry, disabled or left out of the recorder, or no
    state class) is not held: with none its costs stay unknown as before a

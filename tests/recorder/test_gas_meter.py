@@ -54,6 +54,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
 
 from custom_components.be_gas_prices import backfill, gas_meter, providers
 from custom_components.be_gas_prices.backfill import backfill_once_a_year, backfill_prices
@@ -513,6 +514,20 @@ def _source(kind: str, statistic: str) -> dict[str, Any]:
     }
 
 
+def _store_dashboard(hass_storage: dict[str, Any], sources: list[dict[str, Any]]) -> None:
+    """Leave the Energy dashboard's settings on disk as 2026.2 stored them."""
+    hass_storage["energy"] = {
+        "version": 1,
+        "minor_version": 2,
+        "key": "energy",
+        "data": {
+            "energy_sources": sources,
+            "device_consumption": [],
+            "device_consumption_water": [],
+        },
+    }
+
+
 @pytest.mark.parametrize(
     ("sources", "found"),
     [
@@ -542,16 +557,7 @@ async def test_the_stored_dashboard_names_the_gas_meter(
     Assistant the test runs on: 2027.1 moves them to another form. With no
     settings the dashboard was never set up. No case is worth a warning."""
     if sources is not None:
-        hass_storage["energy"] = {
-            "version": 1,
-            "minor_version": 2,
-            "key": "energy",
-            "data": {
-                "energy_sources": sources,
-                "device_consumption": [],
-                "device_consumption_water": [],
-            },
-        }
+        _store_dashboard(hass_storage, sources)
     assert await gas_meter.discover_energy_gas_meter(hass) == found
     assert not [record for record in caplog.records if record.name == gas_meter.__name__]
 
@@ -598,6 +604,84 @@ async def test_dashboard_settings_in_an_unknown_form_are_reported(
     with _loaded_with(prefs):
         assert await gas_meter.discover_energy_gas_meter(hass) == (None, 0)
     assert "choose the gas meter in the entry's settings" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("loads_again", "then", "loads"), [(True, (METER, 1), 2), (False, (None, 0), 1)]
+)
+async def test_an_energy_manager_that_failed_is_loaded_again(
+    hass: HomeAssistant,
+    caplog: pytest.LogCaptureFixture,
+    loads_again: bool,
+    then: tuple[str | None, int],
+    loads: int,
+) -> None:
+    """On a full disk 2027.1 cannot store the dashboard's settings in their
+    new form and fails to load them, which read as a dashboard without a gas
+    meter until a restart. Before 2026.7 asking again would wait forever."""
+    prefs = {"energy_sources": [_source("gas", METER)]}
+    load = AsyncMock(side_effect=[WriteError("No space left"), SimpleNamespace(data=prefs)])
+    with (
+        patch("homeassistant.components.energy.async_get_manager", load),
+        patch.object(gas_meter, "_LOADS_AGAIN", loads_again),
+    ):
+        assert await gas_meter.discover_energy_gas_meter(hass) == (None, 0)
+        assert "could not be loaded: WriteError('No space left')" in caplog.text
+        assert await gas_meter.discover_energy_gas_meter(hass) == then
+        assert await gas_meter.discover_energy_gas_meter(hass) == then
+    assert load.await_count == loads
+
+
+async def test_an_energy_manager_that_fails_late_is_loaded_again_at_once(
+    hass: HomeAssistant,
+) -> None:
+    """One that fails after the tick stopped waiting costs no tick more."""
+    failing = asyncio.Event()
+    prefs = {"energy_sources": [_source("gas", METER)]}
+
+    async def fail_late(hass: HomeAssistant) -> None:
+        await failing.wait()
+        raise WriteError("No space left")
+
+    with (
+        patch("homeassistant.components.energy.async_get_manager", fail_late),
+        patch.object(gas_meter, "_ENERGY_MANAGER_TIMEOUT_S", 0.01),
+        patch.object(gas_meter, "_LOADS_AGAIN", True),
+    ):
+        assert await gas_meter.discover_energy_gas_meter(hass) == (None, None)
+        # Nor does a tick that comes while it still loads.
+        assert await gas_meter.discover_energy_gas_meter(hass) == (None, None)
+        failing.set()
+        await asyncio.wait([hass.data[gas_meter._ENERGY_MANAGER_LOAD]], timeout=1)
+        again = AsyncMock(return_value=SimpleNamespace(data=prefs))
+        with patch("homeassistant.components.energy.async_get_manager", again):
+            assert await gas_meter.discover_energy_gas_meter(hass) == (METER, 1)
+
+
+async def test_home_assistant_loads_the_energy_manager_again(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """Through its own loader, which cannot do it before 2026.7: asked
+    directly, it says whether the release under test can."""
+    _store_dashboard(hass_storage, [_source("gas", METER)])
+    initialize = EnergyManager.async_initialize
+    failures = [WriteError("No space left")]
+
+    async def fail_once(self: EnergyManager) -> None:
+        if failures:
+            raise failures.pop()
+        await initialize(self)
+
+    with patch.object(EnergyManager, "async_initialize", fail_once):
+        assert await gas_meter.discover_energy_gas_meter(hass) == (None, 0)
+        try:
+            async with asyncio.timeout(0.5):
+                await async_get_manager(hass)
+        except TimeoutError:
+            again: tuple[str | None, int] = (None, 0)
+        else:
+            again = (METER, 1)
+        assert await gas_meter.discover_energy_gas_meter(hass) == again
 
 
 async def test_a_slow_energy_manager_is_left_to_finish(hass: HomeAssistant) -> None:

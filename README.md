@@ -404,7 +404,9 @@ since the measured volume may fall in a tier the card does price. A refresh
 that finds Home Assistant still loading the Energy dashboard's settings,
 which name the gas meter, keeps the held figures the same way and leaves the
 meter to the next refresh; the daily comparison does not wait for it and
-uses the held volume, or the typed one when none is held.
+uses the held volume, or the typed one when none is held. Where Home
+Assistant fails to load them, no gas meter is found there until a later
+refresh does; before Home Assistant 2026.7 that takes a restart.
 
 ## Installation
 
