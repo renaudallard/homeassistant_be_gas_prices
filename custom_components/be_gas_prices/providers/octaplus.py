@@ -693,9 +693,14 @@ def _taxes(text: str, region: str) -> TaxOverlay:
     )
 
 
-# The table's heading, which says which column is which; the table is read
-# only while its heading reads exactly so.
-_INDEX_HEADER = "Periode TTF101 Mois TTF103 Trimestre TTF RLP Mois ZTP RLP Mois ZTP RLP Trimestre"
+# The table's heading, which says which column is which, with the first row
+# after it; the table is read only while its heading reads exactly so. One more
+# column, such as the ZTP M the cards from January 2027 name, is refused too:
+# its longer rows would be passed over and the series end without a word.
+_INDEX_HEADER_RE = re.compile(
+    r"Periode TTF101 Mois TTF103 Trimestre TTF RLP Mois ZTP RLP Mois ZTP RLP Trimestre"
+    r" \d{2}/\d{4}\b"
+)
 # A month whose later columns are not out yet prints "-" in them, or since
 # the upload of 30 November 2026 leaves them blank: "12/2026 87,577 75,241".
 # The columns fill from the left, so a short row lacks its last ones. The
@@ -725,7 +730,7 @@ def parse_index(text: str) -> IndexTable:
     excluding VAT, or in none, is refused.
     """
     flat = " ".join(text.split())
-    if _INDEX_HEADER not in flat:
+    if _INDEX_HEADER_RE.search(flat) is None:
         raise ExtractorError("OCTA+: index table heading not found")
     units = set(_INDEX_UNIT_RE.findall(flat))
     if units != {_INDEX_UNIT}:
@@ -752,7 +757,8 @@ async def published_index(session: aiohttp.ClientSession) -> IndexTable:
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """The values OCTA+ publishes, and Mega's of the mean its cards from
     January 2027 name, as the stand-in of "ZTP M" (``mega.lent_index``). Mega
-    out of reach leaves OCTA+'s own values."""
+    out of reach leaves OCTA+'s own values, which contracts signed on a card
+    before need alone."""
     table = await published_index(session)
     try:
         lent = await guarded("Mega", mega.lent_index(session, mega.ZTP_EGSI, _ZTP_MEAN))

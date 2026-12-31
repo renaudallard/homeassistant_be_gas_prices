@@ -708,6 +708,21 @@ def test_june_eco_flux_card_indexes_on_ttf_rlp() -> None:
     assert snap.publication_label == "2026-06"
 
 
+@pytest.mark.parametrize("values", ["", " 85,644"])
+def test_an_index_table_with_one_more_column_fails_loud(values: str) -> None:
+    """The cards from January 2027 name a plain mean the document has no
+    column for yet. Added after the last one, its rows matched no row of the
+    table and were left out, so the series ended without a word."""
+    text = fixture_text("octaplus", "paramètres_gaz_fr_2026-11.pdf", "layout")
+    assert octaplus.parse_index(text)
+    flat = " ".join(text.split())
+    wider = flat.replace("ZTP RLP Trimestre ", "ZTP RLP Trimestre ZTP Consommation moyenne ", 1)
+    assert wider != flat
+    wider = re.sub(r"(10/2026(?: \d+,\d+)+)", rf"\1{values}", wider)
+    with pytest.raises(ExtractorError, match="heading not found"):
+        octaplus.parse_index(wider)
+
+
 def test_index_table_with_another_heading_fails_loud() -> None:
     text = fixture_text("octaplus", "paramètres_gaz_fr.pdf", "layout")
     with pytest.raises(ExtractorError):
