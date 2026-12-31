@@ -138,7 +138,7 @@ Card errors this reads as printed and does not correct:
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, timedelta
 from typing import Final
@@ -149,9 +149,6 @@ from homeassistant.util import dt as dt_util
 from yarl import URL
 
 from ..const import (
-    DSO_ORES,
-    DSO_RESA,
-    DSO_SIBELGA,
     REGION_BRUSSELS,
     REGION_FLANDERS,
     REGION_WALLONIA,
@@ -160,22 +157,7 @@ from ._energyvision_index import BELGIUM as _BELGIUM
 from ._energyvision_index import LISTING_URL as _LISTING_URL
 from ._energyvision_index import MAX_VERSION, later_in_force
 from ._energyvision_index import SITE as _SITE
-from ._network import (
-    FLUVIUS_LABELS,
-    METERING,
-    T1_FIXED,
-    T1_PROP,
-    T2_FIXED,
-    T2_PROP,
-    T3_FIXED,
-    T3_PROP,
-    TRANSPORT,
-    excise_bands,
-    osp_table,
-    read_dsos,
-    require_region,
-    signing_dsos,
-)
+from ._energyvision_network import network, taxes
 from ._parse import QUOTE_RE, elements, fold_accents, require_contract, to_float
 from ._pdf import (
     MONTH_NAMES,
@@ -192,12 +174,10 @@ from ._rates import Contract, FixedRates, IndexedRates, TariffKind
 from ._validity import card_or_none, day_card, end_of_month, made_by
 from .base import (
     CardNotListedError,
-    DsoOverlay,
     ExtractorError,
     IndexTable,
     SupplierExtractor,
     SupplierSnapshot,
-    TaxOverlay,
     no_card_listed,
 )
 
@@ -748,14 +728,8 @@ def parse_snapshot(
         supplier="energyvision",
         contract=contract_id,
         energy=_energy(text, contract, 1.0 + vat_rate),
-        dsos=signing_dsos(lambda: _dsos(text, region), card_month, _TRANSPORT_COLUMN),
-        taxes=TaxOverlay(
-            excise_bands=_excise(text),
-            energy_contribution=_energy_contribution(text),
-            connection_fee=_connection_fee(text) if region == REGION_WALLONIA else 0.0,
-            osp_by_caliber=_osp(text) if region == REGION_BRUSSELS else None,
-            card_vat_rate=vat_rate,
-        ),
+        dsos=network(text, region, card_month),
+        taxes=taxes(text, region, vat_rate),
         source_url=source_url,
         publication_label=f"{card_month:%Y-%m}",
         valid_until=end_of_month(card_month.year, card_month.month),
@@ -838,121 +812,6 @@ def _energy(text: str, contract: _ContractDef, vat: float) -> FixedRates | Index
         yearly_fixed_fee=to_float(fee.group(1)),
         formula=text[formula.start(1) : formula.end()],
     )
-
-
-_WALLONIA_LABELS = {
-    "BRABANT WALLON": DSO_ORES,
-    "HAINAUT GAZ": DSO_ORES,
-    "ORES LUXEMBOURG": DSO_ORES,
-    "MOUSCRON": DSO_ORES,
-    "NAMUR": DSO_ORES,
-    "TECTEO RESA": DSO_RESA,
-}
-# Each region's table in its own column order. Flanders: per tier "Vaste
-# vergoeding" then "Afname", then databeheer and transport. Wallonia: per
-# tier "Consommation" then "Terme fixe", then transport, no metering.
-# Brussels: per tier "Afname" then "Vaste vergoeding", then transport and
-# the metering fee last.
-_TABLES: dict[str, tuple[str, Mapping[str, str], Sequence[str]]] = {
-    REGION_FLANDERS: (
-        "Vlaams Gewest",
-        FLUVIUS_LABELS,
-        (T1_FIXED, T1_PROP, T2_FIXED, T2_PROP, T3_FIXED, T3_PROP, METERING, TRANSPORT),
-    ),
-    REGION_WALLONIA: (
-        "la Région Wallonne",
-        _WALLONIA_LABELS,
-        (T1_PROP, T1_FIXED, T2_PROP, T2_FIXED, T3_PROP, T3_FIXED, TRANSPORT),
-    ),
-    REGION_BRUSSELS: (
-        "Transport- en distributiekosten",
-        {"SIBELGA": DSO_SIBELGA},
-        (T1_PROP, T1_FIXED, T2_PROP, T2_FIXED, T3_PROP, T3_FIXED, TRANSPORT, METERING),
-    ),
-}
-
-
-# The first card printing the transport column. The ones before price each
-# DSO without it, and are read for their energy leg alone.
-_TRANSPORT_COLUMN = date(2026, 2, 1)
-
-
-def _dsos(text: str, region: str) -> dict[str, DsoOverlay]:
-    after, labels, columns = _TABLES[region]
-    dsos = read_dsos(text, labels, columns, supplier="EnergyVision", after=after)
-    require_region(dsos, region, "EnergyVision")
-    return dsos
-
-
-# The two bands, worded differently over the months: "Verbruik tussen 0 &
-# 12.000 kWh", then "Verbruik boven 12.000 kWh", "Verbruik tussen 12.000 &
-# 150.000 kWh", "Consommation au-dessus de 12 000 kWh" and more. The first
-# "12.000" of the second line is taken for good, which reads the same: a
-# later one only leaves less of the line to find the rate in, and trying
-# every pair of the two took time growing with the square of the line. The
-# first rate's decimals are read whole too: the rest of its line follows
-# them however many are read, and trying each count scanned the line again.
-_EXCISE_RE = re.compile(
-    r"^(?:Verbruik|Consommation) (?:tussen|entre) 0 & 12[ .]000 kWh (\d+,(?>\d+))[^\n]*\n"
-    r"(?:Verbruik|Consommation) (?>[^\n]*?12[ .]000)[^\n]*? kWh (\d+,\d+)",
-    re.MULTILINE,
-)
-_SINGLE_EXCISE_RE = re.compile(r"Accise spéciale (\d+,\d+)\s*€cent/kWh")
-# A single rate past this is no gas excise: the highest the law has voted
-# for gas is under 1,6 c EUR/kWh with VAT, the electricity one 4,876.
-_GAS_EXCISE_MAX = 0.02
-
-
-def _excise(text: str) -> tuple[tuple[float | None, float], ...]:
-    bands = _EXCISE_RE.search(text)
-    if bands is not None:
-        return excise_bands(to_float(bands.group(1)) / 100.0, to_float(bands.group(2)) / 100.0)
-    single = _SINGLE_EXCISE_RE.search(text)
-    if single is None:
-        raise ExtractorError("EnergyVision: federal excise rows not found")
-    rate = to_float(single.group(1)) / 100.0
-    if rate > _GAS_EXCISE_MAX:
-        # The Walloon fixed card's electricity excise (see the module
-        # docstring): no gas excise is printed.
-        return ()
-    return excise_bands(rate, None)
-
-
-_CONTRIBUTION_RE = re.compile(r"(?:Energiebijdrage|Contribution énergétique) (\d+,\d+)")
-
-
-def _energy_contribution(text: str) -> float:
-    """0,10577 up to July 2026 on every card but the April GS1JVG one. The
-    law zeroed the levy from August and the cards dropped the row, so a
-    missing row is zero."""
-    match = _CONTRIBUTION_RE.search(text)
-    return 0.0 if match is None else to_float(match.group(1)) / 100.0
-
-
-_CONNECTION_FEE_RE = re.compile(r"Redevance de raccordement (\d+,\d+)")
-
-
-def _connection_fee(text: str) -> float:
-    """The Walloon connection fee as printed, which from September 2026 is
-    ten times the regulated one; see the module docstring. The August 2026
-    fixed card prints none: the law's fee is billed whatever a card prints,
-    so a missing row reads as zero."""
-    match = _CONNECTION_FEE_RE.search(text)
-    return 0.0 if match is None else to_float(match.group(1)) / 100.0
-
-
-# "<= 10 m3/h 2 3,56": the smallest caliber carries its footnote digit
-# inline, so the amount is the row's last figure. The first "m3/h" is taken
-# for good, as the excise's "12.000" is.
-_OSP_ROW_RE = re.compile(r"^(?:<=|Tussen|>)(?>[^\n]*?m3/h)[^\n]*?\s(\d+,\d+)\s*$", re.MULTILINE)
-
-
-def _osp(text: str) -> dict[str, float]:
-    start = text.find("openbaredienstverplichtingen")
-    if start < 0:
-        raise ExtractorError("EnergyVision: Brussels levy table not found")
-    amounts = [to_float(value) for value in _OSP_ROW_RE.findall(text[start:])]
-    return osp_table(amounts, supplier="EnergyVision")
 
 
 EXTRACTOR = SupplierExtractor(
