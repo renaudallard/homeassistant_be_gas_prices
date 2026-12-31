@@ -59,8 +59,9 @@ Module: `custom_components/be_gas_prices/providers/luminus.py`. Tests:
   into `card_vat_rate`, and the multiplier for the formulas. Mandatory.
 - Energy: "Énergie (c€/kWh) 7,00" under "Prix du jour", and "Redevance fixe
   (€/an) 50,00". The "Estimation annuelle" row below is a 12-month forecast
-  and is not read. A new customer who leaves pays at least six months of the
-  fee on a variable card and the first year on a fixed one
+  and is not read. Up to December 2026 a new customer who leaves pays at
+  least six months of the fee on a variable card and the first year on a
+  fixed one
   (`minimum_fee`, [the pricing
   model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - Formula, on the whitespace-collapsed text after "Index (HTVA)":
@@ -102,6 +103,23 @@ Module: `custom_components/be_gas_prices/providers/luminus.py`. Tests:
     dash there fails the parse), a dash in Flanders.
   - The heading names the regions the card covers; a card whose heading does
     not name the configured region is refused.
+
+## Card layout from January 2027
+
+- Two sheets: "ComfyFlex GazFiche produit • Pour les contrats conclus en
+  janvier 2027", which names the region ("Region : Wallonie"), and the price
+  sheet, "ComfyFlex GazFiche tarifaire : consommation • Janvier 2027 • Tarif :
+  variable", which gives the product and the month. All sixteen cards were in
+  the archive on 31 December 2026 and are read.
+- The price, fee, VAT note, index value and network rows are printed as
+  before. The formula of ComfyFlex and ComfyFlex+ leaves out the TTF 1-0-3
+  term: "0,1004 x TTF DAHW + 2,0204".
+- "Taxes et redevances" names no region. The excise row comes first and has
+  no unit ("Droit d'accise spécial (*)"); its footnote has, and both bands,
+  "0-12.000 kWh : 1,2073 c€/kWh, >= 12.001 kWh : 1,2974 c€/kWh". The region is
+  the product sheet's, and a card without it is refused.
+- The fee is billed by the day of the contract ("uniquement au prorata du
+  nombre de jours calendrier de fourniture effective"), with no minimum.
 
 ## Card layout until December 2025
 
@@ -231,6 +249,13 @@ September 2026 online cards, both regions:
 - The 2026 Flemish cards print no data management fee. Fluvius's 2026 gas
   databeheer is 18,92 EUR/year and Engie prints it; Luminus printed 18,56 in
   2025. `metering_per_year` is 0 on these cards.
+- The Flemish cards of January 2027 print Fluvius's proportional terms too
+  low: Antwerpen 2,11 / 0,80 / 0,49 c€/kWh for 2,218 / 0,908 / 0,598, Limburg
+  1,94 / 0,73 / 0,45 for 2,192 / 0,991 / 0,706. Fluvius's own sheets of 2027
+  give the higher T1 and T2, as Bolt's, EBEM's, EnergyVision's and Frank's
+  cards do. An area is short by the same amount on its three tiers, from 0,06
+  (Imewo) to 0,26 (Limburg); the fixed terms agree, and so did December's
+  rows. Billed as printed: 10 to 44 EUR a year low at 17 000 kWh.
 - The cards name the monthly index "TTF DAH M" in the formula and "TTF DAHW
   M" in the paragraph below it (BasicFlex: "TTF DAH RLP M" and "TTF DAHW RLP
   M"); the index PDF titles them TTFDAHM and TTFDAH RLP M.
@@ -246,14 +271,15 @@ September 2026 online cards, both regions:
   0,0075", which is the same 0,0075 EUR the per-kWh rate gives on 100 kWh.
 - pypdf prints the footnotes of page 1 before the title; the title regex is
   anchored on a line start and the "(" after "Gaz" so they cannot match.
-- The Walloon cards of January to July 2025 and of January 2026 add
-  the trucked-gas supplement CWaPE sets for RESA ("supplément pour gaz
-  porté", 0,0058066 EUR/kWh excluding VAT, 0,6155 c€/kWh with it) to RESA's
-  proportional terms: 4,86 / 2,93 / 2,67 in 2025 and 5,25 / 3,14 / 2,86 in
-  2026, where Eneco's cards print 4,25 / 2,31 from February 2025 (Engie's
-  from March) and Eneco's and TotalEnergies' 4,64 / 2,53 in January 2026
-  for T1 and T2. CWaPE's decision 1009 applies it only on an isolated
-  network fed by trucked gas. Billed as printed.
+- The Walloon cards of January to July 2025, of January 2026 and of January
+  2027 (5,80 / 3,44 / 3,13 where EnergyVision's print 5,18 / 2,82 / 2,52, as
+  CWaPE's grid has it for the first two) add the trucked-gas supplement CWaPE
+  sets for RESA ("supplément pour gaz porté", 0,0058066 EUR/kWh excluding VAT,
+  0,6155 c€/kWh with it) to RESA's proportional terms: 4,86 / 2,93 / 2,67 in
+  2025 and 5,25 / 3,14 / 2,86 in 2026, where Eneco's cards print 4,25 / 2,31
+  from February 2025 (Engie's from March) and Eneco's and TotalEnergies' 4,64
+  / 2,53 in January 2026 for T1 and T2. CWaPE's decision 1009 applies it only
+  on an isolated network fed by trucked gas. Billed as printed.
 
 ## Tests
 
@@ -271,6 +297,10 @@ September 2026 online cards, both regions:
   `test_flanders_table_has_every_fluvius_area_and_no_data_management`.
 - 2025 layout: `test_2025_card_serves_both_regions`,
   `test_2025_title_without_the_online_marker_is_the_same_product`.
+- Layout of January 2027: `test_the_january_2027_price_sheets_are_read`,
+  `test_the_january_2027_fixed_card_is_read`,
+  `test_the_january_2027_network_and_levies_are_read`,
+  `test_a_january_2027_card_of_another_product_or_region_is_refused`.
 - February 2026 indexed card without its tarif heading:
   `test_february_2026_card_without_the_tarif_heading_is_read`.
 - Fail loud: `test_forward_term_weighted_in_fails_loud`,

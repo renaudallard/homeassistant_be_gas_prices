@@ -79,6 +79,10 @@ _BASICFIX_2025 = (
 )
 _COMFYFLEX_W_OCTOBER = "current_ComfyFlex_Gaz_Wallonia_2026-10.pdf"
 _BASICFIX_V_OCTOBER = "current_BasicFix_Gaz_Flanders_2026-10.pdf"
+_COMFYFLEX_W_JANUARY = "current_ComfyFlex_Gaz_Wallonia_2027-01.pdf"
+_COMFYFLEX_V_JANUARY = "current_ComfyFlex_Gaz_Flanders_2027-01.pdf"
+_MAXXFLEX_W_JANUARY = "current_MaxxFlex_Gaz_Wallonia_2027-01.pdf"
+_BASICFIX_V_JANUARY = "current_BasicFix_Gaz_Flanders_2027-01.pdf"
 _ARCHIVE_AUGUST = "archive_ComfyFlex_Gaz_Wallonia_2026-08.pdf"
 _ARCHIVE_FEBRUARY = "archive_ComfyFlex_Gaz_Wallonia_2026-02.pdf"
 _ARCHIVE_PRODUCTS = "archive_products_Gas_Wallonia_2026-08.json"
@@ -235,6 +239,82 @@ def test_october_2026_titles_without_the_brand_are_read() -> None:
     assert snap.energy == FixedRates(price=approx(0.0870), yearly_fixed_fee=20.0)
     with pytest.raises(ExtractorError, match="card is for"):
         luminus.parse_snapshot("luminus_maxxfix", REGION_FLANDERS, _card(_BASICFIX_V_OCTOBER))
+
+
+@pytest.mark.parametrize(
+    ("contract", "region", "name", "price", "base", "index", "value"),
+    [
+        # "0,1004 x TTF DAHW + 2,0204" at "TTF DAHW = 63,233 EUR/MWh".
+        ("comfyflex", REGION_WALLONIA, _COMFYFLEX_W_JANUARY, 0.0887, 0.020204, "TTF DAHW", 63.233),
+        ("comfyflex", REGION_FLANDERS, _COMFYFLEX_V_JANUARY, 0.0864, 0.018004, "TTF DAHW", 63.233),
+        # "0,1001 x TTF DAH M + 1,5650" at "TTF DAH M = 88,933 EUR/MWh".
+        ("maxxflex", REGION_WALLONIA, _MAXXFLEX_W_JANUARY, 0.1110, 0.015650, "TTF DAH M", 88.933),
+    ],
+)
+def test_the_january_2027_price_sheets_are_read(
+    contract: str, region: str, name: str, price: float, base: float, index: str, value: float
+) -> None:
+    """From January 2027 a card is a product sheet and a price sheet, titled
+    "ComfyFlex GazFiche tarifaire : consommation • Janvier 2027 • Tarif :
+    variable", and only the first names the region."""
+    snap = luminus.parse_snapshot(f"luminus_{contract}", region, _card(name))
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    assert (energy.index, energy.price) == (index, pytest.approx(price))
+    assert energy.base == pytest.approx(base * 1.06)
+    assert energy.yearly_fixed_fee == 50.0
+    # Not the "Estimation annuelle" on the two lines below it.
+    assert energy.at(value) == pytest.approx(price, abs=_ROUNDING)
+    assert snap.publication_label == "2027-01"
+    assert snap.valid_until == date(2027, 1, 31)
+    # The fee is by the day: "uniquement au prorata du nombre de jours".
+    assert snap.minimum_fee is None
+
+
+def test_the_january_2027_fixed_card_is_read() -> None:
+    snap = luminus.parse_snapshot("luminus_basicfix", REGION_FLANDERS, _card(_BASICFIX_V_JANUARY))
+    assert snap.energy == FixedRates(price=approx(0.0756), yearly_fixed_fee=20.0)
+    assert snap.minimum_fee is None
+
+
+def test_the_january_2027_network_and_levies_are_read() -> None:
+    snap = luminus.parse_snapshot("luminus_comfyflex", REGION_WALLONIA, _card(_COMFYFLEX_W_JANUARY))
+    assert set(snap.dsos) == {DSO_ORES, DSO_RESA}
+    # "ORES (Namur) 4,66 33,97 2,38 152,71 1,76 968,00 0,1717".
+    ores = snap.dsos[DSO_ORES]
+    assert [ores.tiers[t].proportional for t in (TIER_T1, TIER_T2, TIER_T3)] == pytest.approx(
+        [0.0466, 0.0238, 0.0176]
+    )
+    assert [ores.tiers[t].fixed_per_year for t in (TIER_T1, TIER_T2, TIER_T3)] == pytest.approx(
+        [33.97, 152.71, 968.0]
+    )
+    assert ores.transport == pytest.approx(0.001717)
+    # "Droit d'accise special (*)" has no unit and stands first: "1,2073",
+    # "-", "0,0075".
+    assert snap.taxes.excise_bands == ((12000.0, approx(0.012073)), (None, approx(0.012974)))
+    assert snap.taxes.energy_contribution == 0.0
+    assert snap.taxes.connection_fee == pytest.approx(0.000075)
+    flemish = luminus.parse_snapshot(
+        "luminus_comfyflex", REGION_FLANDERS, _card(_COMFYFLEX_V_JANUARY)
+    )
+    assert set(flemish.dsos) == set(FLUVIUS_KEYS)
+    # "Fluvius Kempen 2,09 15,03 0,79 79,82 0,49 539,59 0,1717".
+    kempen = flemish.dsos[DSO_FLUVIUS_KEMPEN]
+    assert kempen.tiers[TIER_T1].proportional == pytest.approx(0.0209)
+    assert kempen.tiers[TIER_T3].fixed_per_year == pytest.approx(539.59)
+    assert flemish.taxes.connection_fee == 0.0
+
+
+def test_a_january_2027_card_of_another_product_or_region_is_refused() -> None:
+    text = _card(_COMFYFLEX_W_JANUARY)
+    with pytest.raises(ExtractorError, match="card is for 'ComfyFlex'"):
+        luminus.parse_snapshot("luminus_comfyflex_plus", REGION_WALLONIA, text)
+    with pytest.raises(ExtractorError, match="card is for WAL, not FL"):
+        luminus.parse_snapshot("luminus_comfyflex", REGION_FLANDERS, text)
+    for nameless in (text.replace("Region : Wallonie\n", ""), text.replace("Wallonie\n", "Est\n")):
+        assert nameless != text
+        with pytest.raises(ExtractorError, match="region of the card not found"):
+            luminus.parse_snapshot("luminus_comfyflex", REGION_WALLONIA, nameless)
 
 
 @pytest.mark.parametrize(

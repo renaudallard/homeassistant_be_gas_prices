@@ -50,7 +50,9 @@ moves when the card does, which makes it the probe.
 Since January 2026 each region has its own card, and the energy price differs
 between them. Until December 2025 one card served both: a DSO table with the
 Flemish data management fee as a last column and a tax block with one column
-of figures per region ("Taxes et redevances : FL WAL"). Both layouts are read.
+of figures per region ("Taxes et redevances : FL WAL"). From January 2027 a
+card is a product sheet and a price sheet ("Fiche tarifaire : consommation"),
+which names the region on the first alone. The three layouts are read.
 Every figure is 6% VAT inclusive; the formulas are printed excluding VAT and
 grossed up here by the card's own rate.
 
@@ -159,10 +161,15 @@ _REGION_TO_TAB: dict[str, str] = {
     REGION_FLANDERS: "Flanders",
     REGION_WALLONIA: "Wallonia",
 }
-# How the tax block heading names each region.
+# How the tax block heading names each region, and the product sheet of the
+# cards from January 2027.
 _REGION_TO_TAG: dict[str, str] = {
     REGION_FLANDERS: "FL",
     REGION_WALLONIA: "WAL",
+}
+_REGION_NAMES: dict[str, str] = {
+    "Flandre": "FL",
+    "Wallonie": "WAL",
 }
 
 
@@ -371,8 +378,14 @@ def parse_snapshot(
 # The title of the card, "Luminus ComfyFlex Gaz(septembre 2026)", and from
 # October 2026 without the brand, "ComfyFlex Gaz(octobre 2026)". The 2021
 # cards of the quarterly products name a quarter ("juillet-septembre 2021"),
-# which is no month and is refused.
-_TITLE_RE = re.compile(r"^(?:Luminus )?(\S.*?) Gaz\s*\(\s*(\S+)\s+(\d{4})\s*\)", re.MULTILINE)
+# which is no month and is refused. From January 2027 it heads the price
+# sheet, "ComfyFlex GazFiche tarifaire : consommation • Janvier 2027 • Tarif :
+# variable".
+_TITLE_RE = re.compile(
+    r"^(?:Luminus )?(\S.*?) Gaz\s*(?:\(|Fiche tarifaire : consommation •)"
+    r"\s*(\S+)\s+(\d{4})\s*[)•]",
+    re.MULTILINE,
+)
 
 
 def _title(text: str) -> tuple[str, date]:
@@ -495,20 +508,27 @@ def _dsos(text: str, region: str) -> dict[str, DsoOverlay]:
         columns,
         supplier="Luminus",
         after="Coûts de distribution",
-        before="Taxes et redevances :",
+        before="Taxes et redevances",
     )
     require_region(dsos, region, "Luminus")
     return dsos
 
 
 # "3 Taxes et redevances : WAL", then the row labels, then their figures one
-# a line in the same order: one run per region the heading names.
+# a line in the same order: one run per region the heading names. From January
+# 2027 it names none, and is told from the one of the price's make-up on the
+# product sheet by the row below it.
 _TAX_HEADING_RE = re.compile(
-    r"Taxes et redevances : ((?:FL|WAL)(?: (?:FL|WAL))*)\s*$", re.MULTILINE
+    r"Taxes et redevances(?: : ((?:FL|WAL)(?: (?:FL|WAL))*)\s*$| *\n(?=Droit d.accise))",
+    re.MULTILINE,
 )
+_SHEET_REGION_RE = re.compile(r"^R[ée]gion : (\S+) *$", re.MULTILINE)
+# The excise row states no unit from January 2027, where its footnote does.
+_TAX_LABEL_RE = re.compile(r".*\(c€/kWh\)|Droit d.accise spécial \(\*\)")
 _TAX_VALUE_RE = re.compile(r"-|\d+,\d+")
 # What follows the block's footnotes. The February 2026 indexed cards left
-# out the first heading and go straight on to the VAT note.
+# out the first heading and go straight on to the VAT note, and it is in small
+# letters from January 2027, with nothing like a figure's line below it.
 _TAX_BLOCK_ENDS = ("INFORMATION SUR VOTRE TARIF", "La TVA sur les prix indiqués")
 # The excise is one row in the table and both bands in its footnote: "0-12.000
 # kWh : 1,0929 c€/kWh, >= 12.001 kWh : 1,1830 c€/kWh".
@@ -523,7 +543,13 @@ def _tax_rows(text: str, region: str) -> dict[str, float | None]:
     heading = _TAX_HEADING_RE.search(text)
     if heading is None:
         raise ExtractorError("Luminus: tax block not found")
-    tags = heading.group(1).split()
+    if heading.group(1) is None:
+        named = _SHEET_REGION_RE.search(text)
+        if named is None or named.group(1) not in _REGION_NAMES:
+            raise ExtractorError("Luminus: the region of the card not found")
+        tags = [_REGION_NAMES[named.group(1)]]
+    else:
+        tags = heading.group(1).split()
     tag = _REGION_TO_TAG[region]
     if tag not in tags:
         raise ExtractorError(f"Luminus: card is for {' '.join(tags)}, not {tag}")
@@ -532,7 +558,7 @@ def _tax_rows(text: str, region: str) -> dict[str, float | None]:
         raise ExtractorError("Luminus: end of the tax block not found")
     end = min(ends)
     lines = [line.strip() for line in text[heading.end() : end].splitlines()]
-    labels = [line for line in lines if line.endswith("(c€/kWh)")]
+    labels = [line for line in lines if _TAX_LABEL_RE.fullmatch(line)]
     values = [line for line in lines if _TAX_VALUE_RE.fullmatch(line)]
     if not labels or len(values) != len(labels) * len(tags):
         raise ExtractorError(

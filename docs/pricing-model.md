@@ -243,8 +243,8 @@ early. `providers/_minimum_fee.py` reads the clause into
 | Owed at least | Counted from | Cards |
 | --- | --- | --- |
 | 6 months | the contract | Belvus since November 2026, Dots, Elegant Flex and ComfortFlex, Mega variable since April 2025, OCTA+ variable |
-| 6 months | the first day as a customer (`new_customer`) | Belvus before, the Energy Together brands, energie.be variable, Eneco variable, Frank HV, JN, Plus and, since September 2026, Korting (all up to December 2026), Luminus variable, Mega variable before, TotalEnergies variable |
-| 12 months | the first day as a customer (`new_customer`) | Bolt, energie.be, Eneco, Luminus and TotalEnergies fixed |
+| 6 months | the first day as a customer (`new_customer`) | Belvus before, the Energy Together brands, energie.be variable, Eneco variable, Frank HV, JN, Plus and, since September 2026, Korting (all up to December 2026), Luminus variable up to December 2026, Mega variable before, TotalEnergies variable |
+| 12 months | the first day as a customer (`new_customer`) | Bolt, energie.be, Eneco, Luminus (up to December 2026) and TotalEnergies fixed |
 | 12 months | the contract, another Elegant contract included (`on_change`) | Elegant Zeker Vast |
 | every contract year begun (`each_year`) | the contract, another product of the supplier included (`on_change`) | Mega and OCTA+ fixed |
 
