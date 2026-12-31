@@ -217,8 +217,9 @@ cards (`issues.sync_issues`).
    quoted on the card in hand with its signing and typed figures, the same
    way as every other row. A sweep that priced no other contract is not
    kept, so the next tick tries again.
-8. The Store is written. A write that fails, on a full disk say, is logged and
-   costs the tick nothing: the next one writes again.
+8. The Store is written. A write that fails, on a full disk or a storage
+   folder that cannot be made, is logged and costs the tick nothing: the next
+   one writes again.
 
 ## What is kept, and where
 

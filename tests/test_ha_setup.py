@@ -5230,12 +5230,20 @@ async def test_a_custom_entry_ignores_signing_figures_left_from_an_earlier_flow(
 
 
 @pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
-@pytest.mark.parametrize("error", [WriteError("No space left"), SerializationError("Bad data")])
+@pytest.mark.parametrize(
+    "error",
+    [
+        WriteError("No space left"),
+        SerializationError("Bad data"),
+        PermissionError(13, "Permission denied", ".storage"),
+    ],
+)
 async def test_a_store_that_cannot_be_written_keeps_the_prices(
     hass: HomeAssistant, fetch: AsyncMock, caplog: pytest.LogCaptureFixture, error: Exception
 ) -> None:
-    """Home Assistant raises it since 2027.1: the entry did not set up, and
-    an update made the prices unavailable. Every update writes again."""
+    """Home Assistant raises the first two since 2027.1, and the last for a
+    storage folder it cannot make: the entry did not set up, and an update
+    made the prices unavailable. Every update writes again."""
     with patch.object(Store, "async_save", AsyncMock(side_effect=error)) as save:
         entry = await _setup(hass)
         assert entry.state is ConfigEntryState.LOADED

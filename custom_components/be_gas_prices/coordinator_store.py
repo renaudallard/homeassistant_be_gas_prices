@@ -299,9 +299,11 @@ class _StoreMixin:
             payload["network_archive"] = network_archive.held_table()
         try:
             await self._store.async_save(payload)
-        except (SerializationError, WriteError) as err:
-            # Home Assistant logged this itself until 2027.1, which raises
-            # it: a full disk is no reason to lose the prices in memory.
+        except (OSError, SerializationError, WriteError) as err:
+            # Home Assistant logged the last two itself until 2027.1, which
+            # raises them, and has always raised a storage folder it cannot
+            # make as the plain OSError. A full disk is no reason to lose the
+            # prices in memory.
             _LOGGER.error(
                 "the card and the figures held could not be saved, and a restart "
                 "goes back to those saved last: %s",
