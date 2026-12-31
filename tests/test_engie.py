@@ -836,6 +836,27 @@ async def test_cards_before_a_new_name_are_asked_under_the_old_one() -> None:
     assert set(direct.dsos) == {DSO_SIBELGA}
 
 
+def test_a_card_of_early_2024_is_read_in_its_own_spelling() -> None:
+    """The cards of November 2023 to March 2024 print "Consommation> 12.000
+    kWh", and up to January "ZTP DAM" in the formula and its footnote. Every
+    one was refused, among them the signing cards of Brussels contracts of
+    three years."""
+    card = _card("G_DIRECT_R_GREY_C_I_36_B_F_202401.pdf")
+    assert "Consommation> 12.000 kWh" in card and "ZTPDAM" not in card
+    snap = engie.parse_snapshot("engie_direct_online", REGION_BRUSSELS, card)
+    assert snap.valid_until == date(2024, 1, 31)
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.index == "ZTPDAM"
+    assert energy.factor == pytest.approx(0.001 * 1.06)
+    assert energy.base == pytest.approx(0.014066 * 1.06)
+    assert energy.price == pytest.approx(0.05221)
+    assert energy.yearly_fixed_fee == pytest.approx(17.49)
+    assert not energy.settled
+    assert set(snap.dsos) == {DSO_SIBELGA}
+    assert [rate for _, rate in snap.taxes.excise_bands] == pytest.approx([0.0087238, 0.0095321])
+
+
 def test_an_old_name_is_held_to_its_product_and_its_months() -> None:
     card = _card(_BASIC_2504)
     with pytest.raises(ExtractorError, match="not Engie Direct Online"):

@@ -97,8 +97,9 @@ its own card's leg, save the figures the household typed: `bill_cost` and
 `energy_rate` list those months and the bill check leaves out the lines
 (`bill_cost.terms_not_held`). A card from before its supplier's current table layout
 is read for its energy leg with no DSO rows: a Flemish card from before the
-2025 Fluvius merger, an Eneco, Luminus or Mega Walloon card of 2023 (Eneco's of
-January 2024 too) and an EnergyVision card from before February 2026
+2025 Fluvius merger, an Eneco, Luminus or fixed Mega Walloon card of 2023
+(Eneco's of January 2024 too), an Engie Walloon card of November or December
+2023 other than Empty House's and an EnergyVision card from before February 2026
 (`_network.signing_dsos`), an OCTA+ card from before June 2026
 (`octaplus.parse_older`), and an Eneco Flex card from April 2022 to March
 2023, which indexed per quarter on TTFDAW-RLP. It prices a contract signed on it, and its own

@@ -402,7 +402,7 @@ _MONTHLY_RE = re.compile(
 _FEE_UNIT = "€/an"
 _PRICE_UNITS = ("c€/kWh", "€cent/kWh")
 _FORMULA_RE = re.compile(
-    r"Prélèvement\s*:\s*(\d+,\d+)\s*\+\s*\(\s*(\d+,\d+)\s*x\s*(ZTP101|ZTPDAM)\s*\(Heren\)"
+    r"Prélèvement\s*:\s*(\d+,\d+)\s*\+\s*\(\s*(\d+,\d+)\s*x\s*(ZTP101|ZTP ?DAM)\s*\(Heren\)"
 )
 # Since October 2025 the formula is followed by "Le résultat de ces formules
 # est un montant exprimé en c€/kWh.", printed once a card, whose unit ends 61
@@ -431,7 +431,9 @@ _RESULT_SINCE = date(2025, 10, 1)
 # the same.
 _INDEX_VALUE_RES = {
     "ZTP101": re.compile(r"ZTP101\s*\(Heren\)\s*du\s+mois\s*=\s*(\d+(?:[.,]\d+)?)\s*€/MWh"),
-    "ZTPDAM": re.compile(r"ZTPDAM\s*\(Heren\)\s*connue\s*\([^():]*:\s*(\d+(?:[.,]\d+)?)\s*€/MWh\)"),
+    "ZTPDAM": re.compile(
+        r"ZTP ?DAM\s*\(Heren\)\s*connue\s*\([^():]*:\s*(\d+(?:[.,]\d+)?)\s*€/MWh\)"
+    ),
 }
 # On the 375 archived rows of April 2024 to November 2026 the formula at that
 # value gives the printed price back within 0,012%, the rounding of a price
@@ -478,7 +480,7 @@ def _energy(
     if monthly is None or formula is None:
         raise ExtractorError("Engie: variable price block or formula not found")
     _require_units(monthly)
-    index = formula.group(3)
+    index = _index_name(formula)
     factor = to_float(formula.group(2)) / 100.0 * vat
     base = to_float(formula.group(1)) / 100.0 * vat
     price = to_float(monthly.group(3)) / 100.0
@@ -495,6 +497,11 @@ def _energy(
         # is over.
         settled=index == "ZTP101" and _priced_on_its_month(text, card_month),
     )
+
+
+def _index_name(formula: re.Match[str]) -> str:
+    """The index a formula names, "ZTP DAM" on the cards up to January 2024."""
+    return formula.group(3).replace(" ", "")
 
 
 def _require_units(block: re.Match[str]) -> None:
@@ -526,7 +533,7 @@ def _require_scale(
         raise ExtractorError(
             f"Engie: the card states its formula in {unit or 'no unit'}, expected {_RESULT_UNIT}"
         )
-    index = formula.group(3)
+    index = _index_name(formula)
     stated = _INDEX_VALUE_RES[index].search(text)
     if stated is None:
         raise ExtractorError(
@@ -578,7 +585,8 @@ def _dsos(text: str, region: str) -> dict[str, DsoOverlay]:
 
 
 _EXCISE_LOW_RE = re.compile(r"Consommation entre 0 & 12\.000 kWh\s+(\d+,\d+)")
-_EXCISE_HIGH_RE = re.compile(r"Consommation > 12\.000 kWh\s+(\d+,\d+)")
+# The cards of November 2023 to March 2024 print no space before the ">".
+_EXCISE_HIGH_RE = re.compile(r"Consommation ?> 12\.000 kWh\s+(\d+,\d+)")
 
 
 def _excise(text: str) -> tuple[tuple[float | None, float], ...]:

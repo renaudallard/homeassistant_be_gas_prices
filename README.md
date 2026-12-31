@@ -776,9 +776,10 @@ that is read from the supplier's own archive where it still holds it;
 otherwise each month is priced on its own card rather than the one
 signed for, unless you type the figures of your contract. An older card
 whose network table can no longer be read still gives the price and fee
-signed on it: a Flemish card from before the 2025 Fluvius merger, an Eneco
-or Luminus Walloon card of 2023 (Eneco's of January 2024 too), an Eneco
-Flex card from April 2022 to March 2023, an
+signed on it: a Flemish card from before the 2025 Fluvius merger, an Eneco,
+Luminus or fixed Mega Walloon card of 2023 (Eneco's of January 2024 too), an
+Engie Walloon card of November or December 2023 other than Empty House's, an
+Eneco Flex card from April 2022 to March 2023, an
 EnergyVision card from before February 2026, and an OCTA+ card from before
 June 2026. A card an installation has read is kept in its store, the last
 one it priced each month on included; an update reads it again where it is

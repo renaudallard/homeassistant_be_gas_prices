@@ -32,13 +32,20 @@ Tests: `tests/test_engie.py`, fixtures in `tests/fixtures/engie/`.
   with the same terms and answer 404 under the new names, and the other way
   round from December 2025. Both contracts carry `renamed`, the first month
   under the new family and the family before. BASIC's first card is January
-  2025's, for Flanders and Wallonia; DIRECT's are read from April 2024 on
-  (all 82 cards of the two, 31 December 2026).
-- The cards before April 2024 are refused, whatever the product: their
-  upper excise row has no space before its ">" ("Consommation> 12.000 kWh"),
-  and up to January 2024 a ZTPDAM formula names its index "ZTP DAM". Seen on
-  DIRECT's cards from November 2023 and on Flow, EASY and Empty House cards
-  of January and March 2024.
+  2025's, for Flanders and Wallonia; DIRECT's go back to 2022 at least. All
+  94 cards of the two from December 2023 on read (31 December 2026).
+- The cards of November 2023 to March 2024 have no space before the ">" of
+  the upper excise row ("Consommation> 12.000 kWh"), and up to January 2024
+  the ZTPDAM formula and its footnote name the index "ZTP DAM". Both are
+  read as the later spelling. Of the 60 cards of December 2023 to March 2024
+  only Empty House's of December and January are refused, six in all:
+  December's is still indexed by quarter, on TTF103, and January's keeps the
+  heading "Prix trimestriels" though it is indexed by month on ZTP DAM.
+  November's is refused as December's. The cards of October 2023 and before
+  are laid out otherwise and are refused (Wallonia, back to December 2022).
+- The other Walloon cards of November and December 2023 print another rate
+  for each ORES area, so they give the price and the fee alone, as the
+  Flemish ones before 2025 do.
 - Engie's prices page (`/fr/energie/electricite-gaz/prix-conditions/`)
   links every residential card through the endpoint, so it names every
   current code; the extractor builds the codes itself.
@@ -101,9 +108,9 @@ configured region's card is read.
   there: a card stating another unit is refused. It is the only statement of
   the formula's own unit, since a formula and its price restated together
   still agree, so a card for October 2025 on without it, or with it more
-  than a few lines below the formula, is refused too. The cards of April
-  2024 to September 2025 have no such sentence and state no unit near the
-  formula, and a card for those months is read without it.
+  than a few lines below the formula, is refused too. The cards up to
+  September 2025 have no such sentence and state no unit near the formula,
+  and are read without it.
   Every card, with the sentence or without, is also held to its printed
   price: the formula at the value the footnote names ("du mois = 61,7680
   €/MWh", "connue (Août 2026: 61,5370 €/MWh)", a decimal comma or dot) has
@@ -223,6 +230,7 @@ Billed as printed:
   it was read.
 - Flow's December 2024 card asked under `12` and its September 2025 card
   under `24`, the December card read in full.
+- Direct Online's January 2024 card for Brussels, with both older spellings.
 - Basic Online's April 2025 card and Direct Online's November 2025 one asked
   under the old names and read in full, both asked under the old name for
   November 2025 and the new one for December,
