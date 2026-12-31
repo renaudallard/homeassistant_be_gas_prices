@@ -5226,6 +5226,15 @@ async def test_a_custom_entry_ignores_signing_figures_left_from_an_earlier_flow(
     assert component is not None and float(component.state) == pytest.approx(0.075)
 
 
+async def _start_fix(flows: Any, issue_id: str) -> Any:
+    """Open a repair's fix flow, as its Fix button does. The oldest Home
+    Assistant supported reads the repair's id from ``data``, newer ones from
+    ``context``, and 2026.12 warns when it is missing there."""
+    return await flows.async_init(
+        DOMAIN, context={"issue_id": issue_id}, data={"issue_id": issue_id}
+    )
+
+
 @pytest.mark.freeze_time("2026-09-02 10:00:00+02:00")
 async def test_the_stale_card_repair_stays_until_a_fetch_works(
     hass: HomeAssistant, fetch: AsyncMock, freezer: FrozenDateTimeFactory
@@ -5244,7 +5253,7 @@ async def test_the_stale_card_repair_stays_until_a_fetch_works(
     flows = repairs_flow_manager(hass)
     assert flows is not None
     # The fetch still fails: the flow aborts and the card stays.
-    result = await flows.async_init(DOMAIN, data={"issue_id": issue_id})
+    result = await _start_fix(flows, issue_id)
     result = await flows.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "still_stale"
@@ -5252,7 +5261,7 @@ async def test_the_stale_card_repair_stays_until_a_fetch_works(
     # It works again: the flow ends and the card goes.
     fetch.side_effect = None
     fetch.return_value = card
-    result = await flows.async_init(DOMAIN, data={"issue_id": issue_id})
+    result = await _start_fix(flows, issue_id)
     result = await flows.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert issues.async_get_issue(DOMAIN, issue_id) is None
@@ -5273,7 +5282,7 @@ async def test_the_stale_card_repair_says_when_the_supplier_is_late(
     flows = repairs_flow_manager(hass)
     assert flows is not None
     fetched = fetch.await_count
-    result = await flows.async_init(DOMAIN, data={"issue_id": issue_id})
+    result = await _start_fix(flows, issue_id)
     result = await flows.async_configure(result["flow_id"], {})
     assert fetch.await_count == fetched + 1
     assert entry.runtime_data.last_error == ""
@@ -5323,7 +5332,7 @@ async def test_the_stale_card_and_its_fix_flow_quote_the_error_escaped(
     flows = repairs_flow_manager(hass)
     assert flows is not None
     fetch.side_effect = ExtractorError(STATUS)
-    result = await flows.async_init(DOMAIN, data={"issue_id": issue_id})
+    result = await _start_fix(flows, issue_id)
     result = await flows.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "still_stale"
