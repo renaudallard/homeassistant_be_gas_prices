@@ -134,6 +134,9 @@ class _ContractDef:
     # code each region's cards carried before it. The endpoint files a card
     # under the code of its own month only.
     renumbered: tuple[date, dict[str, str]] | None = None
+    # A product Engie renamed: the first month under the family above, and
+    # the family its cards carried before it, in their code and heading.
+    renamed: tuple[date, str] | None = None
 
 
 # Every residential gas product on Engie's conditions page. Dynamic has no gas
@@ -174,6 +177,7 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
         "DIRECT_ONLINE",
         "I",
         {"V": "12", "W": "12", "B": "36"},
+        renamed=(date(2025, 12, 1), "DIRECT"),
     ),
     _ContractDef(
         "engie_basic_online",
@@ -182,6 +186,7 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
         "BASIC_ONLINE",
         "I",
         {"V": "24", "W": "24"},
+        renamed=(date(2025, 12, 1), "BASIC"),
     ),
     _ContractDef(
         "engie_empower_fixed",
@@ -215,14 +220,22 @@ _CONTRACTS_BY_ID = {c.contract_id: c for c in _CONTRACTS}
 _CODE_TO_REGION = {code: region for region, code in _REGION_TO_CODE.items()}
 
 
+def _family(contract: _ContractDef, month: date) -> str:
+    """The family ``contract``'s card for ``month`` is filed under."""
+    if contract.renamed is not None and month < contract.renamed[0]:
+        return contract.renamed[1]
+    return contract.family
+
+
 def _document_url(contract: _ContractDef, region_code: str, month: date, month_offset: int) -> str:
     """The address of ``contract``'s card for ``month``, ``month_offset``
     months before the month the endpoint is in. The month picks the code,
-    since a renumbered term moves it."""
+    since a new name or a renumbered term moves it."""
     months = contract.months_per_region[region_code]
     if contract.renumbered is not None and month < contract.renumbered[0]:
         months = contract.renumbered[1][region_code]
-    code = f"G_{contract.family}_R_GREY_C_{contract.rate}_{months}_{region_code}_F"
+    family = _family(contract, month)
+    code = f"G_{family}_R_GREY_C_{contract.rate}_{months}_{region_code}_F"
     return f"{_API_URL}?document={code}&monthOffset={month_offset}&segment=R&language=F"
 
 
@@ -237,8 +250,8 @@ async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -
     """The configured region's current card for ``contract_id``."""
     contract = require_contract(_CONTRACTS_BY_ID, contract_id, "Engie")
     # Home Assistant's date, as in fetch_for_month: the card archive replays a
-    # card with the clock on the day it was read, so a card read before a term
-    # was renumbered is asked under its old code again.
+    # card with the clock on the day it was read, so a card read before its
+    # code changed is asked under the old one again.
     code = _region_code(contract, region)
     url = _document_url(contract, code, dt_util.now().date(), 0)
     return await _read(session, contract_id, region, url)
@@ -283,8 +296,8 @@ def parse_snapshot(
 ) -> SupplierSnapshot:
     """Parse one regional card's text as pypdf extracts it."""
     contract = require_contract(_CONTRACTS_BY_ID, contract_id, "Engie")
-    _check_card(text, contract, _region_code(contract, region))
     card_month = _card_month(text)
+    _check_card(text, contract, _region_code(contract, region), card_month)
     vat_rate = _vat_rate(text)
     energy = _energy(text, contract, 1.0 + vat_rate, card_month)
     dsos = signing_dsos(lambda: _dsos(text, region), card_month, FLUVIUS_MERGED)
@@ -314,7 +327,9 @@ _PRODUCT_NAMES = {
     "EASY": "easy",
     "FLOW": "flow",
     "DIRECT_ONLINE": "direct online",
+    "DIRECT": "direct",
     "BASIC_ONLINE": "basic online",
+    "BASIC": "basic",
     "EMPOWER": "empower",
     "EMPTYHOUSE": "tarif batiment vide",
 }
@@ -326,13 +341,13 @@ _REGION_LINES = {
 }
 
 
-def _check_card(text: str, contract: _ContractDef, region_code: str) -> None:
+def _check_card(text: str, contract: _ContractDef, region_code: str, card_month: date) -> None:
     """Refuse a card of another product, rate or region than ``contract``'s
-    in ``region_code``."""
+    in ``region_code``, under the name it was sold by in ``card_month``."""
     first = next((line for line in text.splitlines() if line.strip()), "")
     heading = fold_accents(first).strip()
     rates = [rate for rate, word in _RATE_WORDS.items() if re.search(rf"\b{word}\b", heading)]
-    if not heading.startswith(_PRODUCT_NAMES[contract.family]) or rates not in (
+    if not heading.startswith(_PRODUCT_NAMES[_family(contract, card_month)]) or rates not in (
         [],
         [contract.rate],
     ):

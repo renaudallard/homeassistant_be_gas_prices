@@ -778,6 +778,74 @@ async def test_flow_cards_of_2024_are_asked_under_the_shorter_term() -> None:
     assert set(december.dsos) == {DSO_ORES, DSO_RESA}
 
 
+_BASIC_2504 = "G_BASIC_R_GREY_C_I_24_W_F_202504.pdf"
+_DIRECT_2511 = "G_DIRECT_R_GREY_C_I_36_B_F_202511.pdf"
+
+
+async def test_cards_before_a_new_name_are_asked_under_the_old_one() -> None:
+    """Direct Online and Basic Online were DIRECT and BASIC up to November
+    2025. Engie answers 404 for those months under the new names, so a
+    contract signed then was not billed on its signing card."""
+    served = {
+        "G_BASIC_R_GREY_C_I_24_W_F&monthOffset=20": _card(_BASIC_2504),
+        "G_DIRECT_R_GREY_C_I_36_B_F&monthOffset=13": _card(_DIRECT_2511),
+    }
+    asked: list[str] = []
+
+    async def _fake_pdf(session: object, url: str, **kwargs: object) -> str:
+        key = url.split("document=")[1].split("&segment=")[0]
+        asked.append(key)
+        if key in served:
+            return served[key]
+        raise ExtractorError(f"HTTP 404 fetching {url}")
+
+    with (
+        freeze_time(datetime(2026, 12, 31, 11)),
+        patch.object(engie, "fetch_pdf_text", _fake_pdf),
+    ):
+        cards = [
+            await engie.fetch_for_month(AsyncMock(), contract, region, month)
+            for contract, region, month in (
+                ("engie_basic_online", REGION_WALLONIA, date(2025, 4, 1)),
+                ("engie_direct_online", REGION_BRUSSELS, date(2025, 11, 1)),
+                ("engie_basic_online", REGION_WALLONIA, date(2025, 11, 1)),
+                ("engie_basic_online", REGION_WALLONIA, date(2025, 12, 1)),
+                ("engie_direct_online", REGION_BRUSSELS, date(2025, 12, 1)),
+            )
+        ]
+    assert asked == [
+        "G_BASIC_R_GREY_C_I_24_W_F&monthOffset=20",
+        "G_DIRECT_R_GREY_C_I_36_B_F&monthOffset=13",
+        "G_BASIC_R_GREY_C_I_24_W_F&monthOffset=13",
+        "G_BASIC_ONLINE_R_GREY_C_I_24_W_F&monthOffset=12",
+        "G_DIRECT_ONLINE_R_GREY_C_I_36_B_F&monthOffset=12",
+    ]
+    basic, direct, *not_served = cards
+    assert not_served == [None, None, None]
+    assert basic is not None and basic.publication_label == "2025-04"
+    assert direct is not None and direct.publication_label == "2025-11"
+    for snap, base, price, fee in ((basic, 0.4240, 4.824, 20.0), (direct, 0.6980, 4.076, 30.0)):
+        energy = snap.energy
+        assert isinstance(energy, IndexedRates)
+        assert energy.index == "ZTPDAM"
+        assert energy.factor == pytest.approx(0.001 * 1.06)
+        assert energy.base == pytest.approx(base / 100 * 1.06)
+        assert energy.price == pytest.approx(price / 100)
+        assert energy.yearly_fixed_fee == pytest.approx(fee)
+    assert set(basic.dsos) == {DSO_ORES, DSO_RESA}
+    assert set(direct.dsos) == {DSO_SIBELGA}
+
+
+def test_an_old_name_is_held_to_its_product_and_its_months() -> None:
+    card = _card(_BASIC_2504)
+    with pytest.raises(ExtractorError, match="not Engie Direct Online"):
+        engie.parse_snapshot("engie_direct_online", REGION_WALLONIA, card)
+    later = card.replace("conclus en Avril 2025", "conclus en Décembre 2025")
+    assert later != card
+    with pytest.raises(ExtractorError, match="not Engie Basic Online"):
+        engie.parse_snapshot("engie_basic_online", REGION_WALLONIA, later)
+
+
 @pytest.mark.parametrize("page", ["", "<html>Checking your browser</html>", None])
 def test_an_index_page_without_its_unit_heading_is_refused(page: str | None) -> None:
     """A page that is not the table's, or the heading reworded."""

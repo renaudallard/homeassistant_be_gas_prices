@@ -27,9 +27,18 @@ Tests: `tests/test_engie.py`, fixtures in `tests/fixtures/engie/`.
   Brussels) and answer 404 under `24` (`48`); from January to September
   2025 both codes serve the same card, so Flow carries `renumbered` too,
   from January 2025.
-- The cards before April 2024 print the excise in rows the reader does
-  not find and are refused, whatever the product (Flow and EASY Variable
-  in Wallonia, March 2024).
+- Direct Online and Basic Online were sold as DIRECT and BASIC up to
+  November 2025: their cards are filed under `G_DIRECT_` and `G_BASIC_`
+  with the same terms and answer 404 under the new names, and the other way
+  round from December 2025. Both contracts carry `renamed`, the first month
+  under the new family and the family before. BASIC's first card is January
+  2025's, for Flanders and Wallonia; DIRECT's are read from April 2024 on
+  (all 82 cards of the two, 31 December 2026).
+- The cards before April 2024 are refused, whatever the product: their
+  upper excise row has no space before its ">" ("Consommation> 12.000 kWh"),
+  and up to January 2024 a ZTPDAM formula names its index "ZTP DAM". Seen on
+  DIRECT's cards from November 2023 and on Flow, EASY and Empty House cards
+  of January and March 2024.
 - Engie's prices page (`/fr/energie/electricite-gaz/prix-conditions/`)
   links every residential card through the endpoint, so it names every
   current code; the extractor builds the codes itself.
@@ -60,10 +69,12 @@ configured region's card is read.
 
 - The card is held to its contract first: its first line opens on the
   product ("Flow (Type : Variable)", "EASY Fixe 1 an", "Tarif bâtiment
-  vide"), with the rate when it prints one, and it names one region ("Pour
-  les particuliers en Région Wallonne"). A card of another product, rate or
-  region is refused: the cards before 2025 print no DSO row the merged
-  Fluvius areas can take, and would parse clean as an energy leg.
+  vide"; "DIRECT Variable 1 an" and "BASIC Variable 2 ans" on the cards
+  before the two became Online), with the rate when it prints one, and it
+  names one region ("Pour les particuliers en Région Wallonne"). A card of
+  another product, rate or region is refused: the cards before 2025 print no
+  DSO row the merged Fluvius areas can take, and would parse clean as an
+  energy leg.
 
 - Card month: "contrats conclus en Septembre 2026".
 - VAT: "Prix, 6 % de tva comprise" gives `card_vat_rate`. Every figure is
@@ -212,3 +223,8 @@ Billed as printed:
   it was read.
 - Flow's December 2024 card asked under `12` and its September 2025 card
   under `24`, the December card read in full.
+- Basic Online's April 2025 card and Direct Online's November 2025 one asked
+  under the old names and read in full, both asked under the old name for
+  November 2025 and the new one for December,
+  and a card under an old name refused as the other product's and for a
+  month after the change.
