@@ -961,22 +961,26 @@ sensor are redacted, so the file can be attached to an issue as it is.
   (2,12 c EUR/kWh against 2,27489); Bolt prints ORES's terms 0,091 c
   EUR/kWh low (4,198 and 2,115), RESA's mid tier as 2,259 for 2,529, and
   the Brussels levy of a small meter above 5 000 kWh as 12,54 EUR a year
-  for 12,59, and its January 2027 cards RESA's 2026 terms. Ecofix prints the same ORES terms and RESA mid tier, ORES's
+  for 12,59. Ecofix prints the same ORES terms and RESA mid tier, ORES's
   T3 term as 1,548 for 1,639, and gives RESA ORES's mid-tier fixed term
   (140,93 for 122,05). The daily live check reports each of these as a
   notice while the card prints that figure, and as a failure if it prints
   another; the transport at two decimals it cannot tell from Fluxys's.
+  On the cards of January 2027 Luminus prints Fluvius's proportional terms
+  0,06 to 0,26 c EUR/kWh under Fluvius's own sheets, EnergyVision the
+  transport as 0,148 for 0,172, and Bolt RESA's and Sibelga's 2026 terms and,
+  on Variable Online's Flemish card, 2026's transport: the live check reports
+  those as failures once most other cards agree on the right figure.
   Past cards bill their months the same way,
   and their errors are in the provider notes: Trevion's January 2026 card
   prints the 2025 Fluvius table, Engie's prints RESA's mid tier as 2,259,
   and RESA rows of Luminus, Engie, Eneco, Mega and TotalEnergies in 2025 and
   January 2026, of EnergyVision in February, May and June 2026, and of
-  Luminus in January 2027, add
-  the supplement CWaPE sets only for networks fed by trucked gas, 0,6155
-  c EUR/kWh. A distribution tier that is not cheaper per kWh than the one
-  below it is a figure in the wrong cell and is dropped with those above it
-  instead, so a household on them gets a pricing error rather than a wrong
-  bill.
+  Luminus in January 2027, add the supplement CWaPE sets only for networks
+  fed by trucked gas, 0,6155 c EUR/kWh. A distribution tier that is not
+  cheaper per kWh than the one below it is a figure in the wrong cell and is
+  dropped with those above it instead, so a household on them gets a pricing
+  error rather than a wrong bill.
 
 ## Development
 
