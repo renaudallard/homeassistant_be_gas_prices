@@ -98,10 +98,11 @@ def meter_kind(unit: str | None) -> MeterKind | None:
 async def discover_energy_gas_meter(hass: HomeAssistant) -> tuple[str | None, int | None]:
     """The first gas source of the Energy dashboard, and how many it lists.
 
-    (None, 0) when none is configured or the energy component is not
-    available, (None, None) while the energy manager is still loading and
-    the count is not known. One meter is billed; the count lets the caller
-    say that the others are ignored.
+    (None, 0) when none is configured, the energy component is not
+    available or its settings hold no list of sources, (None, None) while
+    the energy manager is still loading and the count is not known.
+    One meter is billed; the count lets the caller say that the others are
+    ignored.
     """
     load = hass.data.get(_ENERGY_MANAGER_LOAD)
     if load is None:
@@ -117,11 +118,23 @@ async def discover_energy_gas_meter(hass: HomeAssistant) -> tuple[str | None, in
     data = getattr(manager, "data", None)
     if not data:
         return None, 0
+    # From Home Assistant 2027.1 the list has another name, and each source
+    # says what it counts beside its type, which any meter shares.
+    sources = data.get("sources", data.get("energy_sources"))
+    if not isinstance(sources, list):
+        _LOGGER.warning(
+            "the Energy dashboard's settings could not be read, so its gas meter is "
+            "not used: choose the gas meter in the entry's settings"
+        )
+        return None, 0
     stats = [
         str(source["stat_energy_from"])
-        for source in data.get("energy_sources") or []
+        for source in sources
         if isinstance(source, dict)
-        and source.get("type") == "gas"
+        and (
+            source.get("type") == "gas"
+            or (source.get("resource") == "gas" and source.get("type") == "meter")
+        )
         and source.get("stat_energy_from")
     ]
     if not stats:

@@ -347,6 +347,14 @@ consumption and both projections stay `unknown` until the meter has about a
 year of history. The rolling year cost prices the yearly consumption
 entered at setup until then, with or without a meter.
 
+From Home Assistant 2027.1 a card under **Settings, System, Repairs** asks of
+a gas meter on the Energy dashboard counted in an energy unit, such as kWh,
+whether it is a heat source. When you left the gas meter empty in this
+integration's settings, answer that it is gas and keep it: a meter moved to
+heat is no longer found here, and the running costs report `unknown`, or
+those of another gas meter on the dashboard. Choosing your meter in the
+settings brings them back.
+
 A meter that went quiet for a few days (Home Assistant stopped, the reader
 offline) has no statistics for them, and the recorder puts their gas on the
 first day it reads again. For a `total_increasing` meter the rolling year

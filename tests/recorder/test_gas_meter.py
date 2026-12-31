@@ -501,6 +501,105 @@ async def test_a_unit_nothing_converts_is_refused(recorder_mock: Any, hass: Home
         await gas_meter.statistic_kind(hass, METER)
 
 
+def _source(kind: str, statistic: str) -> dict[str, Any]:
+    """A source of the Energy dashboard as Home Assistant stored it before
+    2027.1."""
+    return {
+        "type": kind,
+        "stat_energy_from": statistic,
+        "stat_cost": None,
+        "entity_energy_price": None,
+        "number_energy_price": None,
+    }
+
+
+@pytest.mark.parametrize(
+    ("sources", "found"),
+    [
+        ([_source("gas", METER)], (METER, 1)),
+        ([_source("water", "sensor.water"), _source("gas", METER)], (METER, 1)),
+        (
+            [
+                _source("gas", METER),
+                _source("water", "sensor.water"),
+                _source("gas", "sensor.other_gas_meter"),
+            ],
+            (METER, 2),
+        ),
+        ([_source("water", "sensor.water")], (None, 0)),
+        ([], (None, 0)),
+        (None, (None, 0)),
+    ],
+)
+async def test_the_stored_dashboard_names_the_gas_meter(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    caplog: pytest.LogCaptureFixture,
+    sources: list[dict[str, Any]] | None,
+    found: tuple[str | None, int],
+) -> None:
+    """The settings a user has on disk, loaded and migrated by the Home
+    Assistant the test runs on: 2027.1 moves them to another form. With no
+    settings the dashboard was never set up. No case is worth a warning."""
+    if sources is not None:
+        hass_storage["energy"] = {
+            "version": 1,
+            "minor_version": 2,
+            "key": "energy",
+            "data": {
+                "energy_sources": sources,
+                "device_consumption": [],
+                "device_consumption_water": [],
+            },
+        }
+    assert await gas_meter.discover_energy_gas_meter(hass) == found
+    assert not [record for record in caplog.records if record.name == gas_meter.__name__]
+
+
+def _loaded_with(prefs: Any) -> Any:
+    """The energy manager loading ``prefs`` as its settings."""
+
+    async def initialize(self: EnergyManager) -> None:
+        self.data = prefs
+
+    return patch.object(EnergyManager, "async_initialize", initialize)
+
+
+async def test_only_a_gas_source_is_the_gas_meter_since_2027_1(hass: HomeAssistant) -> None:
+    """Every meter has the same type there, so what it counts decides."""
+    prefs = {
+        "sources": [
+            {"resource": "electricity", "type": "meter", "stat_energy_from": "sensor.grid"},
+            {"resource": "electricity", "type": "production", "stat_energy_from": "sensor.pv"},
+            {"resource": "water", "type": "meter", "stat_energy_from": "sensor.water"},
+            {"resource": "heat", "type": "meter", "stat_energy_from": "sensor.heat"},
+            {"resource": "gas", "type": "meter", "stat_energy_from": METER},
+        ],
+        "devices": [],
+        "fixed_costs": [],
+    }
+    with _loaded_with(prefs):
+        assert await gas_meter.discover_energy_gas_meter(hass) == (METER, 1)
+
+
+async def test_a_dashboard_without_sources_is_no_fault_since_2027_1(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    with _loaded_with({"sources": [], "devices": [], "fixed_costs": []}):
+        assert await gas_meter.discover_energy_gas_meter(hass) == (None, 0)
+    assert not [record for record in caplog.records if record.name == gas_meter.__name__]
+
+
+@pytest.mark.parametrize("prefs", [{"meters": []}, {"sources": None}, {"sources": {"a": {}}}])
+async def test_dashboard_settings_in_an_unknown_form_are_reported(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture, prefs: dict[str, Any]
+) -> None:
+    """They read as a dashboard without a gas meter, and nothing said why."""
+    with _loaded_with(prefs):
+        assert await gas_meter.discover_energy_gas_meter(hass) == (None, 0)
+    assert "choose the gas meter in the entry's settings" in caplog.text
+
+
 async def test_a_slow_energy_manager_is_left_to_finish(hass: HomeAssistant) -> None:
     """A tick that stops waiting for the energy manager's first load does
     not cancel it: the load completes and the next tick finds the meter."""
