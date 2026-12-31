@@ -211,6 +211,19 @@ _INDEX_LAG_BY_SUPPLIER = {"totalenergies": 2}
 # indexation PDF gives TTFDAW-RLP from January 2023, and fetch_index leaves
 # its months out when it fails, rather than the current PDF's.
 _INDEX_FIRST_MONTHS: dict[str, dict[str, str]] = {"eneco": {"TTFDAW-RLP": "2023-01"}}
+# The series no card names any more while contracts signed on the cards before
+# are still billed on them, by supplier, each with its period: held to a recent
+# value as if a card did. Eneco's Flex cards name TTFDAW-RLP-M from April 2023,
+# Luminus's BasicFlex ones TTF DAH M from November 2026, and from January 2027
+# OCTA+'s name ZTP M, and Frank's and EnergyVision's "M ZTP rek gem EOD EEX".
+# OCTA+'s Eco Flux card of June 2026 alone named TTF RLP M.
+_INDEX_STILL_BILLED: dict[str, set[tuple[str, str]]] = {
+    "eneco": {("TTFDAW-RLP", "quarter")},
+    "energyvision": {("ZTP-RLP-M", "month")},
+    "frank": {("M ZTP RLP0N EOD EEX", "month")},
+    "luminus": {("TTF DAH RLP M", "month")},
+    "octaplus": {("ZTP RLP M", "month"), ("TTF RLP M", "month")},
+}
 # Index publications behind even that, already looked at, by supplier and
 # index: the day the allowance lapses and why. Nothing here can make the
 # supplier publish, so until then the row is a notice; a publication still
@@ -504,8 +517,9 @@ def _index_checks(
 ) -> Iterator[Check]:
     """The index publication against the cards priced on it.
 
-    Only the indices a card names are held to a recent value and to one for
-    every month since their first: a publication also lists indices no
+    Only the indices a card names, or that older contracts are still billed
+    on (:data:`_INDEX_STILL_BILLED`), are held to a recent value and to one
+    for every month since their first: a publication also lists indices no
     product uses any more, and their last value can be years old without
     anything being wrong. A month without a value in the middle of a series
     is priced on an earlier month's, as one not published yet is: Trevion's
@@ -530,6 +544,7 @@ def _index_checks(
             for card in cards
             if isinstance(card.snapshot.energy, IndexedRates)
         }
+        | _INDEX_STILL_BILLED.get(ex.id, set())
     )
     for index, period in named:
         label = f"{ex.id}: index {index}"
@@ -541,7 +556,7 @@ def _index_checks(
             yield Check(
                 label,
                 "fail",
-                f"the cards are priced on {index}, which the publication does not list",
+                f"contracts are priced on {index}, which the publication does not list",
             )
             continue
         newest = max(series)

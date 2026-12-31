@@ -1381,7 +1381,7 @@ async def test_the_index_publication_must_list_what_the_cards_are_priced_on() ->
     assert (await index_checks())["acme: index ZTP M"][0] == "fail"
     assert (await index_checks())["acme: index ZTP M"] == (
         "fail",
-        "the cards are priced on ZTP M, which the publication does not list",
+        "contracts are priced on ZTP M, which the publication does not list",
     )
     assert (await index_checks())["acme: index publication"] == (
         "fail",
@@ -1447,13 +1447,37 @@ def test_eneco_s_older_months_must_still_be_published() -> None:
     extractor = _extractor("eneco")
     card = lc.Card(extractor, "x_var", "flanders", _snapshot("eneco", energy=_indexed("M")))
     today = date(2026, 10, 5)
-    full = {"M": {"2026-09": 30.0}, "TTFDAW-RLP": {"2023-01": 55.18, "2026-09": 32.37}}
-    short = {"M": {"2026-09": 30.0}, "TTFDAW-RLP": {"2024-01": 30.0, "2026-09": 32.37}}
+    months = [f"{year}-{n:02d}" for year in range(2023, 2027) for n in range(1, 13)][:45]
+    full = {"M": {"2026-09": 30.0}, "TTFDAW-RLP": dict.fromkeys(months, 32.37)}
+    short = {"M": {"2026-09": 30.0}, "TTFDAW-RLP": dict.fromkeys(months[12:], 32.37)}
     assert all(c.status == "ok" for c in lc._index_checks(extractor, full, [card], today))
     failed = [c for c in lc._index_checks(extractor, short, [card], today) if c.status == "fail"]
     assert [(c.label, c.detail) for c in failed] == [
         ("eneco: index TTFDAW-RLP since 2023-01", "the publication starts at 2024-01")
     ]
+
+
+@pytest.mark.parametrize(
+    ("supplier", "index"),
+    sorted((s, index) for s, still in lc._INDEX_STILL_BILLED.items() for index, _period in still),
+)
+def test_an_index_only_older_contracts_are_billed_on_is_still_watched(
+    supplier: str, index: str
+) -> None:
+    """No card of OCTA+'s names ZTP RLP M from January 2027, and every
+    contract signed before is billed on it: its series could end, or leave
+    the publication, with nothing said."""
+    extractor = _extractor(supplier)
+    card = lc.Card(extractor, "x_var", "flanders", _snapshot(supplier, energy=_indexed("NEW")))
+
+    def row(series: dict[str, float]) -> str:
+        table = {"NEW": {"2027-02": 60.0}, index: series}
+        checks = lc._index_checks(extractor, table, [card], date(2027, 3, 20))
+        return {c.label: c.status for c in checks}[f"{supplier}: index {index}"]
+
+    assert row({"2027-02": 60.0}) == "ok"
+    assert row({"2026-11": 60.0}) == "fail"
+    assert row({}) == "fail"
 
 
 def test_a_month_missing_inside_an_index_fails() -> None:

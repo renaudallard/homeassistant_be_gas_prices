@@ -258,7 +258,8 @@ integration uses and checks:
   takes up to 1 000 000, gets a pricing error on a card without it. The T3
   terms a card does print are billed off it and compared across the fleet
   with the others, below;
-- every `fetch_index` reads, lists each index its cards are priced on, and
+- every `fetch_index` reads, lists each index its cards are priced on, or
+  only contracts signed on earlier cards are (`_INDEX_STILL_BILLED`), and
   has a recent value for it: the month before, or two months back in the
   first ten days of a month (TotalEnergies' history always two). A
   quarterly index is filed under each month of its quarter and published
