@@ -31,11 +31,11 @@ URL, overwritten in place every month:
     https://files.octaplus.be/tariffs/G_OCTA_<SLUG>_RE_<VL|WL>_FR.pdf
 
 Residential gas is sold in Flanders and Wallonia only: the Brussels cards the
-tariff page links are professional ones. Since October 2026 the slugs are
-BASICONLINE, BOOSTFLEX, ECOBOOSTFLEX, SMARTVARIABLE, BOOSTFIX and
-ECOBOOSTFIX. Flux, Eco Flux, Fixed and Eco Fixed were withdrawn that month,
-and their past cards are still read from the archive for the households
-still under contract on them.
+tariff page links are professional ones. Since January 2027 the slugs are
+BASICONLINE, BOOSTFLEX, BOOSTFLEXPLUS, SMARTVARIABLE, BOOSTFIX and
+BOOSTFIXPLUS. Eco Boost Flex and Eco Boost Fix were withdrawn that month, and
+Flux, Eco Flux, Fixed and Eco Fixed in October 2026; their past cards are
+still read from the archive for the households still under contract on them.
 The tariff page links every product's cards, which is what discover reads
 for the live check.
 
@@ -44,15 +44,18 @@ tables; the Walloon one adds the connection fee column. Every figure is VAT
 inclusive ("TVAC"), but no card states the rate, so the formulas are grossed
 up by the statutory residential rate.
 
-Every variable product indexes on "ZTP RLP M", the RLP-weighted mean
-of the ZTP day-ahead quotes of the delivery month, known only once the month
-is over. The card prints the formula excluding VAT, in EUR/MWh until October
-2026 and in c€/kWh since, and a price that
-is not the formula at the last known value but a twelve-month estimate at the
-forward "V-test" value OCTA+ publishes at octaplus.be/prixattendus. That
-estimate is the only price the card prints, so it is the one the snapshot
-carries. The realised monthly values are published at octaplus.be/prixgaz,
-which is what :func:`fetch_index` reads.
+Every variable product indexes on a mean of the ZTP day-ahead quotes of the
+delivery month, known only once the month is over: "ZTP RLP M", weighted by
+the RLP, up to the December 2026 cards, and "ZTP M", the plain mean of the
+EGSI day-ahead and weekend quotes, on those from January 2027. The card
+prints the formula excluding VAT, in EUR/MWh until October 2026 and in c€/kWh
+since, and a price that is not the formula at the last known value but a
+twelve-month estimate at the forward "V-test" value OCTA+ publishes at
+octaplus.be/prixattendus. That estimate is the only price the card prints, so
+it is the one the snapshot carries. The realised monthly values are published
+at octaplus.be/prixgaz, which is what :func:`published_index` reads. "ZTP M"
+is not among them yet: its months are priced on the same mean as Mega
+publishes it and stay provisional (:func:`fetch_index`).
 
 The site's archive is two JSON endpoints: getTarifArchive names the cards a
 month had for a region, and getTariffSheet hands one back as a base64 data URL.
@@ -65,6 +68,7 @@ contract signed on one, and no DSO row is.
 from __future__ import annotations
 
 import base64
+import logging
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -75,7 +79,8 @@ import aiohttp
 from homeassistant.util import dt as dt_util
 
 from ..const import DSO_RESA, REGION_FLANDERS, REGION_WALLONIA, VAT_RATE_REDUCED
-from ._messages import shown_text
+from . import mega
+from ._messages import error_text, shown_text
 from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
@@ -95,6 +100,7 @@ from ._pdf import (
     MONTH_NAMES,
     fetch_pdf_text_layout,
     fetch_text,
+    guarded,
     head_freshness_key,
     is_pdf_payload,
     parse_json,
@@ -116,6 +122,8 @@ from .base import (
     TaxOverlay,
 )
 
+_LOGGER = logging.getLogger(__name__)
+
 _BASE_URL = "https://files.octaplus.be/tariffs"
 _ARCHIVE_LISTING_URL = "https://srv.octaplus.be/websiterest/getTarifArchive"
 _ARCHIVE_SHEET_URL = "https://srv.octaplus.be/websiterest/getTariffSheet"
@@ -130,10 +138,13 @@ _REGION_TO_CODE: dict[str, str] = {
     REGION_WALLONIA: "WL",
 }
 
-# The index the variable cards name in their formula. June 2026's Eco Flux
-# card alone names TTF RLP M, the TTF column of the same table.
+# The index the variable cards up to December 2026 name in their formula. June
+# 2026's Eco Flux card alone names TTF RLP M, the TTF column of the same table.
 ZTP_INDEX = "ZTP RLP M"
 _TTF_INDEX = "TTF RLP M"
+# The one of the cards from January 2027: "Moyenne arithmétique des cotations
+# ZTP EGSI day ahead et le week-end par mois pour le mois de livraison".
+_ZTP_MEAN = "ZTP M"
 
 
 @dataclass(frozen=True)
@@ -150,14 +161,23 @@ class _ContractDef:
 # The day OCTA+'s October 2026 cards replaced Flux, Eco Flux, Fixed and Eco
 # Fixed with the Boost range: the archive names them up to September.
 _RANGE_REPLACED = date(2026, 10, 1)
+# The month whose cards name Boost Flex Plus and Boost Fix Plus: the archive
+# lists and serves the two Eco Boost products up to December 2026.
+_ECO_REPLACED = date(2027, 1, 1)
 
 _CONTRACTS: tuple[_ContractDef, ...] = (
     _ContractDef("octaplus_basiconline", "OCTA+ Basic Online", "indexed", "BASICONLINE"),
     _ContractDef("octaplus_boostflex", "OCTA+ Boost Flex", "indexed", "BOOSTFLEX"),
-    _ContractDef("octaplus_ecoboostflex", "OCTA+ Eco Boost Flex", "indexed", "ECOBOOSTFLEX"),
+    _ContractDef("octaplus_boostflexplus", "OCTA+ Boost Flex Plus", "indexed", "BOOSTFLEXPLUS"),
     _ContractDef("octaplus_smartvariable", "OCTA+ Smart Variable", "indexed", "SMARTVARIABLE"),
     _ContractDef("octaplus_boostfix", "OCTA+ Boost Fix", "fixed", "BOOSTFIX"),
-    _ContractDef("octaplus_ecoboostfix", "OCTA+ Eco Boost Fix", "fixed", "ECOBOOSTFIX"),
+    _ContractDef("octaplus_boostfixplus", "OCTA+ Boost Fix Plus", "fixed", "BOOSTFIXPLUS"),
+    _ContractDef(
+        "octaplus_ecoboostflex", "OCTA+ Eco Boost Flex", "indexed", "ECOBOOSTFLEX", _ECO_REPLACED
+    ),
+    _ContractDef(
+        "octaplus_ecoboostfix", "OCTA+ Eco Boost Fix", "fixed", "ECOBOOSTFIX", _ECO_REPLACED
+    ),
     _ContractDef("octaplus_flux", "OCTA+ Flux", "indexed", "FLUX", _RANGE_REPLACED),
     _ContractDef("octaplus_ecoflux", "OCTA+ Eco Flux", "indexed", "ECOFLUX", _RANGE_REPLACED),
     _ContractDef("octaplus_fixed", "OCTA+ Fixed", "fixed", "FIXED", _RANGE_REPLACED),
@@ -432,14 +452,17 @@ def parse_snapshot(
 
 
 # The heading a card opens with, its product spaced out: "GAZ BOOST FLEX" up
-# to October 2026, "BOOST FLEX - GAZ" from the November cards. Words split by
-# single spaces, so a malformed line cannot send the match into backtracking.
-_HEADING_RE = re.compile(r"^(?:GAZ (\S+(?: \S+)*)|(\S+(?: \S+)*) - GAZ)[ \t]*$", re.MULTILINE)
+# to October 2026, "BOOST FLEX - GAZ" on the November and December cards, and
+# "BOOST FLEX" over "GAZ" from January 2027. Words split by single spaces, so a
+# malformed line cannot send the match into backtracking.
+_HEADING_RE = re.compile(
+    r"^(?:GAZ (\S+(?: \S+)*)|(\S+(?: \S+)*)(?: - |\n)GAZ)[ \t]*$", re.MULTILINE
+)
 
 
 def _check_product(text: str, contract: _ContractDef) -> None:
     """The card opens with its product, "SMARTVARIABLE", "BOOST FLEX" or
-    "ECO BOOST FIX": its slug, spaced out, in either heading order. The
+    "ECO BOOST FIX": its slug, spaced out, in any of the headings. The
     archive match is loose enough to warrant making sure it found the
     product asked for."""
     match = _HEADING_RE.search(text)
@@ -451,12 +474,17 @@ def _check_product(text: str, contract: _ContractDef) -> None:
 
 
 _CARD_MONTH_RE = re.compile(r"FICHE TARIFAIRE\s+(\S+)\s+(\d{4})")
+_VALID_FROM_RE = re.compile(r"\bdu \d{2}/(\d{2})/(\d{4}) au\b")
 
 
 def _card_month(text: str) -> date:
-    """The month of the banner, "FICHE TARIFAIRE SEPTEMBRE 2026". The fixed
-    cards print no validity sentence, so the banner is what every card has."""
+    """The month of the banner, "FICHE TARIFAIRE SEPTEMBRE 2026", which every
+    card up to December 2026 has. Those from January 2027 have none and all
+    give the days they can be signed on, "du 01/01/2027 au 31/01/2027"."""
     match = _CARD_MONTH_RE.search(text)
+    valid = _VALID_FROM_RE.search(text)
+    if match is None and valid is not None:
+        return month_date(valid.group(2), int(valid.group(1)), "OCTA+")
     month = MONTH_NAMES.get(fold_accents(match.group(1))) if match else None
     if match is None or month is None:
         raise ExtractorError("OCTA+: card month not found")
@@ -470,8 +498,14 @@ _PRICE_RE = re.compile(r"Coût du gaz \(c€/kWh\)\s+(\d+,\d+)")
 # Smart Variable's printed estimate too is its formula grossed up by 6%.
 # A figure printed with a decimal point is read whole, not cut at the point.
 _FORMULA_RE = re.compile(
-    rf"({ZTP_INDEX}|{_TTF_INDEX})\s*\*\s*(\d+(?:[.,]\d+)?)\s*([{SIGN_CHARS}])\s*(\d+(?:[.,]\d+)?)"
+    rf"({ZTP_INDEX}|{_TTF_INDEX}|{_ZTP_MEAN})\s*\*\s*"
+    rf"(\d+(?:[.,]\d+)?)\s*([{SIGN_CHARS}])\s*(\d+(?:[.,]\d+)?)"
 )
+# The cards from January 2027 break their formula over two lines after "ZTP",
+# in the left one of two columns, so the rest of that line and a whole line in
+# between can be the other column's: "HTVA : ZTP", "naturel seront tenus, à
+# compter du 1 janvier 2028, ...", "M * 1,020 + 0,3200. Définition ZTP M = ...".
+_BROKEN_FORMULA_RE = re.compile(r"(HTVA : ZTP)\b(?! RLP)[^\n]{0,200}\n(?:[^\n]{0,200}\n)?(?=M \* )")
 # The unit of the formula, stated ahead of it since the August 2026 cards, "La
 # formule de prix est la suivante, en EUR/MWh HTVA :" and "en cEUR/kWh HTVA :"
 # from November, or after it on Smart Variable's, "+ 10 EUR/MWh".
@@ -494,9 +528,10 @@ def _energy(text: str, contract: _ContractDef) -> FixedRates | IndexedRates:
             price=to_float(price.group(1)) / 100.0,
             yearly_fixed_fee=to_float(fee.group(1)),
         )
+    text = _BROKEN_FORMULA_RE.sub(r"\1 ", text)
     formula = _FORMULA_RE.search(text)
     if formula is None:
-        raise ExtractorError(f"OCTA+ {contract.contract_id}: {ZTP_INDEX} formula not found")
+        raise ExtractorError(f"OCTA+ {contract.contract_id}: price formula not found")
     stated = _UNIT_AHEAD_RE.search(text, max(0, formula.start() - 60), formula.start())
     stated = stated or _UNIT_AFTER_RE.match(text, formula.end())
     if stated is None:
@@ -709,9 +744,22 @@ def parse_index(text: str) -> IndexTable:
     return table
 
 
-async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
+async def published_index(session: aiohttp.ClientSession) -> IndexTable:
     """OCTA+'s published ZTP RLP M and TTF RLP M values."""
     return parse_index(await fetch_pdf_text_layout(session, _INDEX_URL))
+
+
+async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
+    """The values OCTA+ publishes, and Mega's of the mean its cards from
+    January 2027 name, as the stand-in of "ZTP M" (``mega.lent_index``). Mega
+    out of reach leaves OCTA+'s own values."""
+    table = await published_index(session)
+    try:
+        lent = await guarded("Mega", mega.lent_index(session, mega.ZTP_EGSI, _ZTP_MEAN))
+    except ExtractorError as err:
+        _LOGGER.debug("Mega's index not read for OCTA+: %s", error_text(err))
+        return table
+    return {**table, **lent}
 
 
 EXTRACTOR = SupplierExtractor(

@@ -77,7 +77,8 @@ this integration prices like any other.
   takes each month's own mean until its quarter is over. The cards of Frank
   and EnergyVision name their index anew from January 2027 ("M ZTP rek gem
   EOD EEX"): its months take the value of the index named before until they
-  publish one under the new name.
+  publish one under the new name. OCTA+'s name a plain mean, "ZTP M", from
+  then on: its months take Mega's value of it until OCTA+ publishes one.
 - **The tier and the excise the way the bill applies them**: the distribution
   tier (up to 5 000, 150 000 or 1 000 000 kWh a year) prices every kWh of the
   year, and the federal excise is billed per slice of the annual volume.
@@ -243,7 +244,7 @@ this integration prices like any other.
 | **Frank Energie** | Gas Variabel · HV · JN *(its November 2026 card waives the subscription for a contract's first year: billed at the October card's 26,04 EUR a year, and none of it over that year for a contract signed on it)* · Slim · Plus *(since November 2026)* *(monthly M ZTP RLP0N EOD EEX, M ZTP rek gem EOD EEX on the cards from January 2027)* · *withdrawn on 2026-11-01, marked † for households still on it:* Korting | Flanders only · [`frank.py`](./custom_components/be_gas_prices/providers/frank.py) · [notes](./docs/providers/frank.md) |
 | **Luminus** | Comfy · Comfy+ · MaxxFix · BasicFix Online · ComfyFlex · ComfyFlex+ *(quarterly TTF DAHW)* · MaxxFlex *(monthly TTF DAH M)* · BasicFlex Online *(monthly TTF DAH M from November 2026, TTF DAH RLP M before)* · a card missing from Luminus's current address is read from its tariff archive instead, as BasicFlex Online's was in November 2026 | Flanders + Wallonia · [`luminus.py`](./custom_components/be_gas_prices/providers/luminus.py) · [notes](./docs/providers/luminus.md) |
 | **Mega** | Smart · Cosy · Online Flex *(monthly ZTP)* · Off-peak Impact *(monthly TTF, Wallonia only)* · Smart · Cosy · Online · Zen Fixed · *withdrawn on 2026-10-30, marked † for households still on them:* Prepaid Flex *(monthly ZTP)* · Off-peak Flex *(monthly TTF)* · Prepaid Fixed · Off-peak Fixed | All three regions · [`mega.py`](./custom_components/be_gas_prices/providers/mega.py) · [notes](./docs/providers/mega.md) |
-| **OCTA+** | Basic Online · Boost Flex · Eco Boost Flex · Smart Variable *(monthly ZTP RLP M)* · Boost Fix · Eco Boost Fix · *withdrawn on 2026-10-01, marked † for households still on them:* Flux · Eco Flux · Fixed · Eco Fixed | Flanders + Wallonia · [`octaplus.py`](./custom_components/be_gas_prices/providers/octaplus.py) · [notes](./docs/providers/octaplus.md) |
+| **OCTA+** | Basic Online · Boost Flex · Boost Flex Plus *(since January 2027)* · Smart Variable *(monthly ZTP RLP M, ZTP M on the cards from January 2027, of which OCTA+ publishes no value yet: each month is priced at Mega's value of the same mean and stays provisional)* · Boost Fix · Boost Fix Plus *(since January 2027)* · *withdrawn on 2027-01-01, marked † for households still on them:* Eco Boost Flex · Eco Boost Fix · *and on 2026-10-01:* Flux · Eco Flux · Fixed · Eco Fixed | Flanders + Wallonia · [`octaplus.py`](./custom_components/be_gas_prices/providers/octaplus.py) · [notes](./docs/providers/octaplus.md) |
 | **Sparki** | Self Service · Self Service Winterdeal *(one-year contract, since November 2026)* · At Your Service *(a monthly price set on TTF; Sparki publishes no index values, so each month is priced at Mega's value of the index it names and stays provisional)* | Flanders + Wallonia · [`sparki.py`](./custom_components/be_gas_prices/providers/sparki.py) · [notes](./docs/providers/sparki.md) |
 | **TotalEnergies** | Gaz Fixe · Gaz Variable · myComfort Variable · myComfort Fixe · myComfort Smart · myComfort Smart Fixe *(since December 2026)* · myEssential Variable · myEssential Fixe *(variable ones monthly TTF_M_RLP)* · *withdrawn on 2026-12-01, marked † for households still on it:* Impact Variable *(Wallonia)* | All three regions · [`totalenergies.py`](./custom_components/be_gas_prices/providers/totalenergies.py) · [notes](./docs/providers/totalenergies.md) |
 | **Trevion** | Gas Flex *(monthly TTF_RLP)* | Flanders only · [`trevion.py`](./custom_components/be_gas_prices/providers/trevion.py) · [notes](./docs/providers/trevion.md) |
@@ -968,8 +969,9 @@ sensor are redacted, so the file can be attached to an issue as it is.
   another; the transport at two decimals it cannot tell from Fluxys's.
   On the cards of January 2027 Luminus prints Fluvius's proportional terms
   0,06 to 0,26 c EUR/kWh under Fluvius's own sheets, EnergyVision the
-  transport as 0,148 for 0,172, and Bolt RESA's and Sibelga's 2026 terms and,
-  on Variable Online's Flemish card, 2026's transport: the live check reports
+  transport as 0,148 for 0,172, OCTA+ every operator's 2026 terms and 2026's
+  transport, and Bolt RESA's and Sibelga's 2026 terms and, on Variable
+  Online's Flemish card, 2026's transport: the live check reports
   those as failures once most other cards agree on the right figure.
   Past cards bill their months the same way,
   and their errors are in the provider notes: Trevion's January 2026 card

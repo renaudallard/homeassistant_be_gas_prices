@@ -711,7 +711,7 @@ async def test_fetch_index_reads_the_terms_page() -> None:
             "fetch_text",
             AsyncMock(return_value=fixture_page("frank", "voorwaarden_nl.html")),
         ) as fetched,
-        patch.object(octaplus, "fetch_index", AsyncMock()) as lender,
+        patch.object(octaplus, "published_index", AsyncMock()) as lender,
     ):
         table = await frank.fetch_index(AsyncMock())
     assert fetched.call_args.args[1] == "https://www.frankenergie.be/nl/voorwaarden"
@@ -728,7 +728,7 @@ async def test_the_renamed_index_is_priced_on_the_one_before_until_frank_publish
     page = fixture_page("frank", "voorwaarden_nl.html")
     lent = {"ZTP RLP M": {"2026-08": 61.899, "2027-01": 58.2}}
     old, new = "M ZTP RLP0N EOD EEX", "M ZTP rek gem EOD EEX"
-    with patch.object(octaplus, "fetch_index", AsyncMock(return_value=lent)):
+    with patch.object(octaplus, "published_index", AsyncMock(return_value=lent)):
         with patch.object(frank, "fetch_text", AsyncMock(return_value=page)):
             before = await frank.fetch_index(AsyncMock())
         # The column beside it under the new name, as a page to come might.
@@ -772,7 +772,7 @@ async def test_months_frank_has_not_published_take_octaplus_s_value() -> None:
     lent = {"ZTP RLP M": {"2026-08": 61.899, "2026-09": 75.318, "2026-10": 87.893}}
     with (
         patch.object(frank, "fetch_text", page),
-        patch.object(octaplus, "fetch_index", AsyncMock(return_value=lent)),
+        patch.object(octaplus, "published_index", AsyncMock(return_value=lent)),
     ):
         table = await frank.fetch_index(AsyncMock())
     index = "M ZTP RLP0N EOD EEX"
@@ -786,7 +786,7 @@ async def test_octaplus_out_of_reach_leaves_frank_s_own_values(err: Exception) -
     page = fixture_page("frank", "voorwaarden_nl.html")
     with (
         patch.object(frank, "fetch_text", AsyncMock(return_value=page)),
-        patch.object(octaplus, "fetch_index", AsyncMock(side_effect=err)),
+        patch.object(octaplus, "published_index", AsyncMock(side_effect=err)),
     ):
         table = await frank.fetch_index(AsyncMock())
     own = frank.parse_index_page(page)

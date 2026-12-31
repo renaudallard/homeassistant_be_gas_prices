@@ -66,7 +66,7 @@ the household's caliber cannot price it, like a card missing its DSO.
 | --- | --- |
 | `FixedRates` | its price |
 | `VariableRates` | the card's printed price; provisional where the row keeps a formula beside it (Dots and Sparki in archive rows an earlier release wrote), since the bill follows the formula |
-| `IndexedRates` | `factor x index(M) + base` once the supplier has published the index for M; before that, at the latest value it has published (the month is then *provisional*), or at a stand-in its table carries for the months its own publication has not reached, the same index as another supplier publishes it or the supplier's own monthly means of an index it settles by the quarter (`stand_in_name`; energie.be's TTF_RLP from Trevion's, Luminus's TTF DAHW from its TTF DAH M; the index of Ecofix, Sparki and Dots, which publish none, from Mega's means of the EGSI prices they name; the "M ZTP rek gem EOD EEX" of Frank's and EnergyVision's cards from January 2027, from the RLP-weighted index their cards named before), provisional too, as is Bolt's own value for the month just closed on the first two days of the next, while it can still move; with no value published up to M, the card's printed figure, or a signed or typed formula at the index that figure was set at |
+| `IndexedRates` | `factor x index(M) + base` once the supplier has published the index for M; before that, at the latest value it has published (the month is then *provisional*), or at a stand-in its table carries for the months its own publication has not reached, the same index as another supplier publishes it or the supplier's own monthly means of an index it settles by the quarter (`stand_in_name`; energie.be's TTF_RLP from Trevion's, Luminus's TTF DAHW from its TTF DAH M; the index of Ecofix, Sparki and Dots, which publish none, and of OCTA+'s cards from January 2027, from Mega's means of the EGSI prices they name; the "M ZTP rek gem EOD EEX" of Frank's and EnergyVision's cards from January 2027, from the RLP-weighted index their cards named before), provisional too, as is Bolt's own value for the month just closed on the first two days of the next, while it can still move; with no value published up to M, the card's printed figure, or a signed or typed formula at the index that figure was set at |
 
 An index is the supplier's own: Engie's ZTPDAM (ICIS Heren), OCTA+'s
 ZTP RLP M, TotalEnergies's TTF_M_RLP each come from that supplier's
@@ -242,11 +242,11 @@ early. `providers/_minimum_fee.py` reads the clause into
 
 | Owed at least | Counted from | Cards |
 | --- | --- | --- |
-| 6 months | the contract | Belvus since November 2026, Dots, Elegant Flex and ComfortFlex, Mega variable since April 2025, OCTA+ variable |
+| 6 months | the contract | Belvus since November 2026, Dots, Elegant Flex and ComfortFlex, Mega variable since April 2025, OCTA+ variable up to December 2026 |
 | 6 months | the first day as a customer (`new_customer`) | Belvus before, the Energy Together brands, energie.be variable, Eneco variable, Frank HV, JN, Plus and, since September 2026, Korting (all up to December 2026), Luminus variable up to December 2026, Mega variable before, TotalEnergies variable |
 | 12 months | the first day as a customer (`new_customer`) | Bolt and Luminus (both up to December 2026), energie.be, Eneco and TotalEnergies fixed |
 | 12 months | the contract, another Elegant contract included (`on_change`) | Elegant Zeker Vast |
-| every contract year begun (`each_year`) | the contract, another product of the supplier included (`on_change`) | Mega and OCTA+ fixed |
+| every contract year begun (`each_year`) | the contract, another product of the supplier included (`on_change`) | Mega and, up to December 2026, OCTA+ fixed |
 
 Bolt's variable cards, EBEM, Ecofix, EnergyVision, Engie, Frank Variabel and
 Slim, Sparki and Trevion set none.

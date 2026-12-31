@@ -1999,6 +1999,8 @@ def test_a_withdrawn_contract_is_a_target_of_the_archive_s_backfill_only() -> No
         "octaplus_ecoflux",
         "octaplus_fixed",
         "octaplus_ecofixed",
+        "octaplus_ecoboostflex",
+        "octaplus_ecoboostfix",
     }
 
 
@@ -2104,7 +2106,12 @@ async def test_a_list_that_does_not_read_is_reported_like_a_card() -> None:
             "",
         ),
         ("mega", "cartes-tarifaires_2026-11.html", "", ""),
-        ("octaplus", "tarifs_2026-11.html", "", ""),
+        (
+            "octaplus",
+            "tarifs_2026-11.html",
+            "octaplus_ecoboostfix, octaplus_ecoboostflex",
+            "octaplus_boostfixplus, octaplus_boostflexplus",
+        ),
     ],
 )
 async def test_a_supplier_s_own_page_is_its_list_of_products(
@@ -2113,7 +2120,9 @@ async def test_a_supplier_s_own_page_is_its_list_of_products(
     """In September 2026 Frank's terms page still linked Korting's VT card
     and had no Plus yet, Eneco's listing still linked Vast and not yet Fix
     One, and Mega's its off-peak and prepaid cards, all of which the registry
-    now says otherwise. The pages of November list what is registered."""
+    now says otherwise. The pages of November list what is registered, but for
+    OCTA+'s, from before the Eco Boost products gave way to the Plus ones in
+    January 2027."""
     module = importlib.import_module(f"custom_components.be_gas_prices.providers.{supplier}")
     fetched = AsyncMock(return_value=fixture_page(supplier, page))
     with patch.object(module, "fetch_text", fetched):

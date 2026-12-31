@@ -24,7 +24,8 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 """OCTA+ gas card extractor, against the October 2026 cards of the range
-sold from that month, and Smart Variable's September card."""
+sold from that month, Smart Variable's September card and the January 2027
+cards of the range and layout after it."""
 
 from __future__ import annotations
 
@@ -42,6 +43,7 @@ from urllib.parse import quote_plus
 import pytest
 from freezegun import freeze_time
 
+from custom_components.be_gas_prices.bill import IndexValue, index_for
 from custom_components.be_gas_prices.compare import IndexCache, candidates, quote_contract
 from custom_components.be_gas_prices.const import (
     DSO_FLUVIUS_KEMPEN,
@@ -56,7 +58,7 @@ from custom_components.be_gas_prices.const import (
     TIER_T2,
 )
 from custom_components.be_gas_prices.month_cards import current_card
-from custom_components.be_gas_prices.providers import octaplus
+from custom_components.be_gas_prices.providers import mega, octaplus
 from custom_components.be_gas_prices.providers._pdf import render_through
 from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers.base import ExtractorError, SupplierSnapshot
@@ -78,6 +80,15 @@ ECOBOOSTFIX_VL = "G_OCTA_ECOBOOSTFIX_RE_VL_FR.pdf"
 # Smart Variable's card for October, put up on 30 September, and September's.
 SMARTVARIABLE_WL = "G_OCTA_SMARTVARIABLE_RE_WL_FR.pdf"
 SMARTVARIABLE_VL_SEPTEMBER = "G_OCTA_SMARTVARIABLE_RE_VL_FR.pdf"
+
+
+# January 2027's: "BOOST FLEX" over "GAZ", no month in a banner, and an index
+# of another name.
+BOOSTFLEX_WL_JANUARY = "2027-01 G OCTA+BOOSTFLEX RE WL FR.pdf"
+BOOSTFLEXPLUS_VL_JANUARY = "2027-01 G OCTA+BOOSTFLEXPLUS RE VL FR.pdf"
+BASICONLINE_VL_JANUARY = "2027-01 G OCTA+BASICONLINE RE VL FR.pdf"
+SMARTVARIABLE_VL_JANUARY = "2027-01 G OCTA+SMARTVARIABLE RE VL FR.pdf"
+BOOSTFIXPLUS_WL_JANUARY = "2027-01 G OCTA+BOOSTFIXPLUS RE WL FR.pdf"
 
 
 def _card(name: str) -> str:
@@ -316,11 +327,90 @@ def test_the_november_2026_heading_puts_the_product_first() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("contract", "name", "factor", "base", "price", "fee"),
+    [
+        # "ZTP M * 1,020 + 0,3200", a line of the other column in between.
+        ("octaplus_boostflex", BOOSTFLEX_WL_JANUARY, 1.020, 0.3200, 0.0684, 65.0),
+        ("octaplus_boostflexplus", BOOSTFLEXPLUS_VL_JANUARY, 1.010, 1.6910, 0.0823, 150.0),
+        ("octaplus_smartvariable", SMARTVARIABLE_VL_JANUARY, 1.150, 1.0000, 0.0839, 160.0),
+        # Only the rest of the line is the other column's.
+        ("octaplus_basiconline", BASICONLINE_VL_JANUARY, 1.010, 0.1860, 0.0663, 10.0),
+    ],
+)
+def test_the_january_2027_variable_cards(
+    contract: str, name: str, factor: float, base: float, price: float, fee: float
+) -> None:
+    """They index on "ZTP M", a plain mean where the cards before named the
+    weighted ZTP RLP M, and break the formula over two lines beside another
+    column. No V-test value was published for them: the four printed
+    estimates are their formulas at one and the same value, 60,11 EUR/MWh."""
+    region = REGION_WALLONIA if " WL " in name else REGION_FLANDERS
+    snap = octaplus.parse_snapshot(contract, region, _card(name))
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.index == "ZTP M"
+    assert not energy.settled
+    assert energy.formula == f"ZTP M * {factor:.3f} + {base:.4f}".replace(".", ",")
+    assert energy.factor == pytest.approx(factor / 1000 * 1.06)
+    assert energy.base == pytest.approx(base / 100 * 1.06)
+    assert energy.price == pytest.approx(price)
+    assert energy.at(60.11) == pytest.approx(price, abs=5e-5)
+    assert energy.yearly_fixed_fee == pytest.approx(fee)
+    assert snap.publication_label == "2027-01"
+    assert snap.valid_until == date(2027, 1, 31)
+    # Billed by the day, as the law has it for a contract signed since.
+    assert snap.minimum_fee is None
+
+
+def test_a_january_2027_fixed_card() -> None:
+    """ "BOOST FIX PLUS" over "GAZ", "Coût du gaz (c€/kWh) 9,57", and the 2026
+    network terms still: "RESA 34,59 4,64 122,05 2,53 - 0,165"."""
+    snap = octaplus.parse_snapshot(
+        "octaplus_boostfixplus", REGION_WALLONIA, _card(BOOSTFIXPLUS_WL_JANUARY)
+    )
+    assert snap.energy == FixedRates(price=approx(0.0957), yearly_fixed_fee=150.0)
+    assert snap.publication_label == "2027-01"
+    assert snap.valid_until == date(2027, 1, 31)
+    assert snap.minimum_fee is None
+    assert set(snap.dsos) == {DSO_ORES, DSO_RESA}
+    assert snap.dsos[DSO_RESA].tiers[TIER_T2].proportional == pytest.approx(0.0253)
+    # "Consommation entre 0 & 12.000 kWh 1,0929 0,1058 0,0075"
+    assert snap.taxes.excise_bands[0][1] == pytest.approx(0.010929)
+    assert snap.taxes.connection_fee == pytest.approx(0.000075)
+    with pytest.raises(ExtractorError, match="the card is for BOOST FIX PLUS"):
+        octaplus.parse_snapshot(
+            "octaplus_boostfix", REGION_WALLONIA, _card(BOOSTFIXPLUS_WL_JANUARY)
+        )
+
+
+def test_a_january_2027_card_without_its_days_has_no_month() -> None:
+    text = _card(BOOSTFLEX_WL_JANUARY)
+    assert text.count("du 01/01/2027 au") == 1
+    with pytest.raises(ExtractorError, match="card month not found"):
+        octaplus.parse_snapshot(
+            "octaplus_boostflex", REGION_WALLONIA, text.replace("du 01/01/2027 au", "")
+        )
+
+
+def test_a_formula_broken_after_ztp_rlp_is_not_read_on_the_plain_mean() -> None:
+    """The weighted index broken over two lines the same way would otherwise
+    lose its "RLP"."""
+    text = _card(BOOSTFLEX_WL_JANUARY)
+    broken = "HTVA : ZTP\n"
+    assert text.count(broken) == 1
+    with pytest.raises(ExtractorError, match="formula not found"):
+        octaplus.parse_snapshot(
+            "octaplus_boostflex", REGION_WALLONIA, text.replace(broken, "HTVA : ZTP RLP\n")
+        )
+
+
 def test_a_malformed_heading_line_is_passed_over_at_once() -> None:
     """A line of a word run ended by a double space and another word, which
     the heading pattern once took exponential time over, is no heading, in
-    either order."""
-    text = "GAZ " + "a" * 40 + "  \tb\n" + "a" * 40 + "  \tb - GAZ\n" + _card(BOOSTFLEX_WL)
+    any of the three forms."""
+    run = "a" * 40 + "  \tb"
+    text = f"GAZ {run}\n{run} - GAZ\n{run}\nGAZ\n" + _card(BOOSTFLEX_WL)
     started = time.monotonic()
     snap = octaplus.parse_snapshot("octaplus_boostflex", REGION_WALLONIA, text)
     assert time.monotonic() - started < 1.0
@@ -342,28 +432,30 @@ def test_card_that_lost_its_formula_fails_loud() -> None:
 
 
 def test_regions_and_kinds() -> None:
-    """The range sold from October 2026; Flux, Eco Flux, Fixed and Eco Fixed
-    were withdrawn that month, and are still offered to a household under
-    contract on one."""
+    """The range sold from January 2027; Flux, Eco Flux, Fixed and Eco Fixed
+    were withdrawn in October 2026 and the two Eco Boost products in January,
+    and are still offered to a household under contract on one."""
     by_id = {c.id: c for c in octaplus.EXTRACTOR.contracts}
     assert {cid for cid, c in by_id.items() if c.withdrawn is None} == {
         "octaplus_basiconline",
         "octaplus_boostflex",
-        "octaplus_ecoboostflex",
+        "octaplus_boostflexplus",
         "octaplus_smartvariable",
         "octaplus_boostfix",
-        "octaplus_ecoboostfix",
+        "octaplus_boostfixplus",
     }
     assert {c.regions for c in by_id.values()} == {frozenset({REGION_FLANDERS, REGION_WALLONIA})}
     assert by_id["octaplus_smartvariable"].kind == "indexed"
     assert by_id["octaplus_boostfix"].kind == "fixed"
-    for cid, kind in (
-        ("octaplus_flux", "indexed"),
-        ("octaplus_ecoflux", "indexed"),
-        ("octaplus_fixed", "fixed"),
-        ("octaplus_ecofixed", "fixed"),
+    for cid, kind, withdrawn in (
+        ("octaplus_flux", "indexed", date(2026, 10, 1)),
+        ("octaplus_ecoflux", "indexed", date(2026, 10, 1)),
+        ("octaplus_fixed", "fixed", date(2026, 10, 1)),
+        ("octaplus_ecofixed", "fixed", date(2026, 10, 1)),
+        ("octaplus_ecoboostflex", "indexed", date(2027, 1, 1)),
+        ("octaplus_ecoboostfix", "fixed", date(2027, 1, 1)),
     ):
-        assert by_id[cid].withdrawn == date(2026, 10, 1)
+        assert by_id[cid].withdrawn == withdrawn
         assert by_id[cid].kind == kind
 
 
@@ -375,7 +467,7 @@ def test_a_withdrawn_contract_is_never_a_comparison_candidate() -> None:
         }
         assert "octaplus_boostflex" in offered
         assert offered.isdisjoint(
-            {"octaplus_flux", "octaplus_ecoflux", "octaplus_fixed", "octaplus_ecofixed"}
+            {"octaplus_flux", "octaplus_fixed", "octaplus_ecoboostflex", "octaplus_ecoboostfix"}
         )
 
 
@@ -573,6 +665,34 @@ def test_index_row_with_one_monthly_column_blank_is_not_read() -> None:
     assert table["ZTP RLP M"]["2026-10"] == pytest.approx(87.893)
 
 
+async def test_the_plain_mean_is_priced_on_mega_s_and_stays_provisional() -> None:
+    """OCTA+ publishes no value of "ZTP M" yet, and Mega the same mean of the
+    EGSI quotes. The index of the cards before stays OCTA+'s own."""
+    page = AsyncMock(
+        return_value=fixture_text("octaplus", "paramètres_gaz_fr_2026-11.pdf", "layout")
+    )
+    lent = AsyncMock(return_value={mega.ZTP_EGSI: {"2026-10": 85.64, "2026-11": 89.591}})
+    with (
+        patch.object(octaplus, "fetch_pdf_text_layout", page),
+        patch.object(mega, "fetch_index", lent),
+    ):
+        table = await octaplus.fetch_index(AsyncMock())
+    november = IndexValue(89.591, "2026-11", stand_in=True)
+    assert index_for(table, "ZTP M", "2026-11") == november
+    assert index_for(table, "ZTP M", "2027-01") == november
+    assert index_for(table, "ZTP RLP M", "2026-11") == IndexValue(89.214, "2026-11")
+
+
+@pytest.mark.parametrize("err", [ExtractorError("HTTP 503 fetching x"), ValueError("x")])
+async def test_mega_out_of_reach_leaves_octaplus_s_own_values(err: Exception) -> None:
+    text = fixture_text("octaplus", "paramètres_gaz_fr_2026-11.pdf", "layout")
+    with (
+        patch.object(octaplus, "fetch_pdf_text_layout", AsyncMock(return_value=text)),
+        patch.object(mega, "fetch_index", AsyncMock(side_effect=err)),
+    ):
+        assert await octaplus.fetch_index(AsyncMock()) == octaplus.parse_index(text)
+
+
 def test_june_eco_flux_card_indexes_on_ttf_rlp() -> None:
     """ "TTF RLP M * 1,010 + 19,910" in EUR/MWh excluding VAT, where July's
     card prints the same figures on ZTP RLP M."""
@@ -744,6 +864,19 @@ async def test_a_product_the_listing_never_names_is_asked_by_its_plain_name() ->
     assert snap.publication_label == "2026-10"
     assert snap.energy.price == pytest.approx(0.0768)
     assert snap.energy.yearly_fixed_fee == pytest.approx(40.0)
+
+
+def test_the_january_2027_listing_names_the_plus_products() -> None:
+    """It lists the two Plus products and neither Eco Boost one any more, and
+    a name that is another's with "PLUS" after it is not taken for it."""
+    listing = json.loads(fixture_page("octaplus", "getTarifArchive_VL_202701_G_RE.json"))
+    names = [row["NomPdf"] for row in listing["Response"]]
+    month = date(2027, 1, 1)
+    for contract in octaplus._CONTRACTS:
+        plain = f"2027-01 G OCTA+{contract.slug} RE VL FR.pdf"
+        sold = contract.withdrawn is None and contract.slug != "BASICONLINE"
+        assert (plain in names) == sold
+        assert octaplus._pick_archive_name(names, contract, "VL", month) == plain
 
 
 def test_an_archive_name_the_listing_lacks_is_the_plain_name() -> None:
@@ -961,8 +1094,8 @@ async def test_a_withdrawn_product_has_no_current_card() -> None:
 def test_the_tariff_page_names_the_gas_products_sold() -> None:
     """The residential gas cards of 5 November 2026, the Brussels
     professional ones and the electricity ones left out. Until October the
-    page also linked Flux, withdrawn since; a slug no contract has is named
-    after it."""
+    page also linked Flux, withdrawn since as the Eco Boost products are; a
+    slug no contract has is named after it."""
     page = fixture_page("octaplus", "tarifs_2026-11.html")
     sold = {
         "octaplus_basiconline",

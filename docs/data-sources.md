@@ -31,6 +31,11 @@ there is one of its own. "Rek gem" reads as a plain mean where that one is
 weighted by the RLP: Mega's plain monthly mean and Frank's weighted value were
 0,55% apart on average over 22 months, and 3,24% at most.
 
+[OCTA+](providers/octaplus.md) names a plain mean of the EGSI prices, "ZTP M",
+on its cards from January 2027 and publishes no value of it so far: its months
+take Mega's, which are of the same mean, provisional until there is one of its
+own.
+
 ## Calorific values (Atrias)
 
 `calorific.py` reads the monthly gross calorific value of every gas reception

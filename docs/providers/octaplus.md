@@ -14,7 +14,9 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
   sold in Flanders and Wallonia. `discover` reads its residential gas links
   (`G_OCTA_<SLUG>_RE_<VL|WL>_FR.pdf`) for the live check's catalog rows, by
   the contract with that slug (`octaplus_<slug>` for one no contract has):
-  the six products sold on 5 November 2026.
+  the six products sold on 5 November 2026. On 31 December 2026 it still
+  linked December's cards, the two Eco Boost products among them, while the
+  archive already listed January's (below).
 - The next month's card may go up on the last day of the month before (31
   August 2026 13:26 for every product, 30 September 2026 14:13 for Smart
   Variable, Brussels time). `fetch` returns the card as it stands online,
@@ -32,15 +34,25 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
 
 ## Products and regions
 
-| Contract id | Label | Slug | Kind | Index | October 2026 (WL) |
+| Contract id | Label | Slug | Kind | October 2026 (WL) | January 2027 |
 |---|---|---|---|---|---|
-| `octaplus_basiconline` | OCTA+ Basic Online | BASICONLINE | indexed, monthly | ZTP RLP M | 7,68 c€/kWh, 40,00 €/year |
-| `octaplus_boostflex` | OCTA+ Boost Flex | BOOSTFLEX | indexed, monthly | ZTP RLP M | 7,82, 65,00 |
-| `octaplus_ecoboostflex` | OCTA+ Eco Boost Flex | ECOBOOSTFLEX | indexed, monthly | ZTP RLP M | 9,20, 150,00 |
-| `octaplus_smartvariable` | OCTA+ Smart Variable | SMARTVARIABLE | indexed, monthly | ZTP RLP M | 9,49, 160,00 |
-| `octaplus_boostfix` | OCTA+ Boost Fix | BOOSTFIX | fixed | | 8,81, 110,00 |
-| `octaplus_ecoboostfix` | OCTA+ Eco Boost Fix | ECOBOOSTFIX | fixed | | 10,02, 150,00 |
+| `octaplus_basiconline` | OCTA+ Basic Online | BASICONLINE | indexed, monthly | 7,68 c€/kWh, 40,00 €/year | 6,63, 10,00 |
+| `octaplus_boostflex` | OCTA+ Boost Flex | BOOSTFLEX | indexed, monthly | 7,82, 65,00 | 6,84, 65,00 |
+| `octaplus_boostflexplus` | OCTA+ Boost Flex Plus | BOOSTFLEXPLUS | indexed, monthly | | 8,23, 150,00 |
+| `octaplus_smartvariable` | OCTA+ Smart Variable | SMARTVARIABLE | indexed, monthly | 9,49, 160,00 | 8,39, 160,00 |
+| `octaplus_boostfix` | OCTA+ Boost Fix | BOOSTFIX | fixed | 8,81, 110,00 | 8,40, 110,00 |
+| `octaplus_boostfixplus` | OCTA+ Boost Fix Plus | BOOSTFIXPLUS | fixed | | 9,57, 150,00 |
+| `octaplus_ecoboostflex` | OCTA+ Eco Boost Flex | ECOBOOSTFLEX | indexed, monthly | 9,20, 150,00 | withdrawn |
+| `octaplus_ecoboostfix` | OCTA+ Eco Boost Fix | ECOBOOSTFIX | fixed | 10,02, 150,00 | withdrawn |
 
+- The index is ZTP RLP M up to December 2026's cards and ZTP M from January
+  2027's (below).
+- Boost Flex Plus and Boost Fix Plus came with the January 2027 cards, at the
+  fees of Eco Boost Flex and Eco Boost Fix and, for Boost Flex Plus, its
+  factor and base. The archive listing of that month names neither Eco
+  product and its sheet endpoint holds no card of them, so they are marked
+  `withdrawn` from 1 January 2027 like the ones below. OCTA+ nowhere says that
+  one became the other, so they are contracts of their own.
 - OCTA+ withdrew Flux, Eco Flux, Fixed and Eco Fixed with the October 2026
   range; their card URLs went on serving the September cards. An entry on
   one of them fetches nothing and keeps pricing on the last card it holds
@@ -62,15 +74,19 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
 
 - Product: the card's first line, "GAZ SMARTVARIABLE", "GAZ BOOST FLEX" or
   "GAZ ECO BOOST FIX" up to October 2026 and "SMARTVARIABLE - GAZ",
-  "BOOST FLEX - GAZ" or "ECO BOOST FIX - GAZ" from the November cards, must
+  "BOOST FLEX - GAZ" or "ECO BOOST FIX - GAZ" on the November and December
+  cards, or its first two from January 2027, "BOOST FLEX" over "GAZ", must
   name the contract's slug once its spaces are dropped, or the parse fails.
 - Card month: the banner "FICHE TARIFAIRE SEPTEMBRE 2026" gives
   `publication_label` and `valid_until` (last day of that month). The fixed
   cards print no "valables pour tout contrat signé du ... au ..." sentence,
-  so the banner is the only date every card has.
+  so up to December 2026 the banner is the only date every card has. The
+  cards from January 2027 have no banner and all give the days, "du
+  01/01/2027 au 31/01/2027": the month of the first one.
 - Energy: "Redevance fixe (€/an) 65,00" and "Coût du gaz (c€/kWh) 6,89".
-- Formula (variable cards only), read after "ZTP RLP M", or "TTF RLP M" on
-  June 2026's Eco Flux card, whose name becomes the leg's index:
+- Formula (variable cards only), read after "ZTP RLP M", "ZTP M" from January
+  2027, or "TTF RLP M" on June 2026's Eco Flux card, whose name becomes the
+  leg's index:
   - Boost Flex: "La formule de prix est la suivante, en EUR/MWh HTVA : ZTP RLP
     M * 1,020 + 3,200." Basic Online: "* 1,020 + 1,940", Eco Boost Flex:
     "* 1,010 + 16,910". The withdrawn Flux printed "* 1,010 + 2,160".
@@ -80,7 +96,16 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
     parameter published in EUR/MWh, as the index is, is divided by 10 before
     the formula applies.
   - Smart Variable: "La formule tarifaire est : ZTP RLP M* 1,15+ 10 EUR/MWh."
-    It does not say HTVA, and still states EUR/MWh in November.
+    It does not say HTVA, and still states EUR/MWh in November. January
+    2027's words it like the others', "en cEUR/kWh HTVA : ZTP M * 1,150 +
+    1,0000", the same formula.
+  - From January 2027 the formula stands in the left one of two columns and
+    breaks after "ZTP", so the layout text puts the other column's words
+    between its halves: "HTVA : ZTP", a line of the right column, then "M *
+    1,020 + 0,3200. Définition ZTP M = ...", or on Basic Online's card only
+    the rest of the first line. The halves are joined before the formula is
+    read (`_BROKEN_FORMULA_RE`), but never after "ZTP RLP", which is the other
+    index.
   - `factor` = 1,020 / 1000 x 1,06 and `base` = 3,200 / 1000 x 1,06, in
     EUR/kWh with the index in EUR/MWh. The unit is the one stated ahead of the
     formula, or after it on Smart Variable's. A base in c€/kWh is divided by
@@ -104,7 +129,10 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
     excluding VAT too. June (44,244: Flux 4,97, Smart Variable 6,45) and July
     (39,377: Flux 4,44) reproduce the same way, and so does November (89,194:
     Boost Flex 9,98, Eco Boost Flex 11,34 and Basic Online 9,85, their bases
-    read in c€/kWh, and Smart Variable 11,93).
+    read in c€/kWh, and Smart Variable 11,93). January 2027's cards name a
+    column the document did not have yet, "ZTP Consommation moyenne
+    arithmétique"; the four printed prices are their formulas at one value,
+    60,09 to 60,13.
 - DSO table, "LES TARIFS DES RÉSEAUX (c€/kWh)": columns 0-5000 kWh terme fixe
   (€/an) and terme proportionnel (c€/kWh), 5001-150 000 kWh the same, Tarif
   Gestion données (€/an, "-" in Wallonia), Transport (c€/kWh). No T3.
@@ -130,6 +158,19 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
 
 ## The index and where its values come from
 
+- "ZTP M" (cards from January 2027) is the "Moyenne arithmétique des cotations
+  ZTP EGSI day ahead et le week-end par mois pour le mois de livraison". The
+  document below had no column for it on 31 December 2026. Mega publishes the
+  mean of the same quotes as its "ZTP mensuel" ([mega.md](mega.md)), so
+  `fetch_index` files Mega's values as the stand-in of ZTP M
+  (`mega.lent_index`), as Dots does, and each month priced on them is
+  provisional until OCTA+ publishes its own. Mega out of reach leaves OCTA+'s
+  own series, and the values an entry already holds; one that holds none yet
+  is priced at the card's estimate until the next read, twelve hours later.
+  Over December 2024 to November 2026 it was 2,25 EUR/MWh from ZTP RLP M in
+  October 2026 (85,64 against 87,89) and at most 0,52 in the other 23 months.
+  Contracts signed on a card before keep ZTP RLP M. `published_index` is
+  OCTA+'s own document alone, which Frank borrows from.
 - https://www.octaplus.be/prixgaz answers 308 to
   `https://files.octaplus.be/tariffs/param%C3%A8tres_gaz_fr.pdf`. The module
   asks the short link, which is what the cards name.
@@ -216,8 +257,9 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
 
 ## Known quirks and card errors
 
-- The fixed cards bill the fee per contract year begun, the variable ones by
-  the day with six months at least. It is accrued by the day, and what a
+- Up to December 2026 the fixed cards bill the fee per contract year begun,
+  the variable ones by the day with six months at least; from January 2027
+  neither says so any more. It is accrued by the day, and what a
   contract left early still owes is added (`minimum_fee`, [the pricing
   model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - Energy contribution: the cards since August 2026 print 0,1058
@@ -225,6 +267,12 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
   printed 0,1058 on both. The law zeroed it from 1 August 2026. The card is
   read as printed (the first slice's figure) and `_resolve` applies the
   delivery month's law.
+- The January 2027 cards print December's network table and transport again,
+  against the regulators' 2027 sheets: at 17 000 kWh a year 53 EUR too low for
+  RESA and 42 for ORES, and up to 24 EUR too high for Fluvius (West; about
+  1 EUR or less for Limburg and Antwerpen). They are billed as printed. The
+  excise is December's too (1,0929 where the law has 1,2073 from 1 January),
+  which is not billed: `_resolve` applies the law's.
 - July 2026: the Flux WL card already printed the August excise (1,0929 /
   1,1830) while the Fixed VL card still printed 0,8724 / 0,9623.
 
@@ -243,6 +291,10 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
 - Boost Fix WL and Eco Boost Fix VL: price and fee. November's Boost Fix WL,
   whose heading puts the product first: price, fee, month, and another
   product refused.
+- January 2027's cards: `test_the_january_2027_variable_cards` (the four
+  variable products, their formulas at one value giving the printed prices),
+  `test_a_january_2027_fixed_card`, one without its days refused, and a
+  formula broken after "ZTP RLP" refused.
 - Flanders table (Fluvius West in full, Kempen) and Wallonia table (RESA and
   ORES in full, five ORES rows collapsed).
 - Levies on the WL and VL cards; a VL card read for Wallonia, Brussels,
@@ -251,7 +303,10 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
   its opening sentence states (another unit, none, or two refused); on
   `paramètres_gaz_fr_2026-11.pdf`, rows with blank cells, and a row with
   one monthly column blank left out.
-- Catalog: `test_the_tariff_page_names_the_gas_products_sold`,
+- `fetch_index`: `test_the_plain_mean_is_priced_on_mega_s_and_stays_provisional`,
+  `test_mega_out_of_reach_leaves_octaplus_s_own_values`.
+- Catalog: `test_the_january_2027_listing_names_the_plus_products`,
+  `test_the_tariff_page_names_the_gas_products_sold`,
   `test_discover_reads_the_tariff_page`.
 - `fetch` and `probe` URLs, the probe key moving with the month, and
   `current_card` on the last day of a month taking the running month's card
