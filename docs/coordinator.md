@@ -256,7 +256,9 @@ deletes the cards that no longer hold instead, the meter's two once the
 meter is read. Where no setup follows, the cards go with the entry: when it
 is disabled, on the signal Home Assistant sends as the entry stops, loaded or
 with its setup still retrying (`_entry_changed`), and when it is removed
-(`async_remove_entry`).
+(`async_remove_entry`). An unload waits for a write of the Store under way
+(`async_written`), and none starts once it has begun (`_set_up`): the thread
+writing it cannot be stopped, and it put the file of a removed entry back.
 
 ## Staleness
 

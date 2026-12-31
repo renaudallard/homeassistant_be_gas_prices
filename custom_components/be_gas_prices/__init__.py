@@ -373,8 +373,14 @@ async def _async_reload(hass: HomeAssistant, entry: GasConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: GasConfigEntry) -> bool:
     """Unload the platforms. The Repairs cards stay: a reload is an unload
     too, and deleting a card drops the user's choice to ignore it, for the
-    next tick to raise it afresh. A removal or a disabling clears them."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    next tick to raise it afresh. A removal or a disabling clears them.
+
+    A write of the store under way is waited for, and none starts once the
+    unload has: it would put the file back that a removal deletes, and a
+    reload would read the one before it."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    await entry.runtime_data.async_written()
+    return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: GasConfigEntry) -> None:

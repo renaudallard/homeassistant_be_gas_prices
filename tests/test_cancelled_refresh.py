@@ -40,6 +40,7 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 from homeassistant.setup import async_setup_component
 
 from custom_components.be_gas_prices import providers
@@ -397,6 +398,46 @@ async def test_an_entry_removed_during_a_refresh_takes_it_along(
     assert site.at_once == 0 and site.times == 1
     assert fetch.await_count == fetched
     assert f"{DOMAIN}.{entry.entry_id}" not in hass_storage
+
+
+@NOON
+@pytest.mark.parametrize("writes", [1, 2])
+@pytest.mark.parametrize("leave", ["async_remove", "async_reload"])
+async def test_an_unload_waits_for_the_store_being_written(
+    hass: HomeAssistant,
+    fetch: AsyncMock,
+    hass_storage: dict[str, Any],
+    leave: str,
+    writes: int,
+) -> None:
+    """A removal deleted the file, and the thread writing it put it back for
+    good; a reload read the file as it was before."""
+    entry = await _setup(hass)
+    key = f"{DOMAIN}.{entry.entry_id}"
+    write = Store._async_write_data
+    begun, go_on = asyncio.Event(), asyncio.Event()
+    written: list[str] = []
+
+    async def _slow(store: Store[Any], data: dict[str, Any]) -> None:
+        if store.key == key and not go_on.is_set():
+            begun.set()
+            await go_on.wait()
+            written.append(entry.state.value)
+        await write(store, data)
+
+    with patch.object(Store, "_async_write_data", _slow):
+        saves = [hass.async_create_task(entry.runtime_data.async_save()) for _ in range(writes)]
+        await begun.wait()
+        left = hass.async_create_task(getattr(hass.config_entries, leave)(entry.entry_id))
+        for _ in range(50):
+            await asyncio.sleep(0)
+        assert not left.done()
+        assert entry.state is ConfigEntryState.UNLOAD_IN_PROGRESS
+        go_on.set()
+        await asyncio.gather(left, *saves)
+        await _all_done(hass)
+    assert written == [ConfigEntryState.UNLOAD_IN_PROGRESS.value]
+    assert (key in hass_storage) is (leave == "async_reload")
 
 
 @NOON

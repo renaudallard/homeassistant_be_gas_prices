@@ -162,6 +162,8 @@ class GasCoordinator(_StoreMixin, _CardMixin, _InputsMixin, _RefreshBase):
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
         )
+        # Held for each write of it (async_written).
+        self._writing = asyncio.Lock()
         self.extractor: SupplierExtractor = get_extractor(entry.data[CONF_SUPPLIER])
         self._snapshot: SupplierSnapshot | None = None
         self._fetched_at: datetime | None = None

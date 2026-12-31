@@ -29,6 +29,7 @@ digests that say whether a figure held for it still stands.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -94,6 +95,7 @@ class _StoreMixin:
     _snapshot: SupplierSnapshot | None
     _stand_in: bool
     _store: Store[dict[str, Any]]
+    _writing: asyncio.Lock
     backfill_stamp: str | None
     card_missing: bool
     card_read_by_ocr: bool
@@ -298,7 +300,8 @@ class _StoreMixin:
             # contract of the year takes its network from one.
             payload["network_archive"] = network_archive.held_table()
         try:
-            await self._store.async_save(payload)
+            async with self._writing:
+                await self._store.async_save(payload)
         except (OSError, SerializationError, WriteError) as err:
             # Home Assistant logged the last two itself until 2027.1, which
             # raises them, and has always raised a storage folder it cannot
@@ -363,6 +366,12 @@ class _StoreMixin:
     async def async_save(self) -> None:
         """Write the store now, outside a tick."""
         await self._save_persistent()
+
+    async def async_written(self) -> None:
+        """Wait for a write of the store under way, which runs in a thread
+        that nothing stops, and for those queued behind it."""
+        async with self._writing:
+            pass
 
     def _sheet_dsos(self, today: date) -> list[str]:
         """The DSO of each contract of the year with a card that takes its
