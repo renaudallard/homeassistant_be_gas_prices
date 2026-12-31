@@ -131,14 +131,14 @@ async def against_listing(
     checks: list[tuple[str, Status, str]] = []
     for card in read:
         own = energyvision._CONTRACTS_BY_ID[card.contract]
-        token = own.cards[card.region].token
-        code, lang = indexed_as(own.code, token)
         month = card.snapshot.publication_label
+        names = energyvision.cards_for(own.cards[card.region], date.fromisoformat(f"{month}-01"))
+        held = [key for key in (indexed_as(own.code, n.token) for n in names) if covers(*key)]
         where = f"energyvision/{card.contract}/{card.region}: the card the listing shows"
-        if not covers(code, lang):
+        if not held:
             checks.append((where, "ok", f"{month}: not a product the listing shows, found by name"))
             continue
-        shows = shown(index, code, lang, month, today)
+        shows = next((s for key in held if (s := shown(index, *key, month, today))), None)
         ours = unquote(URL(card.snapshot.source_url).path)
         if shows is None:
             checks.append((where, "ok", f"{month}: found by name, as read"))

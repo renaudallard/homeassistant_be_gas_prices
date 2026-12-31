@@ -37,7 +37,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from custom_components.be_gas_prices.const import REGION_BRUSSELS, REGION_FLANDERS
+from custom_components.be_gas_prices.const import REGION_BRUSSELS, REGION_FLANDERS, REGION_WALLONIA
 from custom_components.be_gas_prices.providers import energyvision
 from custom_components.be_gas_prices.providers._rates import FixedRates
 from custom_components.be_gas_prices.providers.base import ExtractorError, SupplierSnapshot
@@ -162,6 +162,34 @@ async def test_a_product_the_listing_does_not_show_passes_as_found_by_name(
     )
     assert (status, detail) == ("ok", "2026-11: not a product the listing shows, found by name")
     read.assert_not_called()
+
+
+async def test_the_walloon_card_is_held_to_the_listing_under_its_new_name() -> None:
+    """From January 2027 the French GSG card is filed as "GSG-fr", which the
+    index holds under another product than "GSG-WAL-fr"."""
+    text = fixture_text("energyvision", "EV-0127-GSG-fr.pdf", "layout")
+    name = f"{_FILES}2026-12/EV-0127-GSG-fr.pdf"
+    snap = energyvision.parse_snapshot(
+        "energyvision_gas",
+        REGION_WALLONIA,
+        text,
+        source_url=f"https://www.energyvision.be{name}",
+    )
+    card = _Card(energyvision.EXTRACTOR, "energyvision_gas", REGION_WALLONIA, snap)
+    files = {8628: name, 8700: f"{_FILES}2027-01/EV-0127-GSG-fr-2.pdf"}
+    with (
+        patch.object(evl, "index_files", AsyncMock(return_value=files)),
+        patch.object(
+            evl.energyvision,
+            "_read",
+            AsyncMock(return_value=replace(snap, energy=replace(snap.energy, price=0.08))),
+        ),
+    ):
+        [(_label, status, detail)] = await evl.against_listing(
+            AsyncMock(), [card], date(2027, 1, 15)
+        )
+    assert status == "fail"
+    assert "the listing shows EV-0127-GSG-fr-2.pdf at 8.00 c€/kWh" in detail
 
 
 async def test_an_index_that_does_not_answer_is_transient_and_brussels_is_left_out() -> None:

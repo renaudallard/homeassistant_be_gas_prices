@@ -128,8 +128,10 @@ async def _energyvision(
 ) -> list[Candidate]:
     contract = energyvision._CONTRACTS_BY_ID[contract_id]
     card = contract.cards[region]
+    cards = energyvision.cards_for(card, month)
+    tokens = "|".join(re.escape(each.token) for each in cards)
     named = re.compile(
-        rf"/EV-{month:%m%y}-{re.escape(contract.code)}-{re.escape(card.token)}"
+        rf"/EV-{month:%m%y}-{re.escape(contract.code)}-(?:{tokens})"
         r"(?:_\d+)?\.pdf$",
         re.IGNORECASE,
     )
@@ -140,9 +142,10 @@ async def _energyvision(
         if named.search(url):
             found.setdefault(url, "its card page")
     # Where its listing's script looks for the month's name.
-    for group in energyvision._places(contract, card, month):
-        for url in group:
-            found.setdefault(url, "its upload folders")
+    for each in cards:
+        for group in energyvision._places(contract, each, month):
+            for url in group:
+                found.setdefault(url, "its upload folders")
     return [(url, where, True) for url, where in found.items()]
 
 

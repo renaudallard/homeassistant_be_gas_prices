@@ -152,6 +152,7 @@ from ..const import (
     REGION_BRUSSELS,
     REGION_FLANDERS,
     REGION_WALLONIA,
+    VAT_RATE_REDUCED,
 )
 from ._energyvision_index import BELGIUM as _BELGIUM
 from ._energyvision_index import LISTING_URL as _LISTING_URL
@@ -178,6 +179,7 @@ from .base import (
     IndexTable,
     SupplierExtractor,
     SupplierSnapshot,
+    add_renamed,
     no_card_listed,
 )
 
@@ -187,6 +189,11 @@ _BRUSOL_PAGE_URL = (
     f"{_BRUSOL_SITE}/nl/elektriciteit-en-gas/schrijf-je-in-voor-goedkope-stroom-van-brusol"
 )
 _INDEX = "ZTP-RLP-M"
+# What the cards from January 2027 name in the formula. The paragraph below
+# it still weighs the volume by an RLP and speaks of ZTP-RLP-M, but the name
+# is a plain mean's ("rekenkundig gemiddelde"). Priced on ZTP-RLP-M until
+# EnergyVision publishes values under this name (``add_renamed``).
+_RENAMED = "M ZTP rek gem EOD EEX"
 
 
 @dataclass(frozen=True)
@@ -208,6 +215,19 @@ class _Card:
 _FLANDERS_CARD = _Card("nl", _SITE)
 _WALLONIA_CARD = _Card("WAL-fr", _SITE)
 _BRUSSELS_CARD = _Card("BXL-nl", _BRUSOL_SITE, _BRUSOL_PAGE_URL, upload_folders=True)
+# The French cards of the "Goedkope stroom" products from January 2027, which
+# hold every region's tables and are named by their language alone; the
+# "groene" ones are still named WAL-fr.
+_FRENCH_CARD = _Card("fr", _SITE)
+_FRENCH_FROM = date(2027, 1, 1)
+
+
+def cards_for(card: _Card, month: date) -> tuple[_Card, ...]:
+    """``card`` under each name it can bear for ``month``, in the order to
+    ask them."""
+    if card is _WALLONIA_CARD and month >= _FRENCH_FROM:
+        return card, _FRENCH_CARD
+    return (card,)
 
 
 @dataclass(frozen=True)
@@ -412,12 +432,13 @@ async def _current_upload(
     today = dt_util.now().date()
     first = today.replace(day=1)
     in_belgium = dt_util.now(await dt_util.async_get_time_zone(_BELGIUM) or UTC).date()
-    for month in (first, (first - timedelta(days=1)).replace(day=1)):
-        named = await _first_uploads(session, contract, card, month, 1)
+    before = (first - timedelta(days=1)).replace(day=1)
+    for month, named_card in [(m, c) for m in (first, before) for c in cards_for(card, m)]:
+        named = await _first_uploads(session, contract, named_card, month, 1)
         later = await later_in_force(
             session,
             contract.code,
-            card.token,
+            named_card.token,
             month,
             in_belgium,
             uploaded_by=False,
@@ -434,7 +455,7 @@ async def _current_upload(
             continue
         shown = named[-1]
         for version in range(2, MAX_VERSION + 1 if later is None else 2):
-            found = await _first_uploads(session, contract, card, month, version)
+            found = await _first_uploads(session, contract, named_card, month, version)
             if not found:
                 break
             shown = found[-1]
@@ -568,6 +589,39 @@ def _places(
     return (folders + inline,)
 
 
+async def _made_by_day(
+    session: aiohttp.ClientSession, contract: _ContractDef, card: _Card, day: date
+) -> list[str]:
+    """The uploads of ``card`` for ``day``'s month to read for ``day``, the
+    likeliest first (:func:`_fetch_in_force`)."""
+    first = day.replace(day=1)
+    belgium = await dt_util.async_get_time_zone(_BELGIUM) or UTC
+    # No card has a later version before the upload folders, and a
+    # month before them does not wait on the index.
+    later = None
+    versions = await _versions(session, contract, card, first, 1)
+    if first >= _UPLOAD_FOLDERS_FROM:
+        later = await later_in_force(
+            session,
+            contract.code,
+            card.token,
+            first,
+            day,
+            uploaded_by=True,
+            first_up=any(versions[0]),
+        )
+    if later is None:
+        # The later versions by name, the first's already asked.
+        versions += await _versions(session, contract, card, first, start=2)
+    names = list(later or ())
+    for number, places in reversed(list(enumerate(versions, start=1))):
+        # Each place's newest name first, the order uploads of one
+        # moment and uploads without a date are read in.
+        uploads = [upload for found in places for upload in reversed(found)]
+        names += made_by(uploads, day, belgium, or_earliest=number == 1)
+    return names
+
+
 async def _fetch_in_force(
     session: aiohttp.ClientSession, contract_id: str, region: str, day: date
 ) -> SupplierSnapshot | None:
@@ -601,30 +655,11 @@ async def _fetch_in_force(
     if card.page is not None:
         names = [url for group in _places(contract, card, first) for url in group]
     else:
-        belgium = await dt_util.async_get_time_zone(_BELGIUM) or UTC
-        # No card has a later version before the upload folders, and a
-        # month before them does not wait on the index.
-        later = None
-        versions = await _versions(session, contract, card, first, 1)
-        if first >= _UPLOAD_FOLDERS_FROM:
-            later = await later_in_force(
-                session,
-                contract.code,
-                card.token,
-                first,
-                day,
-                uploaded_by=True,
-                first_up=any(versions[0]),
-            )
-        if later is None:
-            # The later versions by name, the first's already asked.
-            versions += await _versions(session, contract, card, first, start=2)
-        names = list(later or ())
-        for number, places in reversed(list(enumerate(versions, start=1))):
-            # Each place's newest name first, the order uploads of one
-            # moment and uploads without a date are read in.
-            uploads = [upload for found in places for upload in reversed(found)]
-            names += made_by(uploads, day, belgium, or_earliest=number == 1)
+        names = [
+            name
+            for named_card in cards_for(card, first)
+            for name in await _made_by_day(session, contract, named_card, day)
+        ]
     for name in names:
         try:
             snapshot = await _read(session, contract_id, region, name)
@@ -669,14 +704,17 @@ _INDEX_PDF_RE = re.compile(r"EV-\d{4}-Indexatieparameters-nl")
 
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """ZTP-RLP-M by month, off the first parameter document the index page
-    links on EnergyVision's own site."""
+    links on EnergyVision's own site, for the renamed index of the cards
+    from January 2027 too (``add_renamed``)."""
     page = await fetch_text(session, _INDEX_PAGE_URL)
     for _opened, href, _closed in elements(page, _HREF_RE, QUOTE_RE, attributes=False):
         if _linked_file(href, _INDEX_PDF_RE) is None:
             continue
         url = urljoin(_INDEX_PAGE_URL, href)
         if on_site(url, _SITE):
-            return parse_index_document(await fetch_pdf_text_layout(session, url))
+            table = parse_index_document(await fetch_pdf_text_layout(session, url))
+            add_renamed(table, _INDEX, _RENAMED)
+            return table
     raise ExtractorError("EnergyVision: no parameter document linked")
 
 
@@ -722,12 +760,12 @@ def parse_snapshot(
     _check_card(text, contract, region)
     card_month = _card_month(text)
     vat_rate = printed_vat_rate(text, *_VAT_RES)
-    if vat_rate is None:
+    if vat_rate is None and _TITLE_RE.search(text) is None:
         raise ExtractorError("EnergyVision: VAT statement not found")
     return SupplierSnapshot(
         supplier="energyvision",
         contract=contract_id,
-        energy=_energy(text, contract, 1.0 + vat_rate),
+        energy=_energy(text, contract, vat_rate),
         dsos=network(text, region, card_month),
         taxes=taxes(text, region, vat_rate),
         source_url=source_url,
@@ -745,9 +783,30 @@ _PRINTED_NAME_RE = re.compile(r"\bEV-\d{4}-([A-Z0-9]{2,12})(?:-(BXL|WAL))?(?![A-
 _REGION_OF_TOKEN = {None: REGION_FLANDERS, "BXL": REGION_BRUSSELS, "WAL": REGION_WALLONIA}
 
 
+# The "Goedkope stroom" cards of January 2027 print no name. Their title,
+# "Tariefkaart – januari 2027 - particulier" or "Barème tarifaire – janvier
+# 2027 - particuliers", says they are a household's, and its language tells
+# the region: the French card carries the Walloon fee, the Dutch one the
+# Flemish. The product is told by its wording, the one-year fixed one by what
+# the electricity cards of that month print ("3 jaar vast", "3 ans fixe").
+_TITLE_RE = re.compile(
+    r"^(Tariefkaart|Barème tarifaire) – [A-Za-zÀ-ÿ]+ 20\d{2} - particulier", re.MULTILINE
+)
+_REGION_OF_TITLE = {"Tariefkaart": REGION_FLANDERS, "Barème tarifaire": REGION_WALLONIA}
+_TITLED = {
+    "GSG": re.compile(r"Goedkope stroom – Gas|Électricité bon marché – Gaz"),
+    "GS1JVG": re.compile(r"\b1 (?:jaar vast|an fixe)\b"),
+}
+
+
 def _check_card(text: str, contract: _ContractDef, region: str) -> None:
     """Refuse a card printing the name of another product or region."""
     printed = [(m[1], _REGION_OF_TOKEN[m[2]]) for m in _PRINTED_NAME_RE.finditer(text)]
+    title = _TITLE_RE.search(text)
+    if not printed and title is not None:
+        product = _TITLED.get(contract.code)
+        if _REGION_OF_TITLE[title[1]] != region or product is None or not product.search(text):
+            raise ExtractorError(f"EnergyVision: the card is not {contract.code} in {region}")
     if printed and not any(
         code.startswith(contract.code) and where == region for code, where in printed
     ):
@@ -757,8 +816,11 @@ def _check_card(text: str, contract: _ContractDef, region: str) -> None:
         )
 
 
-# "Tariefkaart september 2026" or "Carte tarifaire septembre 2026".
-_CARD_MONTH_RE = re.compile(r"(?:Tariefkaart|Carte tarifaire)\s+([A-Za-zÀ-ÿ]+)\s+(20\d{2})")
+# "Tariefkaart september 2026", "Carte tarifaire septembre 2026" or, with a
+# dash, the titles of _TITLE_RE.
+_CARD_MONTH_RE = re.compile(
+    r"(?:Tariefkaart|Carte tarifaire|Barème tarifaire)\s+(?:–\s+)?([A-Za-zÀ-ÿ]+)\s+(20\d{2})"
+)
 
 
 def _card_month(text: str) -> date:
@@ -779,38 +841,62 @@ _ENERGY_RE = re.compile(
     r"(?:Fossiel gas|Gaz fossile)\s*[–-]\s*(variabel|variable|vast|fixe)\s+(\d+ ?,\d+)\s*€cent/kWh"
 )
 _FEE_RE = re.compile(r"(?:Vaste vergoeding|Frais fixes)\s+(\d+(?:,\d+)?)\s*€/(?:jaar|an)")
+# The same two on the cards of _TITLE_RE, side by side and with their first
+# letters set apart: "E nergieprijs - variabel V aste vergoeding", then "6,98
+# 50,00", then "c€/kWh (incl. btw) €/jaar".
+_PRICES_RE = re.compile(
+    r"(?:E ?nergieprijs|P ?rix de l’énergie) - (variabel|variable|vast|fixe) "
+    r"(?:V ?aste vergoeding|R ?edevance fixe)\n(\d+,\d+) (\d+,\d+)\n"
+    r"c€/kWh \((?:incl\. btw|TVA comprise) ?\)[ *]+€/ ?(?:jaar|an)$",
+    re.MULTILINE,
+)
+# The column of text beside the formula can break it up between two words of
+# the index's name.
+_GAP = r"(?:\s+|[^\n]{0,120}\n)"
 # From the word the cards print before it, so that a figure laid out in two
 # pieces ("1 ,02") or with a point is not read from its middle.
 _FORMULA_RE = re.compile(
-    r"formule(?: suivante)?\s*:\s*(\d+ ?,\d+)\s*x\s*ZTP-RLP-M\s*\+\s*(\d+(?: ?,\d+)?)\s*EUR/MWh"
+    r"formule(?: suivante)?\s*:\s*(\d+ ?,\d+)\s*[x×]\s*("
+    + "|".join(_GAP.join(name.split()) for name in (_INDEX, _RENAMED))
+    + r")\s*\+\s*(\d+(?: ?,\d+)?)\s*EUR/MWh"
 )
 
 
-def _energy(text: str, contract: _ContractDef, vat: float) -> FixedRates | IndexedRates:
-    energy = _ENERGY_RE.search(text)
-    fee = _FEE_RE.search(text)
-    if energy is None or fee is None:
-        raise ExtractorError("EnergyVision: energy price or fixed fee not found")
+def _energy(text: str, contract: _ContractDef, vat_rate: float | None) -> FixedRates | IndexedRates:
+    beside = _PRICES_RE.search(text)
+    if beside is not None:
+        word, printed, fee = beside.groups()
+    else:
+        energy = _ENERGY_RE.search(text)
+        yearly = _FEE_RE.search(text)
+        if energy is None or yearly is None:
+            raise ExtractorError("EnergyVision: energy price or fixed fee not found")
+        (word, printed), fee = energy.groups(), yearly.group(1)
     # The price row names the product's kind, which is what tells the fixed
     # card from the variable one; the history page has filed one as the other.
-    fixed = energy.group(1) in ("vast", "fixe")
+    fixed = word in ("vast", "fixe")
     if fixed != (contract.kind == "fixed"):
-        raise ExtractorError(f"EnergyVision: {energy.group(0)!r} is not a {contract.code} card")
-    price = to_float(energy.group(2)) / 100.0
+        raise ExtractorError(f"EnergyVision: a {word!r} price is not a {contract.code} card's")
+    price = to_float(printed) / 100.0
     if fixed:
-        return FixedRates(price=price, yearly_fixed_fee=to_float(fee.group(1)))
+        return FixedRates(price=price, yearly_fixed_fee=to_float(fee))
     formula = _FORMULA_RE.search(text)
     if formula is None:
         raise ExtractorError("EnergyVision: ZTP-RLP-M formula not found")
+    factor, name, base = formula.groups()
+    index = _RENAMED if name.startswith("M") else _INDEX
     # EUR/MWh excluding VAT: per EUR/MWh of index the factor is a thousandth
-    # of a EUR/kWh, grossed by the card's rate.
+    # of a EUR/kWh, grossed by the card's rate, or by a household's where it
+    # states none.
+    vat = 1.0 + (VAT_RATE_REDUCED if vat_rate is None else vat_rate)
     return IndexedRates(
-        factor=to_float(formula.group(1)) * vat / 1000.0,
-        base=to_float(formula.group(2)) * vat / 1000.0,
-        index=_INDEX,
+        factor=to_float(factor) * vat / 1000.0,
+        base=to_float(base) * vat / 1000.0,
+        index=index,
         price=price,
-        yearly_fixed_fee=to_float(fee.group(1)),
-        formula=text[formula.start(1) : formula.end()],
+        yearly_fixed_fee=to_float(fee),
+        formula=f"{factor} x {index} + {base} EUR/MWh",
+        vat_grossed=("factor", "base") if vat_rate is None else (),
     )
 
 

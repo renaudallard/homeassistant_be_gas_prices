@@ -1,6 +1,7 @@
 # EnergyVision and Brusol
 
-Module: `custom_components/be_gas_prices/providers/energyvision.py`.
+Module: `custom_components/be_gas_prices/providers/energyvision.py`, its
+network tables and levies in `_energyvision_network.py` beside it.
 Tests: `tests/test_energyvision.py`, fixtures in
 `tests/fixtures/energyvision/` (Brusol under `brusol/`).
 
@@ -103,6 +104,12 @@ Tests: `tests/test_energyvision.py`, fixtures in
   where the card it shows differs from the one read
   (`scripts/energyvision_listing.py`). The card archive's replay of a
   stored row gives the index the row's own cards alone.
+- From January 2027 the French cards of the "Goedkope stroom" products are
+  named by their language alone, `EV-0127-GSG-fr.pdf` (put up on 31 December
+  2026), and GGSG's still `EV-0127-GGSG-WAL-fr.pdf`. From that month a
+  Walloon card is asked under both names, `WAL-fr` first, the month before
+  only where neither is up (`cards_for`). On 31 December the listing's
+  script still built the old name alone.
 - Limits of the index: a closed month or a signing day is read off the
   index as it stands, so an upload whose document EnergyVision deleted or
   pointed at another file is no longer seen, and a day read after that
@@ -230,6 +237,45 @@ the Dutch and the French cards.
   since the two smallest rows carry their footnote digit inline
   ("<= 10 m3/h 2 3,56").
 
+### From January 2027
+
+The cards of January 2027 (GSG `nl` and `fr`, GGSG `nl` and `WAL-fr`) print
+the network tables and the levies of the three regions, and name the index
+"M ZTP rek gem EOD EEX". What changes in the reading:
+
+- Region: only the card's own is read, since the yearly fee is the region's
+  (50 € on the Dutch cards, 70 € on the French ones, as in December). GGSG's
+  cards still print their name. GSG's print none: their title, "Tariefkaart –
+  januari 2027 - particulier" or "Barème tarifaire – janvier 2027 -
+  particuliers", gives the region by its language, and the product by its
+  wording. A one-year fixed card in that layout was not out on 31 December;
+  one is taken by "1 jaar vast" or "1 an fixe", as that month's fixed
+  electricity cards word it ("3 jaar vast"), with a "vast" price row.
+  Neither is read for Brussels.
+- GSG's price and fee stand side by side, "E nergieprijs - variabel V aste
+  vergoeding", then "6,98 50,00", then "c€/kWh (incl. btw) €/jaar", and its
+  formula is broken up by the column beside it. It states no VAT rate: the
+  formula is grossed at a household's 6% (`vat_grossed`), as Bolt's is.
+- Tables, after "Vlaams Gewest - Nettarieven fossiel gas" or "Région
+  flamande – Tarifs de réseau gaz fossile" and "Waals Gewest" or "Région
+  wallonne" likewise: the fixed term first in every tier, in Wallonia too:
+  `TECTEO RESA 35,21 5,18 124,25 2,82 980,08 2,52 0,148`. "Fluvius Midden
+  -Vl." is Midden-Vlaanderen.
+- Levies: one row with a column a region, "Federale accijns, verbruik 0 -
+  12.000 kWh (€cent/kWh) 1,09286 1,09286 1,09286", "Aansluitingsvergoeding
+  (€cent/kWh) - 0,07500 -". The excise printed is still 2026's, where the
+  law's for January 2027 is 1,20734 and 1,29744 with VAT, which is what is
+  billed; the connection fee is still ten times the law's.
+- The index: the cards still weigh the volume by an RLP and speak of
+  ZTP-RLP-M in the same paragraph, but "rek gem" is the arithmetic mean and
+  6,98 is the formula at the estimate Frank's cards of the month stand on,
+  60,1009, not at EBEM's RLP-weighted 60,0979, which gives 6,97. What will be
+  billed under the new name is not proven, so it is an index of its own
+  (`_RENAMED`), priced on the ZTP-RLP-M values as a stand-in, provisional,
+  until EnergyVision publishes some under that name (`add_renamed`). The
+  parameter document of January was not out on 31 December; one under
+  another heading than ZTP-RLP-M fails the read.
+
 ## The index
 
 https://www.energyvision.be/nl-be/indexatieparameters links
@@ -310,6 +356,10 @@ refused below; the months before are read for their energy leg only.
 
 ## Card errors, read as printed
 
+- Transport on the cards of January 2027: 0,1484 €cent/kWh in Flanders and
+  0,148 in Wallonia, where Luminus and Frank print 0,1717 and EBEM 0,172 for
+  the same year. December's printed 0,165 like the others'. Billed as
+  printed, about 4 EUR a year low at 17 000 kWh.
 - Walloon connection fee from the September 2026 cards on, both products,
   still printed in December: **0,07500 €cent/kWh, ten times the regulated
   0,0075** (CWaPE). Engie's card prints 0,00750, the supplier survey found
@@ -377,6 +427,9 @@ Not modelled: the one-off welcome credit the Flemish cards print
 - Wallonia: the reversed column order, ORES and RESA rows, the 0,00075
   connection fee as printed and billed at the law's 0,000075, the 4,876
   electricity excise on GS1JVG not read, priced on the law or refused.
+- January 2027: the four real cards, price, formula, fee, VAT, levies and
+  network, each refused for another product or region, and the French ones
+  found under either name; a made-up one-year fixed card in that layout.
 - Brussels: the Sibelga row with metering last, the nine levy amounts.
 - August 2026: Brusol's first upload with the old levies, the Walloon plain
   name with the regulated fee, the `_0` re-upload and the GS1JVG card read

@@ -23,6 +23,14 @@ does the same for [Frank](providers/frank.md), within 0,02 EUR/MWh of it in
 all and their cards print a yearly forecast: they are priced on Mega's monthly
 means of the EGSI prices their formulas name, provisional for good.
 
+One is not measured yet. [Frank](providers/frank.md) and
+[EnergyVision](providers/energyvision.md) name a new index on their cards from
+January 2027, "M ZTP rek gem EOD EEX", and publish no value under it so far.
+Its months take the value of the index each named before, provisional until
+there is one of its own. "Rek gem" reads as a plain mean where that one is
+weighted by the RLP: Mega's plain monthly mean and Frank's weighted value were
+0,55% apart on average over 22 months, and 3,24% at most.
+
 ## Calorific values (Atrias)
 
 `calorific.py` reads the monthly gross calorific value of every gas reception

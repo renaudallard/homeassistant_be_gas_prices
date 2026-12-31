@@ -37,10 +37,12 @@ import pytest
 from freezegun import freeze_time
 
 from custom_components.be_gas_prices import excise_law, tarbel
+from custom_components.be_gas_prices.bill import IndexValue, index_for
 from custom_components.be_gas_prices.compare import Quote, candidates
 from custom_components.be_gas_prices.compare_table import quote_table
 from custom_components.be_gas_prices.const import (
     DSO_FLUVIUS_ANTWERPEN,
+    DSO_FLUVIUS_MIDDEN_VLAANDEREN,
     DSO_ORES,
     DSO_RESA,
     DSO_SIBELGA,
@@ -779,6 +781,156 @@ def test_from_november_2026_a_card_is_asked_in_the_upload_folders_first() -> Non
     assert energyvision._places(contract, brusol, date(2026, 11, 1), 2) == ()
 
 
+@pytest.mark.parametrize(
+    ("contract", "region", "name", "fee", "stated"),
+    [
+        (_GSG, REGION_FLANDERS, "EV-0127-GSG-nl.pdf", 50.0, None),
+        (_GSG, REGION_WALLONIA, "EV-0127-GSG-fr.pdf", 70.0, None),
+        (_GGSG, REGION_FLANDERS, "EV-0127-GGSG-nl.pdf", 50.0, 0.06),
+        (_GGSG, REGION_WALLONIA, "EV-0127-GGSG-WAL-fr.pdf", 70.0, 0.06),
+    ],
+)
+def test_the_january_2027_cards_are_read(
+    contract: str, region: str, name: str, fee: float, stated: float | None
+) -> None:
+    """Every card of January 2027 prints the three regions' tables and names
+    the index "M ZTP rek gem EOD EEX". Goedkope stroom's print their price
+    and fee side by side, the formula broken up by the column beside it, and
+    no VAT rate: the formula is grossed at a household's."""
+    snap = energyvision.parse_snapshot(contract, region, _card(name))
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.index == "M ZTP rek gem EOD EEX"
+    assert energy.formula == "1,02 x M ZTP rek gem EOD EEX + 4,5 EUR/MWh"
+    assert energy.price == pytest.approx(0.0698)
+    assert energy.yearly_fixed_fee == pytest.approx(fee)
+    assert energy.factor == pytest.approx(1.02 * 1.06 / 1000)
+    assert energy.base == pytest.approx(4.5 * 1.06 / 1000)
+    assert energy.vat_grossed == (("factor", "base") if stated is None else ())
+    # The regulator's estimate Frank's cards of the month stand on, 60,1009.
+    assert round(energy.at(60.1009), 4) == pytest.approx(energy.price)
+    assert snap.publication_label == "2027-01"
+    assert snap.valid_until == date(2027, 1, 31)
+    assert snap.taxes.card_vat_rate == stated
+    assert snap.taxes.excise_bands == (
+        (12000.0, pytest.approx(0.0109286)),
+        (None, pytest.approx(0.0118296)),
+    )
+    assert snap.taxes.energy_contribution == 0.0
+    assert snap.taxes.osp_by_caliber is None
+    if region == REGION_FLANDERS:
+        assert set(snap.dsos) == set(FLUVIUS_KEYS)
+        assert snap.taxes.connection_fee == 0.0
+        midden = snap.dsos[DSO_FLUVIUS_MIDDEN_VLAANDEREN]
+        assert midden.metering_per_year == pytest.approx(19.59)
+        assert midden.transport == pytest.approx(0.001484)
+        assert midden.tiers[TIER_T1].fixed_per_year == pytest.approx(15.43)
+        assert midden.tiers[TIER_T1].proportional == pytest.approx(0.0223983)
+        assert midden.tiers[TIER_T2].fixed_per_year == pytest.approx(81.97)
+        assert midden.tiers[TIER_T2].proportional == pytest.approx(0.0090945)
+        assert midden.tiers[TIER_T3].fixed_per_year == pytest.approx(554.16)
+        assert midden.tiers[TIER_T3].proportional == pytest.approx(0.0059466)
+        return
+    assert set(snap.dsos) == {DSO_ORES, DSO_RESA}
+    # As printed, ten times the law's, which is what is billed.
+    assert snap.taxes.connection_fee == pytest.approx(0.00075)
+    ores, resa = snap.dsos[DSO_ORES], snap.dsos[DSO_RESA]
+    assert (ores.metering_per_year, ores.transport) == (0.0, pytest.approx(0.00148))
+    assert ores.tiers[TIER_T1].fixed_per_year == pytest.approx(33.97)
+    assert ores.tiers[TIER_T1].proportional == pytest.approx(0.0466)
+    assert ores.tiers[TIER_T2].fixed_per_year == pytest.approx(152.71)
+    assert ores.tiers[TIER_T2].proportional == pytest.approx(0.0238)
+    assert resa.tiers[TIER_T1].fixed_per_year == pytest.approx(35.21)
+    assert resa.tiers[TIER_T3].proportional == pytest.approx(0.0252)
+
+
+@pytest.mark.parametrize(
+    ("contract", "region", "name"),
+    [
+        (_GSG, REGION_WALLONIA, "EV-0127-GSG-nl.pdf"),
+        (_GSG, REGION_BRUSSELS, "EV-0127-GSG-nl.pdf"),
+        (_GGSG, REGION_FLANDERS, "EV-0127-GSG-nl.pdf"),
+        (_GS1JVG, REGION_FLANDERS, "EV-0127-GSG-nl.pdf"),
+        (_GSG, REGION_FLANDERS, "EV-0127-GSG-fr.pdf"),
+        (_GSG, REGION_BRUSSELS, "EV-0127-GSG-fr.pdf"),
+        (_GSG, REGION_FLANDERS, "EV-0127-GGSG-nl.pdf"),
+        (_GGSG, REGION_FLANDERS, "EV-0127-GGSG-WAL-fr.pdf"),
+    ],
+)
+def test_a_january_2027_card_is_read_for_its_own_product_and_region(
+    contract: str, region: str, name: str
+) -> None:
+    """Each card carries every region's tables, so read for another region it
+    would bill that region's network under this one's fee."""
+    with pytest.raises(ExtractorError, match="the card is"):
+        energyvision.parse_snapshot(contract, region, _card(name))
+
+
+def test_a_one_year_fixed_card_in_the_january_2027_layout() -> None:
+    """Made up: the fixed gas card of January 2027 was not out on 31
+    December. Its price row and title are the ones of that month's
+    electricity cards ("Goedkope Stroom / 3 jaar vast")."""
+    text = _card("EV-0127-GSG-nl.pdf")
+    made = text.replace("nergieprijs - variabel", "nergieprijs - vast").replace(
+        "Goedkope stroom – Gas", "Goedkope Stroom\n1 jaar vast"
+    )
+    snap = energyvision.parse_snapshot(_GS1JVG, REGION_FLANDERS, made)
+    assert snap.energy == FixedRates(price=approx(0.0698), yearly_fixed_fee=approx(50.0))
+    # The variable card's price under the fixed one's title.
+    with pytest.raises(ExtractorError, match="variabel"):
+        energyvision.parse_snapshot(
+            _GS1JVG, REGION_FLANDERS, made.replace("nergieprijs - vast", "nergieprijs - variabel")
+        )
+
+
+@pytest.mark.parametrize(
+    ("contract", "read"),
+    [(_GSG, "EV-0127-GSG-fr.pdf"), (_GGSG, "EV-0127-GGSG-WAL-fr.pdf")],
+)
+async def test_the_french_card_of_january_2027_is_found_under_its_new_name(
+    contract: str, read: str
+) -> None:
+    """GSG's French card dropped the WAL of its name in January 2027, GGSG's
+    did not: December's, still under the old name, is passed over for it,
+    by the running month's fetch and by the closed month's."""
+    files = "https://www.energyvision.be/sites/default/files/"
+    december = "2026-11/EV-1226-GSG-WAL-fr.pdf"
+    head = _uploads(december, f"2026-12/{read}", root=files)
+
+    async def modified(session: object, url: str) -> str:
+        await head(session, url)
+        return "Thu, 31 Dec 2026 12:28:55 GMT"
+
+    with (
+        patch.object(energyvision, "head_or_raise", modified),
+        patch.object(energyvision, "later_in_force", AsyncMock(return_value=[])),
+        patch.object(
+            energyvision, "fetch_pdf_text_layout", AsyncMock(side_effect=lambda _s, _u: _card(read))
+        ),
+    ):
+        with freeze_time(datetime(2027, 1, 2, 8)):
+            snap = await energyvision.fetch(AsyncMock(), contract, REGION_WALLONIA)
+        with freeze_time(datetime(2027, 2, 2, 8)):
+            closed = await energyvision.fetch_for_month(
+                AsyncMock(), contract, REGION_WALLONIA, date(2027, 1, 1)
+            )
+    assert snap.source_url == f"{files}2026-12/{read}"
+    assert snap.publication_label == "2027-01"
+    assert closed == snap
+
+
+def test_a_walloon_card_is_asked_under_its_region_s_name_first() -> None:
+    """The French card of both names is every region's, the WAL one Wallonia's
+    own, and up to December 2026 there is no other."""
+    card = energyvision._WALLONIA_CARD
+    asked = [c.token for c in energyvision.cards_for(card, date(2027, 1, 1))]
+    assert asked == ["WAL-fr", "fr"]
+    assert energyvision.cards_for(card, date(2026, 12, 1)) == (card,)
+    assert energyvision.cards_for(energyvision._FLANDERS_CARD, date(2027, 1, 1)) == (
+        energyvision._FLANDERS_CARD,
+    )
+
+
 async def test_ggsg_s_october_card_is_read_from_the_upload_folder_it_sits_in() -> None:
     """Goedkope groene stroom's gas card of October 2026 is in 2026-09
     alone: inline-files answers 404 for it. The card asked is GGSG's own."""
@@ -1438,6 +1590,10 @@ async def test_fetch_index_follows_the_page_link() -> None:
         "EV-0926-Indexatieparameters-nl.pdf"
     )
     assert table["ZTP-RLP-M"]["2026-08"] == pytest.approx(61.822)
+    # What the cards of January 2027 call it is priced on the same values.
+    assert index_for(table, "M ZTP rek gem EOD EEX", "2026-08") == IndexValue(
+        table["ZTP-RLP-M"]["2026-08"], "2026-08", stand_in=True
+    )
 
 
 async def test_an_href_of_document_names_is_read_past_in_time() -> None:

@@ -32,6 +32,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 
 from ..const import (
+    DSO_FLUVIUS_MIDDEN_VLAANDEREN,
     DSO_ORES,
     DSO_RESA,
     DSO_SIBELGA,
@@ -42,6 +43,7 @@ from ..const import (
 from ._network import (
     FLUVIUS_LABELS,
     METERING,
+    ORES_LABELS,
     T1_FIXED,
     T1_PROP,
     T2_FIXED,
@@ -55,7 +57,7 @@ from ._network import (
     require_region,
     signing_dsos,
 )
-from ._parse import to_float
+from ._parse import cell_value, to_float
 from .base import DsoOverlay, ExtractorError, TaxOverlay
 
 _WALLONIA_LABELS = {
@@ -101,20 +103,91 @@ def network(text: str, region: str, card_month: date) -> dict[str, DsoOverlay]:
     return signing_dsos(lambda: _dsos(text, region), card_month, _TRANSPORT_COLUMN)
 
 
+# From January 2027 every card, Dutch or French, prints the tables of the
+# three regions one below the other, "Waals Gewest - Nettarieven fossiel
+# gas", then their levies side by side in the same order. Per tier the fixed
+# term comes first in all of them. The Brussels ones are not read: no card
+# is sold there any more.
+_SHARED: dict[str, tuple[re.Pattern[str], Mapping[str, str], Sequence[str]]] = {
+    REGION_FLANDERS: (
+        re.compile(
+            r"(?:Vlaams Gewest|Région flamande) [–-] "
+            r"(?:Nettarieven fossiel gas|Tarifs de réseau gaz fossile)"
+        ),
+        {**FLUVIUS_LABELS, "Fluvius Midden-Vl.": DSO_FLUVIUS_MIDDEN_VLAANDEREN},
+        (T1_FIXED, T1_PROP, T2_FIXED, T2_PROP, T3_FIXED, T3_PROP, METERING, TRANSPORT),
+    ),
+    REGION_WALLONIA: (
+        re.compile(
+            r"(?:Waals Gewest|Région wallonne) [–-] "
+            r"(?:Nettarieven fossiel gas|Tarifs de réseau gaz fossile)"
+        ),
+        {**ORES_LABELS, "TECTEO RESA": DSO_RESA},
+        (T1_FIXED, T1_PROP, T2_FIXED, T2_PROP, T3_FIXED, T3_PROP, TRANSPORT),
+    ),
+}
+_SHARED_LEVIES = (REGION_FLANDERS, REGION_WALLONIA, REGION_BRUSSELS)
+
+
+def _shared(text: str, region: str) -> re.Match[str] | None:
+    """The heading of ``region``'s table on a card holding every region's."""
+    return _SHARED[region][0].search(text) if region in _SHARED else None
+
+
 def _dsos(text: str, region: str) -> dict[str, DsoOverlay]:
-    after, labels, columns = _TABLES[region]
+    shared = _shared(text, region)
+    if shared is not None:
+        _heading, labels, columns = _SHARED[region]
+        after = shared.group(0)
+    else:
+        after, labels, columns = _TABLES[region]
     dsos = read_dsos(text, labels, columns, supplier="EnergyVision", after=after)
     require_region(dsos, region, "EnergyVision")
     return dsos
 
 
-def taxes(text: str, region: str, vat_rate: float) -> TaxOverlay:
-    """The levies a card of ``region`` prints."""
+def taxes(text: str, region: str, vat_rate: float | None) -> TaxOverlay:
+    """The levies a card of ``region`` prints, ``vat_rate`` None on one
+    that states no rate."""
+    if _shared(text, region) is not None:
+        return _shared_taxes(text, region, vat_rate)
     return TaxOverlay(
         excise_bands=_excise(text),
         energy_contribution=_energy_contribution(text),
         connection_fee=_connection_fee(text) if region == REGION_WALLONIA else 0.0,
         osp_by_caliber=_osp(text) if region == REGION_BRUSSELS else None,
+        card_vat_rate=vat_rate,
+    )
+
+
+# "Federale accijns, verbruik 0 - 12.000 kWh (€cent/kWh) 1,09286 1,09286
+# 1,09286", a column a region, "-" where it bills none.
+_SHARED_ROW = r" \(€cent/kWh\) (-|\d+,\d+) (-|\d+,\d+) (-|\d+,\d+)$"
+_ACCISE = r"^(?:Federale accijns, verbruik|Accise fédérale, consommation) "
+_SHARED_LOW_RE = re.compile(_ACCISE + r"0 - 12[ .]000 kWh" + _SHARED_ROW, re.MULTILINE)
+_SHARED_HIGH_RE = re.compile(_ACCISE + r"12[ .]000 - 150[ .]000 kWh" + _SHARED_ROW, re.MULTILINE)
+_SHARED_FEE_RE = re.compile(
+    r"^(?:Aansluitingsvergoeding|Redevance de raccordement)" + _SHARED_ROW, re.MULTILINE
+)
+
+
+def _shared_taxes(text: str, region: str, vat_rate: float | None) -> TaxOverlay:
+    """The levies of ``region`` on a card printing every region's: the
+    excise and the Walloon connection fee, which reads as printed or as
+    zero as on the cards before."""
+    column = _SHARED_LEVIES.index(region) + 1
+
+    def levy(row: re.Pattern[str]) -> float | None:
+        match = row.search(text)
+        rate = None if match is None else cell_value(match.group(column))
+        return None if rate is None else rate / 100.0
+
+    low, high = levy(_SHARED_LOW_RE), levy(_SHARED_HIGH_RE)
+    if low is None or high is None:
+        raise ExtractorError("EnergyVision: federal excise rows not found")
+    return TaxOverlay(
+        excise_bands=excise_bands(low, high),
+        connection_fee=(levy(_SHARED_FEE_RE) or 0.0) if region == REGION_WALLONIA else 0.0,
         card_vat_rate=vat_rate,
     )
 
