@@ -47,10 +47,13 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.loader import async_get_integration
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
+from homeassistant.util.json import SerializationError
 
 from custom_components.be_gas_prices import (
     calorific,
@@ -5224,6 +5227,26 @@ async def test_a_custom_entry_ignores_signing_figures_left_from_an_earlier_flow(
     assert energy.attributes["card_source"] == "live"
     component = hass.states.get("sensor.engie_flow_energy_component")
     assert component is not None and float(component.state) == pytest.approx(0.075)
+
+
+@pytest.mark.freeze_time("2026-09-15 10:00:00+02:00")
+@pytest.mark.parametrize("error", [WriteError("No space left"), SerializationError("Bad data")])
+async def test_a_store_that_cannot_be_written_keeps_the_prices(
+    hass: HomeAssistant, fetch: AsyncMock, caplog: pytest.LogCaptureFixture, error: Exception
+) -> None:
+    """Home Assistant raises it since 2027.1: the entry did not set up, and
+    an update made the prices unavailable. Every update writes again."""
+    with patch.object(Store, "async_save", AsyncMock(side_effect=error)) as save:
+        entry = await _setup(hass)
+        assert entry.state is ConfigEntryState.LOADED
+        caplog.clear()
+        save.reset_mock()
+        await entry.runtime_data.async_force_refresh(wait=True)
+        save.assert_awaited()
+    assert entry.runtime_data.last_update_success
+    price = hass.states.get("sensor.engie_flow_current_price")
+    assert price is not None and float(price.state) > 0
+    assert f"goes back to those saved last: {error}" in caplog.text
 
 
 async def _start_fix(flows: Any, issue_id: str) -> Any:

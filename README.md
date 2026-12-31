@@ -658,6 +658,10 @@ started after it was sold. Where a Repairs card quotes the error of the last
 fetch, it is shown as plain text: whatever a supplier's server answered
 cannot turn into a link or an image there.
 
+Where Home Assistant cannot write its storage, on a full disk say, the pricing
+goes on from memory and the log says so. A restart then starts from what was
+saved last.
+
 ## How often the integration polls
 
 Every hour, each entry runs one refresh:

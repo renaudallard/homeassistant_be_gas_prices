@@ -40,6 +40,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
+from homeassistant.util.json import SerializationError
 
 from . import excise_law, fluvius, law_archive, network_archive, tarbel, vat_rates
 from .bill import add_months
@@ -295,7 +297,16 @@ class _StoreMixin:
             # What the card archive kept of the network sheets, only where a
             # contract of the year takes its network from one.
             payload["network_archive"] = network_archive.held_table()
-        await self._store.async_save(payload)
+        try:
+            await self._store.async_save(payload)
+        except (SerializationError, WriteError) as err:
+            # Home Assistant logged this itself until 2027.1, which raises
+            # it: a full disk is no reason to lose the prices in memory.
+            _LOGGER.error(
+                "the card and the figures held could not be saved, and a restart "
+                "goes back to those saved last: %s",
+                err,
+            )
 
     def _restore_price_history(self, held: Any) -> None:
         """Adopt the stored price history check (``price_history.py``)."""
