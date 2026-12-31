@@ -185,7 +185,8 @@ def stand_in_name(index: str) -> str:
     supplier's own publication has not settled: the same index as another
     supplier publishes it, for the months after the supplier's own newest
     value (energie.be's TTF_RLP from Trevion's), the supplier's own monthly
-    means of an index it settles by the quarter (Luminus's TTF DAHW), or the
+    means of an index it settles by the quarter (Luminus's TTF DAHW), its
+    values under the name an index had before (``add_renamed``), or the
     supplier's own value while it can still move (Bolt's month just closed,
     on the first days of the next). A month priced on it stays provisional."""
     return f"{index}{_STAND_IN}"
@@ -198,6 +199,19 @@ def add_stand_in(table: IndexTable, index: str, values: Mapping[str, float]) -> 
     later = {month: value for month, value in values.items() if month > newest}
     if later:
         table[stand_in_name(index)] = later
+
+
+def add_renamed(table: IndexTable, index: str, name: str) -> None:
+    """File the values of ``index``, those of its stand-in included, as the
+    stand-in of ``name``, what the supplier's newer cards call the index, for
+    every month it publishes no value of under that name, those before its
+    first among them. The two may be computed another way, so a month priced
+    on them stays provisional."""
+    held = {**table.get(stand_in_name(index), {}), **table.get(index, {})}
+    own = table.get(name, {})
+    left = {month: value for month, value in held.items() if month not in own}
+    if left:
+        table[stand_in_name(name)] = left
 
 
 def is_stand_in(name: str) -> bool:

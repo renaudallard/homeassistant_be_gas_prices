@@ -585,7 +585,7 @@ def _index_checks(
         if off:
             yield Check(label, "fail", off)
             continue
-        source = "" if series is not borrowed else ", as another supplier publishes it"
+        source = "" if series is not borrowed else ", off the index's stand-in alone"
         yield Check(label, "ok", f"{newest}: {series[newest]:g} EUR/MWh{source}")
 
 

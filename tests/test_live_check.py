@@ -1687,7 +1687,7 @@ def test_an_index_only_another_supplier_publishes_is_checked_on_its_values() -> 
 
     fine = checked({"2026-09": 75.3, "2026-10": 88.05})
     assert fine.status == "ok"
-    assert fine.detail == "2026-10: 88.05 EUR/MWh, as another supplier publishes it"
+    assert fine.detail == "2026-10: 88.05 EUR/MWh, off the index's stand-in alone"
     assert checked({"2026-08": 61.7}).status == "fail"
     assert checked({"2026-07": 53.0, "2026-10": 88.05}).status == "fail"
 

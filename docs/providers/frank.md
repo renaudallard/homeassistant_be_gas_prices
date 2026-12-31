@@ -73,7 +73,8 @@ Module: `custom_components/be_gas_prices/providers/frank.py`. Tests:
   charge a new customer six months of subscription for a contract ended in
   its first six
   (`minimum_fee`, [the pricing
-  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
+  model](../pricing-model.md#the-fee-of-a-contract-left-early)), up to
+  December 2026: no January 2027 card has the clause.
 - The November 2026 JN card prints its subscription as "0,00*": "Gedurende
   de eerste 12 maanden van het contract ontvang je een maandelijkse korting
   op de abonnementskosten, waardoor deze worden verlaagd naar € 0,00 per
@@ -115,7 +116,8 @@ Module: `custom_components/be_gas_prices/providers/frank.py`. Tests:
 - Formula: "Formule Gasprijs: (0,1000 x M ZTP RLP0N EOD EEX + 0,46) x 1,06 in
   EURct/kWh". The index is in EUR/MWh, so factor = 0,1000 / 100 x 1,06 and
   base = 0,46 / 100 x 1,06, with the multiplier the formula prints (not
-  grossed again).
+  grossed again). From January 2027 the cards name the index "M ZTP rek gem
+  EOD EEX" (see below); any other name is refused.
 - Price: "Verwacht volgens methode VNR voor september 2026 (EURct/kWh)
   7,0818" ("VREG", the regulator's old name, on the older cards). It is the
   formula at a VNR estimate the card does not print; EBEM prints the same
@@ -128,7 +130,8 @@ Module: `custom_components/be_gas_prices/providers/frank.py`. Tests:
 - VAT: "De tarieven (incl. 6% btw, tenzij anders vermeld)" into
   `card_vat_rate`.
 - DSO table, "N ettarieven" (the heading's first letter is set apart) to
-  "Informatie over uw tariefformule": Databeheer (EUR/year), Transport
+  "Informatie over uw tariefformule" ("je" from January 2027): Databeheer
+  (EUR/year), Transport
   (EURct/kWh), Kleinverbruik Variabel, Vast, Gemiddeld verbruik Variabel,
   Vast. The text has one figure per line under the area name ("Antwerpen" /
   "18,92" / "0,1654" / ...; Limburg and West share their line with the first
@@ -152,6 +155,19 @@ Module: `custom_components/be_gas_prices/providers/frank.py`. Tests:
   61.9"). The column is found by its heading; dot decimals, the odd comma
   elsewhere in the table; M TTF RLP0N EOD EEX has been empty since June
   2024.
+- The cards of January 2027 name "M ZTP rek gem EOD EEX", "rek gem" being
+  the arithmetic mean. What will be billed under that name is not proven:
+  the cards still split the volume of a billing period over its days by
+  Synergrid's RLP0N and charge each day's part at that day's ZTP price,
+  which makes a month cost the RLP-weighted price, but their expected price
+  stands on an estimate of 60,1009, no longer on the 60,0979 of the
+  RLP-weighted ZTP that EBEM prints. The two means were 0,55% apart on
+  average over 22 months, 3,2% at most (Mega's "ZTP mensuel" against
+  Frank's column). On 31 December 2026 the page's table still had the
+  RLP0N column and none under the new name. So the new name is an index of
+  its own (`_RENAMED`), read off its column once there is one and until
+  then priced on the RLP0N values, OCTA+'s after them, as a stand-in: a
+  month priced so stays provisional (`add_renamed`).
 - While the page has no value for the month just closed (October was still
   its newest on 22 December 2026), OCTA+'s ZTP RLP M stands in for the
   months after the newest, provisional (`add_stand_in`). Over the 25 months
@@ -205,7 +221,9 @@ Module: `custom_components/be_gas_prices/providers/frank.py`. Tests:
   `test_a_card_before_august_without_the_contribution_is_refused`.
 - `test_slim_title_as_sl_and_the_title_wins_over_the_sentence`,
   `test_the_clipped_march_2026_cards_are_refused`, `test_only_flanders`.
-- `test_index_page`.
+- `test_index_page`,
+  `test_the_renamed_index_is_priced_on_the_one_before_until_frank_publishes_it`,
+  `test_a_page_with_the_renamed_index_alone_is_read`.
 - Withdrawn: `test_the_korting_tier_is_withdrawn_in_november_2026`,
   `test_a_withdrawn_tier_is_not_fetched_but_its_past_months_are`.
 - JN's waiver: `test_the_november_jn_card_bills_the_subscription_it_waives`
@@ -214,6 +232,9 @@ Module: `custom_components/be_gas_prices/providers/frank.py`. Tests:
   `test_a_subscription_lowered_to_another_amount_than_nothing_is_refused`,
   `test_a_subscription_under_a_footnote_not_read_is_refused`.
 - `test_the_plus_card_reads_as_the_standard_tier_from_november_2026`.
+- January 2027: `test_the_january_2027_card_reads_under_its_new_index_name`,
+  `test_an_index_under_a_name_not_seen_is_refused`,
+  `test_the_january_2027_jn_card_still_names_october_s_subscription`.
 - The catalog: `test_the_terms_page_links_the_gas_tiers_sold` (the pages of
   September and November 2026), `test_a_gas_card_no_contract_reads_is_named`,
   `test_discover_reads_the_terms_page`.

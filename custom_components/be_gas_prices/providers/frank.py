@@ -48,7 +48,8 @@ Every tier prices the delivery month at
 
     (factor x M ZTP RLP0N EOD EEX + base) x 1,06 in EURct/kWh
 
-with the index, the RLP-weighted ZTP day price published by EEX, in EUR/MWh.
+with the index, the RLP-weighted ZTP day price published by EEX, in EUR/MWh
+("M ZTP rek gem EOD EEX" on the cards from January 2027, see _RENAMED).
 The formula carries its VAT, so it is not grossed again. The card only
 prints the formula at a VNR estimate ("Verwacht volgens methode VNR voor
 september 2026"). Frank publishes the realised index month by month in the
@@ -122,6 +123,7 @@ from .base import (
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    add_renamed,
     add_stand_in,
     no_card_listed,
 )
@@ -140,6 +142,14 @@ _GAS_ASSETS = '*[_type=="sanity.fileAsset" && originalFilename match "*Gas*"'
 
 # The index as the card and the terms page both name it.
 _INDEX = "M ZTP RLP0N EOD EEX"
+# What the cards from January 2027 name in its place. They still split the
+# volume over the days by the RLP0N and charge each day's part at that day's
+# ZTP price, which makes a month cost the RLP-weighted price, but the name
+# is a plain mean's ("rekenkundig gemiddelde") and the regulator's estimate
+# their price stands on is no longer the one of the RLP-weighted ZTP, 60,1009
+# against the 60,0979 EBEM prints. Priced on the values of the index before
+# until Frank publishes some under this name (``add_renamed``).
+_RENAMED = "M ZTP rek gem EOD EEX"
 
 _REGIONS = frozenset({REGION_FLANDERS})
 
@@ -513,7 +523,9 @@ _VAT_RE = re.compile(r"incl\.\s*(\d+)\s*%\s*btw")
 # "0,00*" on the JN card of November 2026, whose footnote waives it.
 _FEE_RE = re.compile(r"Abonnementskost \(EUR/maand\)\s+(\d+,\d+)(\s*\*)?")
 _FORMULA_RE = re.compile(
-    r"Formule Gasprijs:\s*\(\s*(\d+,\d+)\s*x\s*" + r"\s+".join(_INDEX.split()) + r"\s*"
+    r"Formule Gasprijs:\s*\(\s*(\d+,\d+)\s*x\s*("
+    + "|".join(r"\s+".join(name.split()) for name in (_INDEX, _RENAMED))
+    + r")\s*"
     r"(" + _DASH + r")\s*(\d+(?:,\d+)?)\s*\)\s*x\s*(\d+,\d+)\s*in EURct/kWh"
 )
 # The regulator is "VNR" on the recent cards and "VREG", its old name, on
@@ -531,12 +543,12 @@ def _energy(text: str) -> IndexedRates:
         raise ExtractorError("Frank Energie: formula, expected price or subscription not found")
     # EURct/kWh with the index in EUR/MWh, times the multiplier the formula
     # itself prints.
-    vat = to_float(formula.group(4))
-    base = parse_sign(formula.group(2)) * to_float(formula.group(3))
+    vat = to_float(formula.group(5))
+    base = parse_sign(formula.group(3)) * to_float(formula.group(4))
     return IndexedRates(
         factor=to_float(formula.group(1)) / 100.0 * vat,
         base=base / 100.0 * vat,
-        index=_INDEX,
+        index=" ".join(formula.group(2).split()),
         price=to_float(estimate.group(1)) / 100.0,
         yearly_fixed_fee=to_float(fee.group(1)) * 12.0,
         formula=" ".join(formula.group(0).split()),
@@ -551,16 +563,18 @@ _LABELS = {label.removeprefix("Fluvius "): key for label, key in FLUVIUS_LABELS.
 # The table comes out one figure per line under its area; joining every line
 # that opens on a figure to the one above rebuilds the rows.
 _FIGURE_LINE_RE = re.compile(r"\n[ \t]*(?=\d)")
+# "je" from January 2027.
+_NETWORK_END_RE = re.compile("Informatie over (?:uw|je) tariefformule")
 
 
 def _dsos(text: str) -> dict[str, DsoOverlay]:
     # "N ettarieven": the heading's first letter is set apart.
     start = re.search(r"N\s?ettarieven", text)
-    end = text.find("Informatie over uw tariefformule")
-    if start is None or end < start.end():
+    end = None if start is None else _NETWORK_END_RE.search(text, start.end())
+    if start is None or end is None:
         raise ExtractorError("Frank Energie: network table not found")
     dsos = read_dsos(
-        _FIGURE_LINE_RE.sub(" ", text[start.end() : end]),
+        _FIGURE_LINE_RE.sub(" ", text[start.end() : end.start()]),
         _LABELS,
         _COLUMNS,
         supplier="Frank Energie",
@@ -600,9 +614,11 @@ _VALUE_RE = re.compile(r"\d+(?:[.,]\d+)?")
 
 def parse_index_page(page: str) -> IndexTable:
     """The M ZTP RLP0N EOD EEX column of the terms page's "Index waarden"
-    table, in EUR/MWh, month by month ("Augustus 2026" | ... | "61.9").
+    table, in EUR/MWh, month by month ("Augustus 2026" | ... | "61.9"), and
+    the one under the name the cards of January 2027 give the index, where
+    there is one.
 
-    The column is found by its heading, since the table carries four indices
+    A column is found by its heading, since the table carries four indices
     and has dropped one of them before (M TTF RLP0N EOD EEX, empty since June
     2024). Its figures are dot decimals, with the odd comma elsewhere in the
     table.
@@ -611,22 +627,23 @@ def parse_index_page(page: str) -> IndexTable:
     end = page.find("</table>", start)
     if start < 0 or end < 0:
         raise ExtractorError("Frank Energie: index table not found")
-    column: int | None = None
-    values: dict[str, float] = {}
+    columns: dict[str, int] = {}
+    table: IndexTable = {}
     for cells in html_rows(page[start:end]):
-        if column is None:
-            if _INDEX in cells:
-                column = cells.index(_INDEX)
+        if not columns:
+            columns = {name: cells.index(name) for name in (_INDEX, _RENAMED) if name in cells}
             continue
         period = _PERIOD_RE.fullmatch(cells[0]) if cells else None
         month = MONTH_NAMES.get(period.group(1).lower()) if period else None
-        if period is None or month is None or len(cells) <= column:
+        if period is None or month is None or len(cells) <= max(columns.values()):
             raise ExtractorError(f"Frank Energie: unexpected index row {cells!r}")
-        if _VALUE_RE.fullmatch(cells[column]):
-            values[f"{period.group(2)}-{month:02d}"] = to_float(cells[column])
-    if not values:
+        for name, column in columns.items():
+            if _VALUE_RE.fullmatch(cells[column]):
+                values = table.setdefault(name, {})
+                values[f"{period.group(2)}-{month:02d}"] = to_float(cells[column])
+    if not table:
         raise ExtractorError(f"Frank Energie: no {_INDEX} values in the index table")
-    return {_INDEX: values}
+    return table
 
 
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
@@ -634,15 +651,17 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     for the months after Frank's newest, as a stand-in (``add_stand_in``):
     over November 2024 to October 2026 the two agreed within 0,02 EUR/MWh in
     every month but April and May 2025. OCTA+ out of reach leaves Frank's
-    own values."""
+    own values. The renamed index of the cards from January 2027 is given
+    the same (``add_renamed``)."""
     table = parse_index_page(await fetch_text(session, _TERMS_URL))
-    if max(table[_INDEX]) < last_closed_month():
+    if max(table.get(_INDEX, {}), default="") < last_closed_month():
         try:
             lent = await guarded("OCTA+", octaplus.fetch_index(session))
         except ExtractorError as err:
             _LOGGER.debug("OCTA+'s index not read for Frank: %s", error_text(err))
         else:
             add_stand_in(table, _INDEX, lent[octaplus.ZTP_INDEX])
+    add_renamed(table, _INDEX, _RENAMED)
     return table
 
 

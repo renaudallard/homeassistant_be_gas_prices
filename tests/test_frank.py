@@ -50,7 +50,7 @@ from custom_components.be_gas_prices.const import (
 )
 from custom_components.be_gas_prices.providers import frank, octaplus
 from custom_components.be_gas_prices.providers._rates import IndexedRates
-from custom_components.be_gas_prices.providers.base import ExtractorError
+from custom_components.be_gas_prices.providers.base import ExtractorError, add_renamed
 from custom_components.be_gas_prices.snapshot_codec import snapshot_from_json, snapshot_to_json
 from tests import fixture_page, fixture_text
 
@@ -75,6 +75,9 @@ JANUARY_SL = _PREFIX + "Elektriciteit Gas ZTP SL Januari 2026.pdf"
 JN_NOVEMBER = _PREFIX + "Gas ZTP JN November 2026.pdf"
 JN_OCTOBER = _PREFIX + "Gas ZTP JN Oktober 2026.pdf"
 PLUS_NOVEMBER = _PREFIX + "Gas ZTP Plus November 2026.pdf"
+# Frank's first cards in the wording of January 2027.
+STANDARD_2027 = _PREFIX + "Gas ZTP Januari 2027.pdf"
+JN_2027 = _PREFIX + "Gas ZTP JN Januari 2027.pdf"
 
 SEPTEMBER_CARDS = {
     "frank_variable": STANDARD,
@@ -565,6 +568,71 @@ def test_the_plus_card_reads_as_the_standard_tier_from_november_2026() -> None:
         frank.parse_snapshot("frank_variable_plus", REGION_FLANDERS, _card(STANDARD))
 
 
+def test_the_january_2027_card_reads_under_its_new_index_name() -> None:
+    """The cards of January 2027 name the index "M ZTP rek gem EOD EEX" and
+    head the text below the network table "Informatie over je tariefformule",
+    and they set no fee for leaving early."""
+    text = _card(STANDARD_2027)
+    snap = frank.parse_snapshot("frank_variable", REGION_FLANDERS, text)
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.index == "M ZTP rek gem EOD EEX"
+    assert energy.formula == (
+        "Formule Gasprijs: (0,1000 x M ZTP rek gem EOD EEX + 0,46) x 1,06 in EURct/kWh"
+    )
+    assert energy.factor == pytest.approx(0.1 / 100.0 * 1.06)
+    assert energy.base == pytest.approx(0.46 / 100.0 * 1.06)
+    assert energy.price == pytest.approx(0.068583)
+    assert energy.yearly_fixed_fee == pytest.approx(2.92 * 12)
+    assert snap.publication_label == "2027-01"
+    assert snap.valid_until == date(2027, 1, 31)
+    assert snap.minimum_fee is None
+    assert snap.taxes.excise_bands == (
+        (12000.0, pytest.approx(0.0120734)),
+        (None, pytest.approx(0.0129744)),
+    )
+    assert set(snap.dsos) == set(FLUVIUS_KEYS)
+    antwerpen = snap.dsos[DSO_FLUVIUS_ANTWERPEN]
+    assert antwerpen.metering_per_year == pytest.approx(19.59)
+    assert antwerpen.transport == pytest.approx(0.001717)
+    assert antwerpen.tiers[TIER_T1].proportional == pytest.approx(0.0222)
+    assert antwerpen.tiers[TIER_T1].fixed_per_year == pytest.approx(15.20)
+    assert antwerpen.tiers[TIER_T2].proportional == pytest.approx(0.0091)
+    assert antwerpen.tiers[TIER_T2].fixed_per_year == pytest.approx(80.69)
+
+
+def test_an_index_under_a_name_not_seen_is_refused() -> None:
+    """A name no card has printed is not taken for either of the two."""
+    text = _card(STANDARD_2027).replace("rek gem", "gem")
+    with pytest.raises(ExtractorError, match="formula"):
+        frank.parse_snapshot("frank_variable", REGION_FLANDERS, text)
+
+
+@freeze_time("2027-01-02 12:00:00+01:00")
+async def test_the_january_2027_jn_card_still_names_october_s_subscription(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(frank, "_NAMED_FEES", {})
+    files = "https://cdn.sanity.io/files/8navd656/production-be/"
+    october, january = f"{files}october.pdf", f"{files}january.pdf"
+    listed = [
+        {"originalFilename": JN_2027, "url": january, "_createdAt": "2026-12-30T13:38:59Z"},
+        {"originalFilename": JN_OCTOBER, "url": october, "_createdAt": "2026-09-30T08:00:00Z"},
+    ]
+    texts = {january: _card(JN_2027), october: _card(JN_OCTOBER)}
+    with (
+        patch.object(frank, "fetch_text", AsyncMock(return_value=json.dumps({"result": listed}))),
+        patch.object(
+            frank, "fetch_pdf_text_layout", AsyncMock(side_effect=lambda _s, url: texts[url])
+        ),
+    ):
+        snap = await frank.fetch(AsyncMock(), "frank_variable_jn", REGION_FLANDERS)
+    assert snap.publication_label == "2027-01"
+    assert snap.energy.price == pytest.approx(0.069008)
+    assert snap.energy.yearly_fixed_fee == pytest.approx(2.17 * 12)
+    assert snap.fee_waived_months == 12
+
+
 async def test_fetch_for_month_skips_an_upload_carrying_another_tier() -> None:
     """ "Gas ZTP Januari 2026 v2.pdf" is the Korting card, uploaded after the
     standard tier's own January card."""
@@ -648,8 +716,54 @@ async def test_fetch_index_reads_the_terms_page() -> None:
         table = await frank.fetch_index(AsyncMock())
     assert fetched.call_args.args[1] == "https://www.frankenergie.be/nl/voorwaarden"
     assert table["M ZTP RLP0N EOD EEX"]["2026-08"] == pytest.approx(61.9)
-    assert set(table) == {"M ZTP RLP0N EOD EEX"}
+    assert set(table) == {"M ZTP RLP0N EOD EEX", "M ZTP rek gem EOD EEX stand-in"}
     lender.assert_not_awaited()
+
+
+@pytest.mark.freeze_time("2027-02-03 10:00:00+01:00")
+async def test_the_renamed_index_is_priced_on_the_one_before_until_frank_publishes_it() -> None:
+    """The cards of January 2027 are priced on Frank's RLP0N values, and on
+    OCTA+'s after its newest, provisional; a column under the new name wins
+    the months it gives."""
+    page = fixture_page("frank", "voorwaarden_nl.html")
+    lent = {"ZTP RLP M": {"2026-08": 61.899, "2027-01": 58.2}}
+    old, new = "M ZTP RLP0N EOD EEX", "M ZTP rek gem EOD EEX"
+    with patch.object(octaplus, "fetch_index", AsyncMock(return_value=lent)):
+        with patch.object(frank, "fetch_text", AsyncMock(return_value=page)):
+            before = await frank.fetch_index(AsyncMock())
+        # The column beside it under the new name, as a page to come might.
+        renamed = page.replace("M TTF RLP0N EOD EEX", new)
+        assert renamed != page
+        with patch.object(frank, "fetch_text", AsyncMock(return_value=renamed)):
+            after = await frank.fetch_index(AsyncMock())
+    assert index_for(before, new, "2026-08") == IndexValue(61.9, "2026-08", stand_in=True)
+    assert index_for(before, new, "2027-01") == IndexValue(58.2, "2027-01", stand_in=True)
+    assert index_for(before, old, "2026-08") == IndexValue(61.9, "2026-08")
+    month = max(after[new])
+    assert index_for(after, new, month) == IndexValue(after[new][month], month)
+    assert after[new] != after[old]
+    assert after[old] == before[old]
+    assert index_for(after, new, "2027-01") == IndexValue(58.2, "2027-01", stand_in=True)
+
+
+def test_the_renamed_index_takes_the_months_before_its_first_too() -> None:
+    """A new installation has no table of before the first value under the new
+    name, and January's months would have none at all."""
+    old, new = "M ZTP RLP0N EOD EEX", "M ZTP rek gem EOD EEX"
+    table = {old: {"2026-12": 88.0, "2027-01": 58.2, "2027-02": 55.0}, new: {"2027-02": 54.8}}
+    add_renamed(table, old, new)
+    assert index_for(table, new, "2027-01") == IndexValue(58.2, "2027-01", stand_in=True)
+    assert index_for(table, new, "2027-02") == IndexValue(54.8, "2027-02")
+    assert index_for(table, new, "2027-03") == IndexValue(54.8, "2027-02")
+
+
+def test_a_page_with_the_renamed_index_alone_is_read() -> None:
+    page = fixture_page("frank", "voorwaarden_nl.html").replace(
+        "M ZTP RLP0N EOD EEX", "M ZTP rek gem EOD EEX"
+    )
+    table = frank.parse_index_page(page)
+    assert set(table) == {"M ZTP rek gem EOD EEX"}
+    assert table["M ZTP rek gem EOD EEX"]["2026-08"] == pytest.approx(61.9)
 
 
 @pytest.mark.freeze_time("2026-11-15 10:00:00+01:00")
@@ -675,7 +789,8 @@ async def test_octaplus_out_of_reach_leaves_frank_s_own_values(err: Exception) -
         patch.object(octaplus, "fetch_index", AsyncMock(side_effect=err)),
     ):
         table = await frank.fetch_index(AsyncMock())
-    assert table == frank.parse_index_page(page)
+    own = frank.parse_index_page(page)
+    assert table == {**own, "M ZTP rek gem EOD EEX stand-in": own["M ZTP RLP0N EOD EEX"]}
 
 
 def test_the_terms_page_links_the_gas_tiers_sold() -> None:
