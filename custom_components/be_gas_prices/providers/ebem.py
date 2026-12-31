@@ -34,10 +34,12 @@ folder that changes with every file:
         /media/<hash>/ebem_tariefkaart-gas-MM-YYYY.pdf
 
 From January 2027 each product, and household and small business, have a
-card of their own (EBEM's notice on the law of 12 July 2026). Their names
-were not known in December 2026, so every gas card of the month is read, and
-the one that heads its block with the product and is priced at a household's
-VAT rate is taken.
+card of their own (the law of 12 July 2026), named with the month last:
+
+        /media/<hash>/ebem_tariefkaart-aardgas-variabel-27_01-hh-YYYY-MM.pdf
+
+Every gas card of the month is read, and the one that heads its block with
+the product and is priced at a household's VAT rate is taken.
 
 The same page keeps every past month, which makes it the archive. Names
 before 2025 break the pattern (``gas-10-2024_web2.pdf``,
@@ -50,7 +52,10 @@ with ZTP in EUR/MWh. The card cannot know the delivery month's value ("Voor
 de huidige maand is deze index nog niet gekend"), so it prints the formula
 at the previous month's value ("Vorige maand bedroeg deze index 61,82"),
 excluding and including VAT, and again at a VNR estimate. The first is the
-figure at a known index and is what is read.
+figure at a known index and is what is read. The cards from January 2027
+write the same formula on the index in c EUR/kWh, "1,050 * Index + 0,675",
+the index being "D ZTP EOD EEX" with the volume spread over the days by the
+RLP0, which is the same weighting.
 
 The realised values are in EBEM's own parameters document, linked from the
 same page (``ebem_parameters_indexen-MM-YYYY.pdf``), page 4, column
@@ -58,7 +63,8 @@ same page (``ebem_parameters_indexen-MM-YYYY.pdf``), page 4, column
 2024 to August 2026 it holds is the figure the following card names as the
 previous month's.
 
-The network table is printed VAT inclusive with transport in EUR/MWh.
+The network table is printed VAT inclusive with transport in EUR/MWh, in
+c EUR/kWh from January 2027.
 """
 
 from __future__ import annotations
@@ -80,6 +86,7 @@ from ._network import (
     T2_PROP,
     T3_FIXED,
     T3_PROP,
+    TRANSPORT,
     TRANSPORT_MWH,
     excise_bands,
     printed_contribution,
@@ -117,9 +124,11 @@ from .base import (
 _LISTING_URL = "https://www.ebem.be/tarieven/"
 _SITE = "https://www.ebem.be"
 # "ebem_tariefkaart-gas-12-2026.pdf", "ebem_tariefkaart-elek-12-2026.pdf":
-# what the card is about, then its month.
+# what the card is about, then its month; from January 2027 the year first,
+# "ebem_tariefkaart-gas-27_01-hh-2027-01.pdf".
 _CARD_RE = re.compile(
-    r'href="(/media/[^"]+/ebem_tariefkaart-([^"/]{1,80})[-_](\d{2})-(\d{4})\.pdf)"'
+    r'href="(/media/[^"]+/ebem_tariefkaart-([^"/]{1,80})[-_]'
+    r'(?:(\d{2})-(\d{4})|(\d{4})-(\d{2}))\.pdf)"'
 )
 _PARAMETERS_RE = re.compile(r'href="(/media/[^"]+/ebem_parameters_indexen-(\d{2})-(\d{4})\.pdf)"')
 
@@ -159,8 +168,8 @@ def _by_month(found: Iterable[tuple[str, str, str]]) -> dict[date, list[str]]:
 
 def _gas_cards(page: str) -> dict[date, list[str]]:
     return _by_month(
-        (path, month, year)
-        for path, what, month, year in _CARD_RE.findall(page)
+        (path, month or later, year or first)
+        for path, what, month, year, first, later in _CARD_RE.findall(page)
         if "gas" in what.lower().replace("@", "a")
     )
 
@@ -221,7 +230,7 @@ def _household_card(text: str, contract: _ContractDef) -> bool:
         block, _network = _split(text, contract)
     except ExtractorError:
         return False
-    rate = printed_vat_rate(block, _VAT_RE)
+    rate = printed_vat_rate(block, *_VAT_RES)
     return rate is not None and rate < _BUSINESS_VAT
 
 
@@ -261,7 +270,7 @@ def parse_snapshot(
     _region(region)
     block, network = _split(text, contract)
     card_month = _card_month(block, contract)
-    vat_rate = printed_vat_rate(block, _VAT_RE)
+    vat_rate = printed_vat_rate(block, *_VAT_RES)
     if vat_rate is None:
         raise ExtractorError("EBEM: VAT rate not found")
     if vat_rate >= _BUSINESS_VAT:
@@ -285,6 +294,7 @@ def parse_snapshot(
 
 
 _HEADING = "TARIEFKAART EBEM "
+_HEADING_RE = re.compile(_HEADING, re.IGNORECASE)
 _NETWORK = "Nettarieven aardgas"
 
 
@@ -292,24 +302,28 @@ def _split(text: str, contract: _ContractDef) -> tuple[str, str]:
     """The product's own block of the card, and the shared network and tax
     part below both blocks.
 
-    Each block runs from its "TARIEFKAART EBEM <product>" heading to the next
+    Each block runs from its "TARIEFKAART EBEM <product>" heading
+    ("Tariefkaart EBEM G@s+" from January 2027, alone on its card) to the next
     heading or to the network table, whichever comes first, so a block never
     lends the other product its formula.
     """
-    start = text.find(_HEADING + contract.title)
+    heading = re.search(re.escape(_HEADING + contract.title), text, re.IGNORECASE)
     network = text.find(_NETWORK)
-    if start < 0 or network < start:
+    if heading is None or network < heading.start():
         raise ExtractorError(f"EBEM: no {contract.title} block on the card")
-    end = text.find(_HEADING, start + len(_HEADING))
-    if end < 0 or end > network:
-        end = network
-    return text[start:end], text[network:]
+    following = _HEADING_RE.search(text, heading.end(), network)
+    end = network if following is None else following.start()
+    return text[heading.start() : end], text[network:]
 
 
 # "TARIEFKAART EBEM Aardgas Variabel_26_04 september 2026", a version code
 # glued to the product; the 2025 cards put a dash before the month
-# ("G@S+_24_01 - januari 2025").
-_MONTH_RE = re.compile(r"\S*\s+(?:-\s+)?([a-z]+)\s+(\d{4})\b", re.IGNORECASE)
+# ("G@S+_24_01 - januari 2025"). From January 2027 it is on the line below,
+# "Tariefkaart EBEM G@s+ 27_01 particulieren", "Versie 2027 G01 – januari
+# 2027".
+_MONTH_RE = re.compile(
+    r"(?:\S*\s+(?:-\s+)?|[^\n]*\nVersie \d{4} \w+ – )([a-z]+)\s+(\d{4})\b", re.IGNORECASE
+)
 
 
 def _card_month(block: str, contract: _ContractDef) -> date:
@@ -320,7 +334,8 @@ def _card_month(block: str, contract: _ContractDef) -> date:
     return month_date(match.group(2), month, "EBEM")
 
 
-_VAT_RE = re.compile(r"INCL\.\s*BTW\s*(\d+)\s*%")
+# "INCL. BTW 6%", "incl. 6% BTW" from January 2027.
+_VAT_RES = (re.compile(r"INCL\.\s*BTW\s*(\d+)\s*%"), re.compile(r"incl\. (\d+)% BTW"))
 # What a business pays on gas; a household pays 6%.
 _BUSINESS_VAT = 0.21
 # "0,105 ZTP +0,675 7,1661 c€/kWh 7,5961 c€/kWh 7,2070 c€/kWh 7,6394 c€/kWh":
@@ -360,8 +375,73 @@ _FORMULA_TOLERANCE = 0.001
 # "Vaste vergoeding 66,04 €/jaar 70,00 €/jaar", excluding then including VAT.
 _FEE_RE = re.compile(r"Vaste vergoeding\s+(\d+,\d+)\s*€/jaar\s+(\d+,\d+)\s*€/jaar")
 
+# One row from January 2027, "66,0377 70,00 1,050 * Index + 0,675 8,2068
+# 8,6992 6,9853 7,4044": the fee, the formula, the price at the previous
+# month's index and at the VNR estimate, each pair excluding and including
+# VAT, under headings in €/jaar and c€/kWh.
+_ROW_RE = re.compile(
+    r"^\d+,\d+ (\d+,\d+) (\d+,\d+) \* Index ([" + SIGN_CHARS + r"]) (\d+,\d+)"
+    r" \d+,\d+ (\d+,\d+) \d+,\d+ (\d+,\d+)$",
+    re.MULTILINE,
+)
+_ROW_HEADING = (
+    "VASTE VERGOEDING (€/jaar) TARIEFFORMULE (c€/kWh) GESCHATTE JAARPRIJS (c€/kWh)\n"
+    "VORIGE MAAND (c€/kWh)\n"
+)
+# The price of each day by the volume the RLP0 gives it: the ZTP-RLP0 of the
+# cards before.
+_DAILY_RE = re.compile(
+    r"De toegepaste index is D ZTP EOD EEX\..{0,300}?op basis van het RLP0 profiel", re.DOTALL
+)
+# "De rekenkundig gemiddelde waarde van de index voor de voorbije maand was
+# 7,1971 c€/kWh. De voorspelling van de VNR voor de komende 12 maanden
+# bedraagt 6,009788 c€/kWh."
+_VALUES_RE = re.compile(
+    r"voorbije maand was\s+(\d+,\d+) c€/kWh\. De voorspelling van de VNR voor de komende"
+    r" 12 maanden\s+bedraagt\s+(\d+,\d+) c€/kWh"
+)
+# How far the price at the previous month's index may be off the formula:
+# both products' cards of January 2027 print it 0,3% under, as at 7,1731
+# where they name 7,1971. The one at the estimate is right to the last
+# figure, and is held to the tolerance of the cards before.
+_PREVIOUS_TOLERANCE = 0.01
+
+
+def _row_energy(block: str, vat: float) -> IndexedRates | None:
+    """The energy of a card from January 2027, or None on one without its
+    row. Its index is in c EUR/kWh, which the factor is put on EUR/MWh
+    from."""
+    row = _ROW_RE.search(block)
+    if row is None:
+        return None
+    values = _VALUES_RE.search(block)
+    if values is None or _ROW_HEADING not in block or _DAILY_RE.search(block) is None:
+        raise ExtractorError("EBEM: the formula's units or its index not found")
+    fee, slope, sign, constant, price, estimate = row.groups()
+    base = parse_sign(sign) * to_float(constant)
+    rates = IndexedRates(
+        factor=to_float(slope) / 1000.0 * vat,
+        base=base / 100.0 * vat,
+        index=_INDEX,
+        price=to_float(price) / 100.0,
+        yearly_fixed_fee=to_float(fee),
+        formula=f"{slope} D ZTP EOD EEX {sign} {constant} c€/kWh excl. BTW",
+    )
+    printed = (rates.price, to_float(estimate) / 100.0)
+    allowed = (_PREVIOUS_TOLERANCE, _FORMULA_TOLERANCE)
+    for figure, value, tolerance in zip(printed, values.groups(), allowed, strict=True):
+        index = to_float(value) * 10.0
+        if not formula_gives(figure, rates.factor, index, rates.base, tolerance=tolerance):
+            raise ExtractorError(
+                f"EBEM: {rates.formula} gives {rates.at(index) * 100:.4f} c€/kWh incl. BTW"
+                f" at index {value}, not the {figure * 100:.4f} printed"
+            )
+    return rates
+
 
 def _energy(block: str, vat: float) -> IndexedRates:
+    if (rates := _row_energy(block, vat)) is not None:
+        return rates
     energy = _ENERGY_RE.search(block)
     fee = _FEE_RE.search(block)
     if energy is None or fee is None:
@@ -398,7 +478,13 @@ def _energy(block: str, vat: float) -> IndexedRates:
 # "NETBEHEERDER | T1 VAST VARIABEL | T2 VAST VARIABEL | T3 VAST VARIABEL |
 # TARIEF DATABEHEER | TRANSPORT EUR/MWh": fixed before proportional within
 # each tier.
-_COLUMNS = (T1_FIXED, T1_PROP, T2_FIXED, T2_PROP, T3_FIXED, T3_PROP, METERING, TRANSPORT_MWH)
+# From January 2027 transport is in c€/kWh like the terms beside it.
+_COLUMNS = (T1_FIXED, T1_PROP, T2_FIXED, T2_PROP, T3_FIXED, T3_PROP, METERING)
+_TRANSPORT_UNITS = {"€/MWh": TRANSPORT_MWH, "c€/kWh": TRANSPORT}
+_TRANSPORT_RE = re.compile(
+    r"^NETBEHEERDER VAST .* DATABEHEER (€/MWh)$|^(?:€/jaar c€/kWh ){3}€/jaar (c€/kWh)$",
+    re.MULTILINE,
+)
 # The 2025 cards print Antwerpen's T2 fixed term as "75 ,60", which would
 # split into two cells.
 _SPLIT_DECIMAL_RE = re.compile(r"(\d) ,(\d)")
@@ -410,10 +496,13 @@ _WRAPPED_DIGIT_RE = re.compile(r"^(Fluvius Imewo \d+,\d+ \d+,\d\d)( [\d., ]+)\n(
 
 def _dsos(network: str) -> dict[str, DsoOverlay]:
     network = _SPLIT_DECIMAL_RE.sub(r"\1,\2", network)
+    unit = _TRANSPORT_RE.search(network)
+    if unit is None:
+        raise ExtractorError("EBEM: the unit of the transport term not found")
     dsos = read_dsos(
         _WRAPPED_DIGIT_RE.sub(r"\1\3\2", network),
         FLUVIUS_LABELS,
-        _COLUMNS,
+        (*_COLUMNS, _TRANSPORT_UNITS[unit.group(1) or unit.group(2)]),
         supplier="EBEM",
         after="NETBEHEERDER",
         before="Belastingen, heffingen",
@@ -423,10 +512,14 @@ def _dsos(network: str) -> dict[str, DsoOverlay]:
 
 
 # "Staffel Huishoudelijk (incl BTW) 0-12 MWh 1,09286 c€/kWh ... 12-20.000 MWh
-# 1,18296 c€/kWh", each on its own line between the lines of a paragraph.
-_EXCISE_LOW_RE = re.compile(r"^0-12 MWh (\d+,\d+) c€/kWh$", re.MULTILINE)
-_EXCISE_HIGH_RE = re.compile(r"^12-20\.000 MWh (\d+,\d+) c€/kWh$", re.MULTILINE)
-_CONTRIBUTION_RE = re.compile(r"Huishoudelijk:\s*(\d+,\d+)\s*c€/kWh")
+# 1,18296 c€/kWh", each on its own line between the lines of a paragraph;
+# "0 - 12.000 kWh" and "12.000 kWh- 20.000 MWh" from January 2027, with the
+# contribution on the line below its heading.
+_EXCISE_LOW_RE = re.compile(r"^(?:0-12 MWh|0 - 12\.000 kWh) (\d+,\d+) c€/kWh$", re.MULTILINE)
+_EXCISE_HIGH_RE = re.compile(r"^12(?:|\.000 kWh) ?- ?20\.000 MWh (\d+,\d+) c€/kWh$", re.MULTILINE)
+_CONTRIBUTION_RE = re.compile(
+    r"(?:Huishoudelijk:|^ENERGIEBIJDRAGE$)\s*(\d+,\d+)\s*c€/kWh", re.MULTILINE
+)
 
 
 def _excise(network: str) -> tuple[tuple[float | None, float], ...]:

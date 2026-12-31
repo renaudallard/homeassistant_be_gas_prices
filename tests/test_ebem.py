@@ -384,45 +384,130 @@ def test_a_listing_of_thousands_of_cards_of_one_month_is_read_in_time() -> None:
     assert cards == {date(2026, 12, 1): ["https://www.ebem.be" + name for name in names]}
 
 
-# The announced cards of January 2027, one per product and per kind of
-# customer. Their names are made up: EBEM had not given them.
-_SPLIT_NAMES = {
-    "gas-variabel-huishoudelijk": ("Aardgas Variabel", 6),
-    "gas-variabel-kleinzakelijk": ("Aardgas Variabel", 21),
-    "g@s-plus-huishoudelijk": ("G@S+", 6),
-    "g@s-plus-kleinzakelijk": ("G@S+", 21),
-}
+# The cards of January 2027, one per product and per kind of customer, as the
+# page of 31 December 2026 links them.
+_VARIABEL, _VARIABEL_KZ = "aardgas-variabel-27_01-hh", "aardgas-variabel-27_01-kz"
+_PLUS, _PLUS_KZ = "gas-27_01-hh", "gas-27_01-kz"
+_SPLIT_NAMES = (_VARIABEL, _VARIABEL_KZ, _PLUS, _PLUS_KZ)
 
 
-def _split_card(title: str, rate: int) -> str:
-    """September's card cut down to one product at one VAT rate."""
-    text = _card(SEPTEMBER)
-    blocks = text[text.index("TARIEFKAART EBEM Aardgas") : text.index("Nettarieven aardgas")]
-    first, second = blocks.split("TARIEFKAART EBEM G@S+")
-    block = first if title == "Aardgas Variabel" else "TARIEFKAART EBEM G@S+" + second
-    block = block.replace("INCL. BTW 6%", f"INCL. BTW {rate}%")
-    return block + text[text.index("Nettarieven aardgas") :]
+def _january(name: str) -> str:
+    return _card(f"ebem_tariefkaart-{name}-2027-01.pdf")
+
+
+def test_the_page_of_december_31_links_january_s_cards_beside_december_s() -> None:
+    cards = ebem._gas_cards(fixture_page("ebem", "tarieven-2026-12-31.html"))
+    assert sorted(url.rpartition("/")[2] for url in cards[date(2027, 1, 1)]) == [
+        f"ebem_tariefkaart-{name}-2027-01.pdf" for name in _SPLIT_NAMES
+    ]
+    assert [url.rpartition("/")[2] for url in cards[date(2026, 12, 1)]] == [
+        "ebem_tariefkaart-gas-12-2026.pdf"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("contract", "name", "price", "constant", "fee", "estimate"),
+    [
+        # "66,0377 70,00 1,050 * Index + 0,675 8,2068 8,6992 6,9853 7,4044".
+        ("ebem_variable", _VARIABEL, 0.086992, 0.675, 70.0, 0.074044),
+        # "56,6038 60,00 1,050 * Index + 0,625 8,1568 8,6462 6,9353 7,3514".
+        ("ebem_gas_plus", _PLUS, 0.086462, 0.625, 60.0, 0.073514),
+    ],
+)
+def test_the_january_2027_cards_are_read(
+    contract: str, name: str, price: float, constant: float, fee: float, estimate: float
+) -> None:
+    """The formula is written on the index in c EUR/kWh, "1,050 * Index",
+    and is the one of December's cards, 0,105 ZTP in EUR/MWh."""
+    snap = ebem.parse_snapshot(contract, REGION_FLANDERS, _january(name))
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.index == "ZTP-RLP0"
+    assert energy.formula == f"1,050 D ZTP EOD EEX + {constant:.3f}".replace(".", ",") + (
+        " c€/kWh excl. BTW"
+    )
+    assert energy.price == pytest.approx(price)
+    assert energy.yearly_fixed_fee == pytest.approx(fee)
+    assert energy.factor == pytest.approx(0.00105 * 1.06)
+    assert energy.base == pytest.approx(constant / 100 * 1.06)
+    # The VNR's estimate, "6,009788 c EUR/kWh".
+    assert energy.at(60.09788) == pytest.approx(estimate, abs=5e-7)
+    assert snap.publication_label == "2027-01"
+    assert snap.valid_until == date(2027, 1, 31)
+    assert snap.taxes.card_vat_rate == pytest.approx(0.06)
+    assert snap.taxes.energy_contribution == 0.0
+    assert snap.taxes.excise_bands == (
+        (12000.0, pytest.approx(0.0109286)),
+        (None, pytest.approx(0.0118296)),
+    )
+    assert set(snap.dsos) == set(FLUVIUS_KEYS)
+    kempen = snap.dsos[DSO_FLUVIUS_KEMPEN]
+    assert kempen.metering_per_year == pytest.approx(19.59)
+    # "0,172" in c EUR/kWh, where the cards before print EUR/MWh.
+    assert kempen.transport == pytest.approx(0.00172)
+    assert kempen.tiers[TIER_T1].fixed_per_year == pytest.approx(15.03)
+    assert kempen.tiers[TIER_T1].proportional == pytest.approx(0.0216)
+    assert kempen.tiers[TIER_T2].fixed_per_year == pytest.approx(79.82)
+    assert kempen.tiers[TIER_T2].proportional == pytest.approx(0.0087)
+    assert kempen.tiers[TIER_T3].fixed_per_year == pytest.approx(539.59)
+    assert kempen.tiers[TIER_T3].proportional == pytest.approx(0.0056)
+
+
+@pytest.mark.parametrize(
+    ("printed", "instead", "told"),
+    [
+        # The formula per EUR/MWh again, its values still in c EUR/kWh.
+        ("1,050 * Index", "0,105 * Index", "not the"),
+        ("6,009788 c€/kWh", "60,09788 €/MWh", "units"),
+        ("TARIEFFORMULE (c€/kWh)", "TARIEFFORMULE (€/MWh)", "units"),
+        ("index is D ZTP EOD EEX", "index is D TTF EOD EEX", "index not found"),
+        ("op basis van het RLP0 profiel", "op basis van een vlak profiel", "index not found"),
+        ("8,6992", "9,6992", "not the 9.6992 printed"),
+        ("7,4044", "7,4244", "not the 7.4244 printed"),
+        ("€/jaar c€/kWh\nFluvius Antwerpen", "€/jaar €/MWh\nFluvius Antwerpen", "transport"),
+    ],
+)
+def test_a_january_2027_card_that_does_not_give_its_own_prices_is_refused(
+    printed: str, instead: str, told: str
+) -> None:
+    text = _january(_VARIABEL)
+    assert text.count(printed) == 1
+    with pytest.raises(ExtractorError, match=told):
+        ebem.parse_snapshot("ebem_variable", REGION_FLANDERS, text.replace(printed, instead))
+
+
+def test_two_january_2027_products_on_one_card_lend_each_other_nothing() -> None:
+    """G@s+'s row cannot be read, and the one below it is Aardgas Variabel's."""
+    row = "56,6038 60,00 1,050 * Index"
+    both = _january(_PLUS) + _january(_VARIABEL)
+    assert both.count(row) == 1
+    first = both[: both.index("Nettarieven aardgas")] + _january(_VARIABEL)
+    expected = ebem.parse_snapshot("ebem_gas_plus", REGION_FLANDERS, _january(_PLUS))
+    assert ebem.parse_snapshot("ebem_gas_plus", REGION_FLANDERS, first).energy == expected.energy
+    with pytest.raises(ExtractorError, match="not found"):
+        ebem.parse_snapshot(
+            "ebem_gas_plus", REGION_FLANDERS, first.replace(row, "56,6038 60,00 1,050* Index")
+        )
 
 
 def _split_listing(names: Iterable[str]) -> str:
     links = "".join(
-        f'<a href="/media/{number}/ebem_tariefkaart-{name}-10-2026.pdf">x</a>'
+        f'<a href="/media/{number}/ebem_tariefkaart-{name}-2027-01.pdf">x</a>'
         for number, name in enumerate(names)
     )
-    electricity = '<a href="/media/e/ebem_tariefkaart-elek-huishoudelijk-11-2026.pdf">x</a>'
+    electricity = '<a href="/media/e/ebem_tariefkaart-groen-basic-27_01-hh-2027-02.pdf">x</a>'
     return fixture_page("ebem", "tarieven.html") + links + electricity
 
 
 async def _split_pdf(_session: object, url: str) -> str:
-    name = url.rpartition("/ebem_tariefkaart-")[2].removesuffix("-10-2026.pdf")
-    return _split_card(*_SPLIT_NAMES[name])
+    return _card(url.rpartition("/")[2])
 
 
 @pytest.mark.parametrize(
     ("contract", "name"),
     [
-        ("ebem_variable", "gas-variabel-huishoudelijk"),
-        ("ebem_gas_plus", "g@s-plus-huishoudelijk"),
+        ("ebem_variable", _VARIABEL),
+        ("ebem_gas_plus", _PLUS),
     ],
 )
 @pytest.mark.parametrize("turn", range(4))
@@ -438,16 +523,15 @@ async def test_a_card_per_product_and_customer_is_told_by_what_it_prints(
     ):
         snap = await ebem.fetch(AsyncMock(), contract, REGION_FLANDERS)
     assert f"/ebem_tariefkaart-{name}-" in snap.source_url
-    assert snap.taxes.card_vat_rate == pytest.approx(0.06)
-    expected = ebem.parse_snapshot(contract, REGION_FLANDERS, _card(SEPTEMBER))
+    expected = ebem.parse_snapshot(contract, REGION_FLANDERS, _january(name))
     assert (snap.energy, snap.dsos) == (expected.energy, expected.dsos)
 
 
 @pytest.mark.parametrize(
     ("names", "found"),
     [
-        (["gas-variabel-kleinzakelijk", "g@s-plus-huishoudelijk"], "0 of the 2"),
-        (["gas-variabel-huishoudelijk"] * 2, "2 of the 2"),
+        ([_VARIABEL_KZ, _PLUS], "0 of the 2"),
+        ([_VARIABEL] * 2, "2 of the 2"),
     ],
 )
 async def test_a_month_without_one_household_card_of_the_product_is_refused(
@@ -462,7 +546,7 @@ async def test_a_month_without_one_household_card_of_the_product_is_refused(
 
 
 async def test_a_lone_small_business_card_is_refused() -> None:
-    listing = _split_listing(["gas-variabel-kleinzakelijk"])
+    listing = _split_listing([_VARIABEL_KZ])
     with (
         patch.object(ebem, "fetch_text", AsyncMock(return_value=listing)),
         patch.object(ebem, "fetch_pdf_text_layout", _split_pdf),
@@ -483,7 +567,7 @@ async def test_another_product_s_broken_card_does_not_hide_the_household_s(
     names = [*_SPLIT_NAMES][turn:] + [*_SPLIT_NAMES][:turn]
 
     async def one_broken(session: object, url: str) -> str:
-        if "g@s-plus-huishoudelijk" in url:
+        if f"-{_PLUS}-" in url:
             raise ExtractorError(failure)
         return await _split_pdf(session, url)
 
@@ -492,7 +576,7 @@ async def test_another_product_s_broken_card_does_not_hide_the_household_s(
         patch.object(ebem, "fetch_pdf_text_layout", one_broken),
     ):
         snap = await ebem.fetch(AsyncMock(), "ebem_variable", REGION_FLANDERS)
-        assert "gas-variabel-huishoudelijk" in snap.source_url
+        assert _VARIABEL in snap.source_url
         # Its own, which the ones that read are not, is told as it failed.
         with pytest.raises(ExtractorError, match=f"^{failure}$"):
             await ebem.fetch(AsyncMock(), "ebem_gas_plus", REGION_FLANDERS)

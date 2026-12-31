@@ -12,16 +12,17 @@ Module: `custom_components/be_gas_prices/providers/ebem.py`. Tests:
 - `fetch` takes the newest month the listing links. One PDF holds both
   products, so a sweep reading both parses it once through the text memo.
 - From 1 January 2027 there is a card per product, and one for households and
-  one for small businesses, as the law of 12 July 2026 asks (EBEM's notice,
-  seen on 22 December 2026). Their names were not known then, so every
-  document of the month named `ebem_tariefkaart-<words>-MM-YYYY.pdf` with
-  "gas" or "g@s" in the words is read, and the one that heads its block with
+  one for small businesses, as the law of 12 July 2026 asks, their names
+  ending in the year and the month: `ebem_tariefkaart-aardgas-variabel-27_01-hh-2027-01.pdf`
+  and `...-gas-27_01-hh-2027-01.pdf` (G@s+) for households, `-kz-` for small
+  businesses, linked on 31 December 2026 beside December's card. Every
+  document of the month with "gas" or "g@s" in its words is read, in either
+  form of the name, and the one that heads its block with
   the product and prints a household's VAT rate is taken. None, or two, is
   refused, and so is a card at 21% VAT. A document that cannot be read, a
   dead link or an empty file, is left out where a card of the product reads:
   which card it was cannot be told, so of two editions of one the other is
-  taken. Where none reads, the first failure is the one told. To check
-  against the first January cards.
+  taken. Where none reads, the first failure is the one told.
 - The same notice says customers signed before 2027 keep their formula, which
   EBEM may no longer publish month by month. The formulas were unchanged for
   the time being.
@@ -83,11 +84,37 @@ Module: `custom_components/be_gas_prices/providers/ebem.py`. Tests:
   "Zakelijk (excl BTW): 0,09978" is not read.
 - No Flemish levies on the card.
 
+### From January 2027
+
+- Card month: "Tariefkaart EBEM Aardgas Variabel 27_01 particulieren", the
+  month on the line below, "Versie 2027 G01 – januari 2027". VAT: "incl. 6%
+  BTW".
+- One row holds the fee, the formula and the prices, each excluding and
+  including VAT: "66,0377 70,00 1,050 * Index + 0,675 8,2068 8,6992 6,9853
+  7,4044". The formula is written on the index in c€/kWh, so 1,050 is the
+  0,105 of the cards before, and the row is read only under its headings in
+  €/jaar and c€/kWh.
+- The formula has to give back the price at the VNR's estimate on the card
+  ("6,009788 c€/kWh") within 0,1%, which it does to the last figure. The
+  price at the previous month's index, still the one kept as `price`, is
+  held to 1%: both products' cards print it 0,3% under what the formula
+  gives at the 7,1971 they name, as at 7,1731.
+- Network: transport is in c€/kWh ("0,172"), the column's unit being read
+  off the heading. Kempen's T1 proportional term is right again (2,16).
+- Levies: "0 - 12.000 kWh 1,09286 c€/kWh" and "12.000 kWh- 20.000 MWh
+  1,18296 c€/kWh", still 2026's where the law's are 1,20734 and 1,29744 with
+  VAT, which is what is billed; "ENERGIEBIJDRAGE 0,00 c€/kWh".
+
 ## Index
 
 - The formula cell prints "ZTP" over "RLP0"; the parameters document calls
   it "De gewogen parameter ZTP-RLP0", weighted with "het gemiddelde van de
   RLP's in Vlaanderen van Synergrid". The index is filed as `ZTP-RLP0`.
+- The cards of January 2027 name "D ZTP EOD EEX", the price of each day, and
+  spread the volume over the days by Synergrid's RLP0 profile: the same
+  weighting, so they are priced on ZTP-RLP0. A card without either sentence
+  is refused. Whether the parameters document goes on giving it was not
+  known on 31 December 2026, December's being the newest.
 - The card says "Voor de huidige maand is deze index nog niet gekend.
   Vorige maand bedroeg deze index 61,82", so the delivery month's value is
   only known later: `settled` is False.
@@ -175,8 +202,12 @@ Module: `custom_components/be_gas_prices/providers/ebem.py`. Tests:
 - `test_parameters_document`, `test_parameters_agree_with_the_cards`.
 - `test_a_card_per_product_and_customer_is_told_by_what_it_prints`,
   `test_a_month_without_one_household_card_of_the_product_is_refused`,
-  `test_a_lone_small_business_card_is_refused`: the split cards of 2027,
-  under made-up names.
+  `test_a_lone_small_business_card_is_refused`,
+  `test_the_page_of_december_31_links_january_s_cards_beside_december_s`,
+  `test_the_january_2027_cards_are_read`,
+  `test_a_january_2027_card_that_does_not_give_its_own_prices_is_refused`,
+  `test_two_january_2027_products_on_one_card_lend_each_other_nothing`:
+  the four real cards of January 2027.
 - `test_a_month_not_over_may_have_no_cell_at_all`,
   `test_a_row_short_of_a_figure_a_later_month_has_is_refused`.
 - `fetch`, `fetch_for_month` (link, month refusal, pre-2025 names,
