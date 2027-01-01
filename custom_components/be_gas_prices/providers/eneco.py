@@ -25,14 +25,16 @@
 
 """Eneco Belgium gas tariff card extractor.
 
-Eneco publishes one card per gas product, the same card for Flanders and
-Wallonia, at
+Eneco publishes one card per gas product, for Flanders and Wallonia together
+up to December 2026 and for each region from January 2027, at
 
     https://cdn.eneco.be/downloads/nl/general/tk/BC_032_<ISSUE>_NL_ENECO_GAS_<TOKEN>.pdf
 
 TOKEN is FIX (Aardgas Vast), FIX_ONE (Aardgas Fix One), FLEX (Aardgas Flex)
 or FLEX_ONE (Aardgas Flex One). ISSUE is "01" and the card's year and month,
-which the card repeats ("Tariefkaart versie 012609" for September 2026). The current card is the
+which the card repeats ("Tariefkaart versie 012609" for September 2026), or
+from January 2027 "11" for the Flemish card and "21" for the Walloon one
+("versie 212701 voor Wallonië"). The current card is the
 one the public listing links, the same scrape as for electricity. Every past
 issue stays on the CDN, so the built URL is the archive: Flex back to at least
 January 2020, Vast with a gap from January 2022 to April 2023, Flex One only
@@ -45,8 +47,8 @@ Walloon rows read from February 2024, the first card on which the five ORES
 sub-areas print one tariff.
 
 There is no Brussels card: Brugel's supplier list notes that Eneco no longer
-takes new Brussels residential customers, and the cards are "voor Vlaanderen
-en Wallonië".
+takes new Brussels residential customers, and the cards were "voor Vlaanderen
+en Wallonië" while one served both.
 
 Aardgas Vast left the listing on 30 October 2026, Fix One being the fixed
 product sold since. A household on Vast is priced on its last card,
@@ -56,9 +58,10 @@ The listing links the card of every gas product sold, which is what discover
 reads for the live check.
 
 Every figure is 6% VAT inclusive, the formula included: it carries its own
-multiplier ("(0,1 X TTFDAW-RLP-M + 1,074) X 1,06"). Both variable products
-index on TTFDAW-RLP-M, the RLP-weighted mean of the ICIS Heren TTF day-ahead
-and weekend prices over the delivery month, known once the month is over. The
+multiplier ("(0,1 X TTFDAW-RLP-M + 1,074) X 1,06"). Up to the December 2026
+cards both variable products index on TTFDAW-RLP-M, the RLP-weighted mean of
+the ICIS Heren TTF day-ahead and weekend prices over the delivery month, and
+from January 2027 on TTFDAH-AVG-M, each known once the month is over. The
 card's Maandprijs is the formula at the last month known, which a footnote
 names ("08/2026: €61,6374/MWh"). Eneco publishes every month's value to two
 decimals in its indexation PDF, and the months it has dropped in an older
@@ -82,6 +85,7 @@ as the DSO rows and scrambles the one DSO label that wraps.
 from __future__ import annotations
 
 import logging
+import math
 import re
 from dataclasses import dataclass, replace
 from datetime import date
@@ -163,9 +167,10 @@ _INDEX_URL = "https://cdn.eneco.be/downloads/nl/b2c/acq/indexatieparameters-aard
 # The months the current one has dropped, from January 2023.
 _OLD_INDEX_URL = "https://cdn.eneco.be/downloads/nl/b2c/acq/indexatieparameters-aardgas-oud.pdf"
 
-# The index both variable products settle on, as the card and the indexation
-# PDF name it.
+# The index both variable products settle on up to the December 2026 cards, as
+# the card and the indexation PDF name it, and the one from January 2027.
 _INDEX = "TTFDAW-RLP-M"
+_AVERAGE_INDEX = "TTFDAH-AVG-M"
 
 # Closed quarters whose printed value is wrong, at the value Eneco bills.
 # Every edition read since September 2026 prints Q4 2025 TTFDAW-RLP as the
@@ -183,7 +188,11 @@ _BILLED_INDEX: dict[tuple[str, str], float] = {
 _QUARTERLY_INDEX = "TTFDAW-RLP"
 _MONTHLY_FROM = date(2023, 4, 1)
 
-_REGIONS = frozenset({REGION_FLANDERS, REGION_WALLONIA})
+# The digit a region's own cards start their issue with, "0" being the card of
+# both, and the first month that had them.
+_REGION_DIGIT = {REGION_FLANDERS: "1", REGION_WALLONIA: "2"}
+_PER_REGION_FROM = date(2027, 1, 1)
+_REGIONS = frozenset(_REGION_DIGIT)
 _NL_MONTH = {name: number for number, name in enumerate(NL_MONTHS, 1)}
 
 
@@ -216,17 +225,22 @@ def _contract(contract_id: str, region: str) -> _ContractDef:
     return contract
 
 
-def card_url(listing: str, contract_id: str) -> str:
-    """The current card of ``contract_id`` as the listing links it.
+def card_url(listing: str, contract_id: str, region: str) -> str:
+    """The current card of ``contract_id`` as the listing links it, ``region``'s
+    own or the one of both regions.
 
     The token is closed by ".pdf", so FLEX never picks up the FLEX_ONE card
     nor FIX the FIX_ONE one.
     """
-    token = require_contract(_CONTRACTS_BY_ID, contract_id, "Eneco").token
-    match = re.search(rf"{re.escape(_BASE_URL)}/BC_032_\d{{6}}_NL_ENECO_GAS_{token}\.pdf", listing)
+    contract = _contract(contract_id, region)
+    issue = rf"[0{_REGION_DIGIT[region]}]\d{{5}}"
+    match = re.search(
+        rf"{re.escape(_BASE_URL)}/BC_032_{issue}_NL_ENECO_GAS_{contract.token}\.pdf", listing
+    )
     if match is None:
         raise no_card_listed(
-            f"Eneco: the listing links no GAS_{token} card", _LISTED_RE.search(listing)
+            f"Eneco: the listing links no GAS_{contract.token} card for {region}",
+            _LISTED_RE.search(listing),
         )
     return match.group(0)
 
@@ -263,9 +277,8 @@ async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -
             f"Eneco withdrew {contract.label} on {contract.withdrawn:%Y-%m-%d}: "
             "only its past cards are read"
         )
-    return await _read(
-        session, contract_id, region, card_url(await fetch_text(session, _LISTING_URL), contract_id)
-    )
+    listing = await fetch_text(session, _LISTING_URL)
+    return await _read(session, contract_id, region, card_url(listing, contract_id, region))
 
 
 async def _read(
@@ -292,7 +305,8 @@ async def fetch_for_month(
         return None
     if future_month(year_month):
         return None
-    issue = f"01{year_month.year % 100:02d}{year_month.month:02d}"
+    digit = _REGION_DIGIT[region] if year_month >= _PER_REGION_FROM else "0"
+    issue = f"{digit}1{year_month:%y%m}"
     url = f"{_BASE_URL}/BC_032_{issue}_NL_ENECO_GAS_{contract.token}.pdf"
     return await month_card(_read(session, contract_id, region, url), year_month)
 
@@ -300,9 +314,10 @@ async def fetch_for_month(
 def parse_snapshot(contract_id: str, region: str, text: str, source_url: str) -> SupplierSnapshot:
     """Parse one card's text as pypdf extracts it, for ``region``.
 
-    One card serves both regions, so the region picks the DSO rows and
-    whether the Walloon connection fee applies. A Flex card before April
-    2023 gives its energy leg alone.
+    One card serves both regions up to December 2026, so the region picks the
+    DSO rows and whether the Walloon connection fee applies. A card of the
+    other region has none of its rows and is refused. A Flex card before
+    April 2023 gives its energy leg alone.
     """
     contract = _contract(contract_id, region)
     _require_product(text, contract)
@@ -401,7 +416,8 @@ def _formula_re(index: str) -> re.Pattern[str]:
     )
 
 
-_FORMULA_RE = _formula_re(_INDEX)
+# By the index a card names, in the order they came.
+_FORMULA_RES = {index: _formula_re(index) for index in (_INDEX, _AVERAGE_INDEX)}
 _QUARTERLY_FORMULA_RE = _formula_re(_QUARTERLY_INDEX)
 # The VAT multiplier a formula carries, the rate every card has stated since
 # April 2022.
@@ -447,10 +463,13 @@ def _energy(text: str, contract: _ContractDef) -> FixedRates | IndexedRates:
             yearly_fixed_fee=to_float(match.group(1)),
         )
     monthly = _VARIABLE_RE.search(text)
-    formula = _FORMULA_RE.search(text)
-    if monthly is None or formula is None:
+    formulas = {
+        index: found for index, pattern in _FORMULA_RES.items() if (found := pattern.search(text))
+    }
+    if monthly is None or len(formulas) != 1:
         raise ExtractorError("Eneco: variable price block or formula not found")
-    return _indexed(text, monthly, formula, _INDEX, _INDEX_VALUE_RE)
+    [(index, formula)] = formulas.items()
+    return _indexed(text, monthly, formula, index, _INDEX_VALUE_RE)
 
 
 def _quarterly_energy(text: str) -> IndexedRates:
@@ -617,6 +636,13 @@ def _connection_fee(text: str) -> float:
 _YEAR_RE = re.compile(r"\d{4}")
 
 
+def _is_heading(words: list[str]) -> bool:
+    """Whether a line of the PDF names its columns. A table of the new index
+    alone under the one of the others has a heading of its own, or its figures
+    would be filed under the column above them."""
+    return _INDEX in words or _AVERAGE_INDEX in words
+
+
 def _word_rows(page: Any) -> list[list[dict[str, Any]]]:
     """The page's upright words by line. The print code set sideways in the
     margin is left out, or it could land at the start of a month's row."""
@@ -627,7 +653,8 @@ def _place(words: list[dict[str, Any]], columns: list[float], month: str) -> lis
     """One month's figures in their columns, a dash where there is none."""
     if not columns:
         raise ExtractorError(f"Eneco: index row {month} before the column headings")
-    tolerance = min(b - a for a, b in pairwise(columns)) / 2.0
+    # A table of one column takes its figure wherever it stands.
+    tolerance = min((b - a for a, b in pairwise(columns)), default=math.inf) / 2.0
     cells = ["-"] * len(columns)
     for word in words:
         centre = word_centre(word)
@@ -644,7 +671,7 @@ def _render_index(pdf: Any) -> str:
     for page in pdf.pages:
         for row in _word_rows(page):
             texts = [word["text"] for word in row]
-            if _INDEX in texts:
+            if _is_heading(texts):
                 columns = [word_centre(word) for word in row]
                 lines.append(" ".join(texts))
             elif len(texts) > 2 and texts[0].lower() in _NL_MONTH and _YEAR_RE.fullmatch(texts[1]):
@@ -676,7 +703,7 @@ def parse_index_text(text: str) -> IndexTable:
     names: list[str] = []
     for line in text.splitlines():
         words = line.split()
-        if _INDEX in words:
+        if _is_heading(words):
             names = words
             for name in names:
                 table.setdefault(name, {})

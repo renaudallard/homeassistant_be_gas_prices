@@ -10,12 +10,16 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
   card, gas and electricity, as a full URL.
 - Card: `https://cdn.eneco.be/downloads/nl/general/tk/BC_032_<ISSUE>_NL_ENECO_GAS_<TOKEN>.pdf`.
   `ISSUE` is `01` and the card's `YYMM` (`012609` for September 2026); the
-  card repeats it as "Tariefkaart versie 012609".
+  card repeats it as "Tariefkaart versie 012609". From January 2027 each
+  region has a card of its own, `11` and the `YYMM` in Flanders, `21` in
+  Wallonia ("Tariefkaart versie 212701 voor Wallonië"), and the one of both is
+  no longer issued (`012701` answers 404).
 - `fetch` reads the listing and takes the first link matching the product's
   token, closed by `.pdf` so `FLEX` never matches `FLEX_ONE` nor `FIX`
-  `FIX_ONE` (`card_url`).
-- One Dutch card serves Flanders and Wallonia. A French card exists under
-  `/downloads/fr/` and is not read.
+  `FIX_ONE` (`card_url`), of the region's own cards or those of both. A card
+  of the other region is never taken, and has no row for this one.
+- One Dutch card served Flanders and Wallonia up to December 2026. A French
+  card exists under `/downloads/fr/` and is not read.
 - No probe: the listing sends `Cache-Control: no-store` and a new ETag on
   every request, and the card URL is only known from the listing.
 - `discover` reads the same listing for the live check's catalog rows: each
@@ -36,7 +40,7 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
 
 - No Brussels: Brugel's supplier list notes "Eneco ne propose actuellement
   plus de contrat aux nouveaux clients résidentiels bruxellois", and the cards
-  say "voor Vlaanderen en Wallonië".
+  said "voor Vlaanderen en Wallonië" while one served both.
 - Vast is "vast tijdens het eerste jaar" and "geldig binnen de grenzen van de
   beschikbare volumes": Eneco may stop selling it before the month ends. It
   left the listing on 30 October 2026, Fix One being the fixed product sold
@@ -70,11 +74,14 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
     prices](https://eneco.be/nl/contact/alles-over-je-energietarief/) puts
     it: a new customer pays six months of a variable product's fee, and
     twelve of a fixed one's, when leaving before then ([the pricing
-    model](../pricing-model.md#the-fee-of-a-contract-left-early)).
+    model](../pricing-model.md#the-fee-of-a-contract-left-early)). The cards
+    of January 2027 say "pro rata het aantal leveringsdagen", which sets no
+    minimum.
   - Formula: "(0,1 X TTFDAW-RLP-M + 1,074) X 1,06". The multiplier is the
     VAT and is applied once: factor = 0,1 x 1,06 / 100, base = 1,074 x 1,06 /
-    100 (EUR/kWh, index in EUR/MWh). Any index name other than TTFDAW-RLP-M
-    fails the parse. It is the last row under the heading, which every Flex
+    100 (EUR/kWh, index in EUR/MWh). From January 2027 the same formulas
+    name TTFDAH-AVG-M. Any other index name fails the parse. It is the
+    last row under the heading, which every Flex
     card since November 2023 and every Flex One card prints as
     "(€cent/kWh)", and only that is accepted: a formula under a VERBRUIK
     heading in another unit, or away from the table, is refused rather than
@@ -122,6 +129,13 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
 
 ## Index
 
+- TTFDAH-AVG-M: the index of the cards from January 2027, footnoted
+  "(12/2026: €72,75/MWh)" on them. On 1 January 2027 neither indexation PDF
+  had a column for it and eneco.be/indexatie did not describe it, so a month
+  on it is priced at the card's Maandprijs, provisional, until the PDF gives
+  its values. A table of its own in the PDF, under a heading that names it
+  alone, would be read. The live check reports the missing column as a notice
+  until 11 February 2027.
 - TTFDAW-RLP-M: the RLP-weighted mean of the ICIS Heren TTF day-ahead and
   weekend mid prices over the delivery month (eneco.be/indexatie), known only
   at month end, so `settled` is False. The card's Maandprijs is the formula at
@@ -159,7 +173,8 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
 
 ## Archive
 
-- `fetch_for_month` builds the `01YYMM` URL. Flex issues are on the CDN back
+- `fetch_for_month` builds the `01YYMM` URL, from January 2027 the region's
+  own (`11YYMM`, `21YYMM`). Flex issues are on the CDN back
   to at least January 2020, Vast from January 2020 with a gap from January
   2022 to April 2023, Flex One only from September 2026 and Fix One from
   October 2026 (earlier months 404, which is a month with no card).
@@ -211,6 +226,9 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
   RESA row of that month in the archive does, where February's print 4,25 /
   2,31. CWaPE's decision 1009 applies it only on an isolated network fed by
   trucked gas. Billed as printed.
+- The Walloon cards of January 2027 print ORES as 33,25 / 4,52 / 148,20 / 2,31
+  where CWaPE's grid plus 6% gives 33,97 / 4,66 / 152,71 / 2,38. RESA's row is
+  right. Billed as printed.
 
 ## Tests
 
@@ -219,6 +237,11 @@ Module: `custom_components/be_gas_prices/providers/eneco.py`. Tests:
 - Flex One base: `test_flex_one_has_its_own_base`. Vast:
   `test_vast_is_fixed`. Fix One: `test_fix_one_is_fixed`.
 - Product title check: `test_card_of_another_product_is_refused`.
+- January 2027's cards: `test_january_2027_s_flemish_flex_is_on_the_average_index`,
+  `test_january_2027_s_walloon_flex_one`, refused for the other region:
+  `test_a_card_of_the_other_region_is_refused`, the listing's link for each:
+  `test_the_january_2027_listing_links_a_card_per_region`, and the month's:
+  `test_fetch_for_month_asks_for_the_region_s_card_from_january_2027`.
 - Flemish DSO rows incl. the wrapped label, transport note:
   `test_flanders_rows_include_the_wrapped_label`.
 - Walloon DSO rows and levies: `test_wallonia_table_collapses_the_ores_sub_areas`,

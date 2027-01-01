@@ -59,6 +59,7 @@ from custom_components.be_gas_prices.providers import eneco
 from custom_components.be_gas_prices.providers._parse import to_float
 from custom_components.be_gas_prices.providers._rates import EnergyRates, FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers.base import (
+    CardNotListedError,
     ExtractorError,
     IndexTable,
     SupplierSnapshot,
@@ -80,6 +81,8 @@ _FLEX_2210 = "BC_032_012210_NL_ENECO_GAS_FLEX.pdf"
 _FLEX_2209 = "BC_032_012209_NL_ENECO_GAS_FLEX.pdf"
 _FLEX_2207 = "BC_032_012207_NL_ENECO_GAS_FLEX.pdf"
 _FLEX_2203 = "BC_032_012203_NL_ENECO_GAS_FLEX.pdf"
+_FLEX_2701 = "BC_032_112701_NL_ENECO_GAS_FLEX.pdf"
+_FLEX_ONE_WALLONIA_2701 = "BC_032_212701_NL_ENECO_GAS_FLEX_ONE.pdf"
 _INDEX_PDF = "indexatieparameters-aardgas.pdf"
 _ACQ = "https://cdn.eneco.be/downloads/nl/b2c/acq"
 # The current indexation PDF and the older one as Eneco served them on 24
@@ -177,6 +180,64 @@ def test_fix_one_is_fixed(region: str, dsos: int) -> None:
     assert snap.energy == FixedRates(price=approx(0.0907), yearly_fixed_fee=65.0)
     assert snap.publication_label == "2026-10"
     assert len(snap.dsos) == dsos
+
+
+def test_january_2027_s_flemish_flex_is_on_the_average_index() -> None:
+    """ "(0,1 X TTFDAH-AVG-M + 1,074) X 1,06", 8,85 at "12/2026: €72,75/MWh",
+    the name broken over two lines in the small print."""
+    snap = _parse("eneco_aardgas_flex", REGION_FLANDERS, _FLEX_2701)
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    assert energy.index == "TTFDAH-AVG-M"
+    assert energy.period == "month"
+    assert energy.price == pytest.approx(0.0885)
+    assert energy.yearly_fixed_fee == pytest.approx(65.0)
+    assert energy.factor == pytest.approx(0.001 * 1.06)
+    assert energy.base == pytest.approx(0.01074 * 1.06)
+    assert energy.at(72.75) == pytest.approx(0.0885, abs=5e-5)
+    assert snap.publication_label == "2027-01"
+    assert snap.valid_until == date(2027, 1, 31)
+    # The fee is by the day now: "pro rata het aantal leveringsdagen".
+    assert snap.minimum_fee is None
+    assert set(snap.dsos) == FLUVIUS_KEYS
+    # "(INTERGEM) 15,43 2,24 81,97 0,91 19,59", "0,172 €cent/kWh".
+    midden = snap.dsos[DSO_FLUVIUS_MIDDEN_VLAANDEREN]
+    assert midden.tiers[TIER_T1].fixed_per_year == pytest.approx(15.43)
+    assert midden.tiers[TIER_T2].proportional == pytest.approx(0.0091)
+    assert midden.metering_per_year == pytest.approx(19.59)
+    assert midden.transport == pytest.approx(0.00172)
+    assert snap.taxes.excise_bands == (
+        (12000.0, pytest.approx(0.012073)),
+        (None, pytest.approx(0.012974)),
+    )
+
+
+def test_january_2027_s_walloon_flex_one() -> None:
+    snap = _parse("eneco_aardgas_flex_one", REGION_WALLONIA, _FLEX_ONE_WALLONIA_2701)
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    # "8,27 Maandprijs", "(0,1 X TTFDAH-AVG-M + 0,525) X 1,06".
+    assert energy.index == "TTFDAH-AVG-M"
+    assert energy.price == pytest.approx(0.0827)
+    assert energy.base == pytest.approx(0.00525 * 1.06)
+    assert set(snap.dsos) == {DSO_ORES, DSO_RESA}
+    # As printed, about 3% under ORES's tariff of 2027, 33,97 and 4,66 in T1:
+    # "ORES (Namur) 33,25 4,52 148,20 2,31 -", "TECTEO RESA 35,21 5,18 124,25 2,82 -".
+    assert snap.dsos[DSO_ORES].tiers[TIER_T1].proportional == pytest.approx(0.0452)
+    assert snap.dsos[DSO_RESA].tiers[TIER_T2].fixed_per_year == pytest.approx(124.25)
+    assert snap.taxes.connection_fee == pytest.approx(0.000075)
+
+
+@pytest.mark.parametrize(
+    ("contract", "region", "name"),
+    [
+        ("eneco_aardgas_flex", REGION_WALLONIA, _FLEX_2701),
+        ("eneco_aardgas_flex_one", REGION_FLANDERS, _FLEX_ONE_WALLONIA_2701),
+    ],
+)
+def test_a_card_of_the_other_region_is_refused(contract: str, region: str, name: str) -> None:
+    with pytest.raises(ExtractorError, match="DSO rows not found"):
+        _parse(contract, region, name)
 
 
 @pytest.mark.parametrize(
@@ -568,21 +629,45 @@ def test_contracts_are_sold_in_flanders_and_wallonia() -> None:
 
 def test_listing_links_each_product_once() -> None:
     listing = fixture_page("eneco", "listing_nl.html")
-    assert eneco.card_url(listing, "eneco_aardgas_flex") == f"{_CDN}/{_FLEX_2609}"
-    assert eneco.card_url(listing, "eneco_aardgas_flex_one") == f"{_CDN}/{_FLEX_ONE_2609}"
-    assert eneco.card_url(listing, "eneco_aardgas_vast") == f"{_CDN}/{_FIX_2609}"
+    assert eneco.card_url(listing, "eneco_aardgas_flex", REGION_FLANDERS) == f"{_CDN}/{_FLEX_2609}"
+    assert (
+        eneco.card_url(listing, "eneco_aardgas_flex_one", REGION_FLANDERS)
+        == f"{_CDN}/{_FLEX_ONE_2609}"
+    )
+    assert eneco.card_url(listing, "eneco_aardgas_vast", REGION_FLANDERS) == f"{_CDN}/{_FIX_2609}"
     with pytest.raises(ExtractorError, match="GAS_FLEX_ONE"):
-        eneco.card_url(listing.replace("GAS_FLEX_ONE", "GAS_X"), "eneco_aardgas_flex_one")
+        eneco.card_url(
+            listing.replace("GAS_FLEX_ONE", "GAS_X"), "eneco_aardgas_flex_one", REGION_FLANDERS
+        )
 
 
 def test_fix_never_takes_the_fix_one_card() -> None:
     # The October 2026 listing links both; the closing ".pdf" tells them apart.
     fix_one = f"{_CDN}/{_FIX_ONE_2610}"
     listing = f'<a href="{fix_one}">Fix One</a> <a href="{_CDN}/{_FIX_2609}">Vast</a>'
-    assert eneco.card_url(listing, "eneco_aardgas_vast") == f"{_CDN}/{_FIX_2609}"
-    assert eneco.card_url(listing, "eneco_aardgas_fix_one") == fix_one
+    assert eneco.card_url(listing, "eneco_aardgas_vast", REGION_FLANDERS) == f"{_CDN}/{_FIX_2609}"
+    assert eneco.card_url(listing, "eneco_aardgas_fix_one", REGION_FLANDERS) == fix_one
     with pytest.raises(ExtractorError, match="GAS_FIX_ONE"):
-        eneco.card_url(f'<a href="{_CDN}/{_FIX_2609}">', "eneco_aardgas_fix_one")
+        eneco.card_url(f'<a href="{_CDN}/{_FIX_2609}">', "eneco_aardgas_fix_one", REGION_FLANDERS)
+
+
+@pytest.mark.parametrize(("region", "issue"), [(REGION_FLANDERS, "11"), (REGION_WALLONIA, "21")])
+@pytest.mark.parametrize(
+    ("contract", "token"),
+    [
+        ("eneco_aardgas_fix_one", "FIX_ONE"),
+        ("eneco_aardgas_flex", "FLEX"),
+        ("eneco_aardgas_flex_one", "FLEX_ONE"),
+    ],
+)
+def test_the_january_2027_listing_links_a_card_per_region(
+    contract: str, token: str, region: str, issue: str
+) -> None:
+    listing = fixture_page("eneco", "listing_nl_2027-01.html")
+    url = f"{_CDN}/BC_032_{issue}2701_NL_ENECO_GAS_{token}.pdf"
+    assert eneco.card_url(listing, contract, region) == url
+    with pytest.raises(CardNotListedError, match=f"GAS_{token} card for {region}"):
+        eneco.card_url(listing.replace(url, ""), contract, region)
 
 
 def test_aardgas_vast_is_withdrawn() -> None:
@@ -638,6 +723,23 @@ async def test_fetch_for_month_builds_the_issue_url() -> None:
     assert snap is not None
     assert snap.valid_until == date(2026, 8, 31)
     assert snap.source_url == f"{_CDN}/{_FLEX_2608}"
+
+
+@pytest.mark.parametrize(
+    ("month", "region", "issue"),
+    [
+        (date(2026, 12, 1), REGION_WALLONIA, "012612"),
+        (date(2027, 1, 1), REGION_FLANDERS, "112701"),
+        (date(2027, 1, 1), REGION_WALLONIA, "212701"),
+    ],
+)
+async def test_fetch_for_month_asks_for_the_region_s_card_from_january_2027(
+    month: date, region: str, issue: str
+) -> None:
+    fetched = AsyncMock(side_effect=ExtractorError("HTTP 404 fetching it"))
+    with freeze_time("2027-02-10"), patch.object(eneco, "fetch_pdf_text", fetched):
+        assert await eneco.fetch_for_month(AsyncMock(), "eneco_aardgas_flex", region, month) is None
+    assert fetched.call_args.args[1] == f"{_CDN}/BC_032_{issue}_NL_ENECO_GAS_FLEX.pdf"
 
 
 async def test_fetch_for_month_reads_a_card_before_april_2023() -> None:
@@ -994,3 +1096,21 @@ async def test_discover_reads_the_listing() -> None:
         found = await eneco.discover(AsyncMock())
     assert fetched.call_args.args[1] == "https://eneco.be/nl/elektriciteit-gas/tariefkaarten/"
     assert "eneco_aardgas_fix_one" in found
+
+
+def test_a_table_of_the_new_index_alone_is_filed_under_it() -> None:
+    """Under the heading of the table above it, its figures would be read as
+    the weighted index."""
+    table = eneco.parse_index_text(
+        "TTFDAW-RLP TTFDAW-RLP-M\nDecember 2026 88,45 72,30\n"
+        "TTFDAH-AVG-M\nDecember 2026 72,75\nJanuari 2027 70,10"
+    )
+    assert table == {
+        "TTFDAW-RLP": {"2026-12": 88.45},
+        "TTFDAW-RLP-M": {"2026-12": 72.30},
+        "TTFDAH-AVG-M": {"2026-12": 72.75, "2027-01": 70.10},
+    }
+    word = {"text": "72,75", "x0": 200.0, "x1": 220.0}
+    assert eneco._place([word], [80.0], "December 2026") == ["72,75"]
+    with pytest.raises(ExtractorError, match="fits no column"):
+        eneco._place([word, word], [80.0], "December 2026")

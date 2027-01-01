@@ -31,10 +31,10 @@ there is one of its own. "Rek gem" reads as a plain mean where that one is
 weighted by the RLP: Mega's plain monthly mean and Frank's weighted value were
 0,55% apart on average over 22 months, and 3,24% at most.
 
-[OCTA+](providers/octaplus.md) names a plain mean of the EGSI prices, "ZTP M",
-on its cards from January 2027 and publishes no value of it so far: its months
-take Mega's, which are of the same mean, provisional until there is one of its
-own.
+[Eneco](providers/eneco.md) names a new one from January 2027 too,
+TTFDAH-AVG-M, which its indexation PDF has no column for yet. Nothing stands in
+for it: a month is priced at the card's own monthly price, the formula at the
+value of the month before, provisional until the PDF gives it.
 
 ## Calorific values (Atrias)
 

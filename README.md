@@ -77,8 +77,8 @@ this integration prices like any other.
   takes each month's own mean until its quarter is over. The cards of Frank
   and EnergyVision name their index anew from January 2027 ("M ZTP rek gem
   EOD EEX"): its months take the value of the index named before until they
-  publish one under the new name. OCTA+'s name a plain mean, "ZTP M", from
-  then on: its months take Mega's value of it until OCTA+ publishes one.
+  publish one under the new name. Eneco's name TTFDAH-AVG-M from then on: its
+  months are priced at the card's own price until Eneco publishes a value.
 - **The tier and the excise the way the bill applies them**: the distribution
   tier (up to 5 000, 150 000 or 1 000 000 kWh a year) prices every kWh of the
   year, and the federal excise is billed per slice of the annual volume.
@@ -236,7 +236,7 @@ this integration prices like any other.
 | **EBEM** | Aardgas Variabel · G@S+ *(monthly ZTP-RLP0)* | Flanders only · [`ebem.py`](./custom_components/be_gas_prices/providers/ebem.py) · [notes](./docs/providers/ebem.md) |
 | **Ecofix** ⚠️ *(cards are page images, read by the card archive)* | Flexy · Flexy Online *(TTF-RLP-M; Ecofix publishes no index values, so each month is priced at Mega's value of the index it describes and stays provisional)* | Flanders + Wallonia · [`ecofix.py`](./custom_components/be_gas_prices/providers/ecofix.py) · [notes](./docs/providers/ecofix.md) · **see the note below the table** |
 | **Elegant** | Flex · ComfortFlex *(monthly TTFDAM)* · Zeker & Vast | Flanders only · [`elegant.py`](./custom_components/be_gas_prices/providers/elegant.py) · [notes](./docs/providers/elegant.md) |
-| **Eneco** | Aardgas Fix One · Aardgas Flex · Aardgas Flex One *(monthly TTFDAW-RLP-M; quarterly TTFDAW-RLP on Flex cards before April 2023)* · *withdrawn on 2026-10-30, marked † for households still on it:* Aardgas Vast | Flanders + Wallonia · [`eneco.py`](./custom_components/be_gas_prices/providers/eneco.py) · [notes](./docs/providers/eneco.md) |
+| **Eneco** | Aardgas Fix One · Aardgas Flex · Aardgas Flex One *(monthly TTFDAW-RLP-M, TTFDAH-AVG-M on the cards from January 2027; quarterly TTFDAW-RLP on Flex cards before April 2023)* · *withdrawn on 2026-10-30, marked † for households still on it:* Aardgas Vast | Flanders + Wallonia · [`eneco.py`](./custom_components/be_gas_prices/providers/eneco.py) · [notes](./docs/providers/eneco.md) |
 | **energie.be** | Gas particulier online *(monthly TTF_RLP; a month energie.be has not published yet is priced on Trevion's TTF_RLP, the same index, and stays provisional until energie.be's own value is out)* · Gas vast particulier online | Flanders only · [`energiebe.py`](./custom_components/be_gas_prices/providers/energiebe.py) · [notes](./docs/providers/energiebe.md) |
 | **Energy Together brands** | HOA Energy Nova · Prime · APEX Online · Servolt Control · Comfort · Solar · Evident Energie Flexi · Power2You Variabel · Flex · Prijspunten Energie Marktflex · Smappee Smiles Variabel *(all monthly TTF_RLP, one card template)* | Flanders only · [`energy_together.py`](./custom_components/be_gas_prices/providers/energy_together.py) · [notes](./docs/providers/energy_together.md) |
 | **EnergyVision** | Goedkope stroom - Gas *(monthly ZTP-RLP-M, M ZTP rek gem EOD EEX on the cards from January 2027)* · Goedkope stroom 1 jaar vast - Gas · Goedkope groene stroom - Gas *(the same formula, for Goedkope groene stroom electricity customers; not in EnergyVision's listing)* | All three regions, the fixed card and Goedkope groene stroom Flanders + Wallonia · [`energyvision.py`](./custom_components/be_gas_prices/providers/energyvision.py) · [notes](./docs/providers/energyvision.md) |
@@ -937,10 +937,10 @@ sensor are redacted, so the file can be attached to an issue as it is.
   credit note after a year, Luminus's new-customer discounts and Frank's
   cashbacks are not read, so the running cost is the bill before them.
 - **The fee owed for leaving early is read off the card, not the contract.**
-  Eneco's cards name no term, so the one its website gives is used: a year on
-  a fixed product, six months on the others. Nothing is added for a contract
-  without a start date, one left for the social tariff, or one left on
-  1 January, whose last bill is the year before's.
+  Eneco's cards up to December 2026 name no term, so the one its website gives
+  is used: a year on a fixed product, six months on the others. Nothing is
+  added for a contract without a start date, one left for the social tariff, or
+  one left on 1 January, whose last bill is the year before's.
 - **A Bolt gas contract needs Bolt's electricity too**, as its card says. The
   comparison ranks it like any other.
 - **In the first days of January** a contract whose January card is not out
