@@ -267,11 +267,11 @@ integration uses and checks:
   or four in the first ten days of a month: a quarter's value still missing
   on the 11th of the month after it fails, where it used to pass until that
   month was over (in October 2026 Luminus's and Eneco's came between the
-  2nd and the 7th). A publication already looked at that runs later still
-  is a notice until its allowance lapses (`_KNOWN_INDEX_DELAYS`, empty
-  since TotalEnergies' TTF_M_RLP, whose history was still the 17 September
-  2026 upload in December, is read on from its group purchase history),
-  and fails from then on. A series with a month
+  2nd and the 7th). A publication already looked at that runs later still,
+  or does not list the index yet, is a notice until its allowance lapses
+  (`_KNOWN_INDEX_DELAYS`: Eneco's TTFDAH-AVG-M, the index of its cards from
+  January 2027, until 11 February 2027), and fails from then on. A
+  series with a month
   missing between its first and newest value fails on the same row (`no
   value for ...`), since that month is priced on an earlier one's value,
   like a month not published yet. None of the archive's

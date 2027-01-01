@@ -213,24 +213,31 @@ _INDEX_LAG_BY_SUPPLIER = {"totalenergies": 2}
 _INDEX_FIRST_MONTHS: dict[str, dict[str, str]] = {"eneco": {"TTFDAW-RLP": "2023-01"}}
 # The series no card names any more while contracts signed on the cards before
 # are still billed on them, by supplier, each with its period: held to a recent
-# value as if a card did. Eneco's Flex cards name TTFDAW-RLP-M from April 2023,
-# Luminus's BasicFlex ones TTF DAH M from November 2026, and from January 2027
-# OCTA+'s name ZTP M, and Frank's and EnergyVision's "M ZTP rek gem EOD EEX".
+# value as if a card did. Eneco's Flex cards name TTFDAW-RLP-M from April 2023
+# and TTFDAH-AVG-M from January 2027, Luminus's BasicFlex ones TTF DAH M from
+# November 2026, and from January 2027 OCTA+'s name ZTP M, and Frank's and
+# EnergyVision's "M ZTP rek gem EOD EEX".
 # OCTA+'s Eco Flux card of June 2026 alone named TTF RLP M.
 _INDEX_STILL_BILLED: dict[str, set[tuple[str, str]]] = {
-    "eneco": {("TTFDAW-RLP", "quarter")},
+    "eneco": {("TTFDAW-RLP", "quarter"), ("TTFDAW-RLP-M", "month")},
     "energyvision": {("ZTP-RLP-M", "month")},
     "frank": {("M ZTP RLP0N EOD EEX", "month")},
     "luminus": {("TTF DAH RLP M", "month")},
     "octaplus": {("ZTP RLP M", "month"), ("TTF RLP M", "month")},
 }
-# Index publications behind even that, already looked at, by supplier and
-# index: the day the allowance lapses and why. Nothing here can make the
-# supplier publish, so until then the row is a notice; a publication still
-# behind on that day is news again and fails. None today: TotalEnergies'
-# TTF_M_RLP history, still its upload of 17 September 2026 in December, was
-# one until its group purchase history was read for the months after it.
-_KNOWN_INDEX_DELAYS: dict[tuple[str, str], tuple[date, str]] = {}
+# Index publications behind even that, or without the index yet, already looked
+# at, by supplier and index: the day the allowance lapses and why. Nothing here
+# can make the supplier publish, so until then the row is a notice; a
+# publication still behind on that day is news again and fails. Eneco's
+# document of December 2026 has no TTFDAH-AVG-M, the index of its January 2027
+# cards: until it does a month is priced at the card's Maandprijs, that index's
+# value of the month before. Its value for January is due in early February.
+_KNOWN_INDEX_DELAYS: dict[tuple[str, str], tuple[date, str]] = {
+    ("eneco", "TTFDAH-AVG-M"): (
+        date(2027, 2, 11),
+        "new on the cards of January 2027, each month is priced at the card's own price",
+    ),
+}
 # A supplier whose fetches fail on the network this many times in a row is
 # not answering this runner today, and every further fetch would cost the
 # same retries and pauses: a host that accepts and never answers would run
@@ -552,11 +559,13 @@ def _index_checks(
         # A supplier that publishes no value of its index (Ecofix, Sparki,
         # Dots) is billed on another's alone, which is then the one checked.
         series = table.get(index) or borrowed
+        known = _KNOWN_INDEX_DELAYS.get((ex.id, index))
+        excuse = f"; {known[1]}" if known is not None and today < known[0] else ""
         if not series:
             yield Check(
                 label,
-                "fail",
-                f"contracts are priced on {index}, which the publication does not list",
+                "notice" if excuse else "fail",
+                f"contracts are priced on {index}, which the publication does not list{excuse}",
             )
             continue
         newest = max(series)
@@ -581,11 +590,10 @@ def _index_checks(
             allowed = max(allowed, _INDEX_LAG_BY_SUPPLIER.get(ex.id, 0))
         if _lag(today, month) > allowed:
             detail = f"the newest value is for {newest}, more than {allowed} months before {today}"
-            known = _KNOWN_INDEX_DELAYS.get((ex.id, index))
             stood_in = max(borrowed) if borrowed else ""
             stood_month = label_month(stood_in) if stood_in else None
-            if known is not None and today < known[0]:
-                yield Check(label, "notice", f"{detail}; {known[1]}")
+            if excuse:
+                yield Check(label, "notice", f"{detail}{excuse}")
             elif stood_month is not None and _lag(today, stood_month) <= allowed:
                 yield Check(
                     label,

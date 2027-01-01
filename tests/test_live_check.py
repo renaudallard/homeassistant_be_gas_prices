@@ -1448,8 +1448,9 @@ def test_eneco_s_older_months_must_still_be_published() -> None:
     card = lc.Card(extractor, "x_var", "flanders", _snapshot("eneco", energy=_indexed("M")))
     today = date(2026, 10, 5)
     months = [f"{year}-{n:02d}" for year in range(2023, 2027) for n in range(1, 13)][:45]
-    full = {"M": {"2026-09": 30.0}, "TTFDAW-RLP": dict.fromkeys(months, 32.37)}
-    short = {"M": {"2026-09": 30.0}, "TTFDAW-RLP": dict.fromkeys(months[12:], 32.37)}
+    recent = {"M": {"2026-09": 30.0}, "TTFDAW-RLP-M": {"2026-09": 30.0}}
+    full = recent | {"TTFDAW-RLP": dict.fromkeys(months, 32.37)}
+    short = recent | {"TTFDAW-RLP": dict.fromkeys(months[12:], 32.37)}
     assert all(c.status == "ok" for c in lc._index_checks(extractor, full, [card], today))
     failed = [c for c in lc._index_checks(extractor, short, [card], today) if c.status == "fail"]
     assert [(c.label, c.detail) for c in failed] == [
@@ -1478,6 +1479,25 @@ def test_an_index_only_older_contracts_are_billed_on_is_still_watched(
     assert row({"2027-02": 60.0}) == "ok"
     assert row({"2026-11": 60.0}) == "fail"
     assert row({}) == "fail"
+
+
+def test_an_index_not_listed_yet_is_a_notice_until_its_allowance_lapses() -> None:
+    """Eneco's cards of January 2027 name an index its document has no column
+    for yet."""
+    extractor = _extractor("eneco")
+    energy = _indexed("TTFDAH-AVG-M")
+    card = lc.Card(extractor, "x_var", "flanders", _snapshot("eneco", energy=energy))
+
+    def row(table: dict[str, dict[str, float]], today: date) -> lc.Check:
+        checks = lc._index_checks(extractor, {"OTHER": {"2026-12": 60.0}, **table}, [card], today)
+        return {c.label: c for c in checks}["eneco: index TTFDAH-AVG-M"]
+
+    notice = row({}, date(2027, 2, 10))
+    assert notice.status == "notice"
+    assert "does not list; new on the cards of January 2027" in notice.detail
+    assert row({}, date(2027, 2, 11)).status == "fail"
+    listed = {"TTFDAH-AVG-M": {"2026-12": 72.75, "2027-01": 70.0}}
+    assert row(listed, date(2027, 2, 10)).status == "ok"
 
 
 def test_a_month_missing_inside_an_index_fails() -> None:
