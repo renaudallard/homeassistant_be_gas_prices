@@ -105,9 +105,12 @@ a Raspberry Pi against 1,5 s for pypdf.
   for both.
 - Formula (Flex only): `La formule tarifaire pour le gaz est la suivante
   (HTVA): ZTP x 1,08 + 1,15 c€/kWh`. The index is in c EUR/kWh, so factor =
-  1,08 / 1000 x 1,06 per EUR/MWh and base = 1,15 / 100 x 1,06 EUR/kWh. The
-  index must also be defined on the card as `moyenne arithmétique des
-  cotations journalières Day Ahead et Weekend ZTP (EGSI) durant le mois de
+  1,08 / 1000 x 1,06 per EUR/MWh and base = 1,15 / 100 x 1,06 EUR/kWh.
+  Since January 2027 the yearly fee excluding VAT comes first, `66,04€ + ZTP
+  x 1,08 + 1,6 c€/kWh` beside a fee of 70. It is the same fee, so the card is
+  refused where the two differ by more than 0,02 EUR and the formula kept is
+  the rest. The index must also be defined on the card as `moyenne
+  arithmétique des cotations journalières Day Ahead et Weekend ZTP (EGSI) durant le mois de
   fourniture` (or TTF), which is the definition of the series the index
   page publishes.
 - `IndexedRates.price` on a Flex card is the last known price, not the
@@ -271,9 +274,10 @@ energy leg a contract signed on it is priced on (Smart Fixed of November 2024:
 - The fee is owed for every contract year begun, however long the supply
   lasted, on the fixed cards. The variable ones bill six months at least,
   counted from the contract since April 2025 and from the first day as a
-  customer before. It is accrued by the day, and what a contract left early
-  still owes is added (`minimum_fee`, [the pricing
-  model](../pricing-model.md#the-fee-of-a-contract-left-early)).
+  customer before. Since January 2027 every card bills it "au prorata du
+  nombre de jours de fourniture effective", with no minimum. It is accrued by
+  the day, and what a contract left early still owes is added (`minimum_fee`,
+  [the pricing model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - CO2 compensation is an option at 0,15 c€/kWh excluding VAT, not priced.
 
 ## Tests
@@ -282,6 +286,7 @@ energy leg a contract signed on it is priced on (Smart Fixed of November 2024:
   formula coefficients, month, VAT.
 - `test_flex_formula_reproduces_the_printed_price`: the six Flex cards, price,
   fee, formula, index name, and the formula at the index page's August value.
+- `test_a_formula_with_another_yearly_fee_is_refused`, on January 2027's card.
 - `test_the_forecast_is_kept_when_the_last_known_price_is_missing`.
 - `test_fixed_cards`: the six fixed cards, price and fee.
 - `test_wallonia_table_collapses_the_ores_sub_areas`, `test_wallonia_levies`,

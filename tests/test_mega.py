@@ -718,6 +718,27 @@ async def test_fetch_reads_the_card_the_listing_links() -> None:
     assert set(snap.dsos) == {DSO_SIBELGA}
 
 
+def test_a_formula_with_the_yearly_fee_in_it_is_read_without() -> None:
+    text = _card("WL-012027-Smart0101")
+    snap = mega.parse_snapshot("mega_smart_flex", REGION_WALLONIA, text)
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    # "66,04€ + ZTP x 1,08 + 1,6 c€/kWh" before VAT, "Redevance fixe (€/an) 70".
+    assert (energy.index, energy.formula) == ("ZTP mensuel", "ZTP x 1,08 + 1,6 c€/kWh")
+    assert energy.yearly_fixed_fee == pytest.approx(70.0)
+    # "Compteur mono-horaire : 9.96", December's ZTP of 72,20 in the formula.
+    assert energy.price == pytest.approx(0.0996)
+    assert energy.at(72.20) == pytest.approx(energy.price, abs=5e-5)
+
+
+def test_a_formula_with_another_yearly_fee_is_refused() -> None:
+    text = _card("WL-012027-Smart0101")
+    other = text.replace("66,04€", "70,00€")
+    assert other != text
+    with pytest.raises(ExtractorError, match="disagree on the yearly fee"):
+        mega.parse_snapshot("mega_smart_flex", REGION_WALLONIA, other)
+
+
 async def test_fetch_for_month_reads_the_only_card_of_the_month() -> None:
     with (
         freeze_time(datetime(2026, 9, 15, 12)),

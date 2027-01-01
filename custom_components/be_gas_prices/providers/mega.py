@@ -547,9 +547,14 @@ def _card_month(flat: str) -> date:
 
 _PRICE_RE = re.compile(rf"Coût énergie \(c€/kWh\){_GAP}({_FIG})\s*\n")
 _FEE_RE = re.compile(rf"Redevance fixe \(€/an\){_GAP}({_FIG})\s*\n")
+# Since January 2027 the formula starts with the yearly fee before VAT, the one
+# the energy block prints with it: "66,04€ + ZTP x 1,08 + 1,6 c€/kWh" beside
+# "Redevance fixe (€/an) 70".
 _FORMULA_RE = re.compile(
     rf"formule tarifaire pour le gaz est la suivante \(HTVA\) ?: "
-    rf"((ZTP|TTF)1? x ({_FIG}) ([{SIGN_CHARS}]) ({_FIG}) c€/kWh)"
+    rf"(?:(?P<fee>{_FIG}) ?€ \+ )?"
+    rf"(?P<formula>(?P<index>ZTP|TTF)1? x (?P<factor>{_FIG}) "
+    rf"(?P<sign>[{SIGN_CHARS}]) (?P<base>{_FIG}) c€/kWh)"
 )
 # The index the formula names, as the card defines it. The January 2024 card
 # calls it TTF1 in the formula, as the indexation page does, and TTF there. It has to be the
@@ -589,22 +594,24 @@ def _energy(text: str, flat: str, contract: _ContractDef, vat: float) -> FixedRa
     definition = _INDEX_DEFINITION_RE.search(flat)
     if formula is None or definition is None:
         raise ExtractorError("Mega: indexation formula not found")
-    if formula.group(2) != definition.group(1):
+    if formula["index"] != definition.group(1):
         raise ExtractorError("Mega: the formula and its index definition disagree")
+    if formula["fee"] and abs(to_float(formula["fee"]) * vat - yearly_fee) > 0.02:
+        raise ExtractorError("Mega: the formula and the energy block disagree on the yearly fee")
     # The price at the last month the index is known for is a fact; the
     # headline is a twelve-month forecast, kept for a card that stops
     # printing the other.
     last_known = _LAST_KNOWN_RE.search(flat)
     printed = to_float(last_known.group(1)) if last_known else headline
-    base = parse_sign(formula.group(4)) * to_float(formula.group(5))
+    base = parse_sign(formula["sign"]) * to_float(formula["base"])
     return IndexedRates(
         # c EUR/kWh on an index in c EUR/kWh is EUR/kWh per 1000 EUR/MWh.
-        factor=to_float(formula.group(3)) / 1000.0 * vat,
+        factor=to_float(formula["factor"]) / 1000.0 * vat,
         base=base / 100.0 * vat,
-        index=_INDEX_NAMES[formula.group(2)],
+        index=_INDEX_NAMES[formula["index"]],
         price=printed / 100.0,
         yearly_fixed_fee=yearly_fee,
-        formula=formula.group(1),
+        formula=formula["formula"],
     )
 
 
