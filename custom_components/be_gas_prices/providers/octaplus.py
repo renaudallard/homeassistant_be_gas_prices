@@ -53,9 +53,8 @@ since, and a price that is not the formula at the last known value but a
 twelve-month estimate at the forward "V-test" value OCTA+ publishes at
 octaplus.be/prixattendus. That estimate is the only price the card prints, so
 it is the one the snapshot carries. The realised monthly values are published
-at octaplus.be/prixgaz, which is what :func:`published_index` reads. "ZTP M"
-is not among them yet: its months are priced on the same mean as Mega
-publishes it and stay provisional (:func:`fetch_index`).
+at octaplus.be/prixgaz, which is what :func:`fetch_index` reads: "ZTP M" too
+since 31 December 2026, from January 2026 on.
 
 The site's archive is two JSON endpoints: getTarifArchive names the cards a
 month had for a region, and getTariffSheet hands one back as a base64 data URL.
@@ -68,7 +67,6 @@ contract signed on one, and no DSO row is.
 from __future__ import annotations
 
 import base64
-import logging
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -79,8 +77,7 @@ import aiohttp
 from homeassistant.util import dt as dt_util
 
 from ..const import DSO_RESA, REGION_FLANDERS, REGION_WALLONIA, VAT_RATE_REDUCED
-from . import mega
-from ._messages import error_text, shown_text
+from ._messages import shown_text
 from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
@@ -100,7 +97,6 @@ from ._pdf import (
     MONTH_NAMES,
     fetch_pdf_text_layout,
     fetch_text,
-    guarded,
     head_freshness_key,
     is_pdf_payload,
     parse_json,
@@ -121,8 +117,6 @@ from .base import (
     SupplierSnapshot,
     TaxOverlay,
 )
-
-_LOGGER = logging.getLogger(__name__)
 
 _BASE_URL = "https://files.octaplus.be/tariffs"
 _ARCHIVE_LISTING_URL = "https://srv.octaplus.be/websiterest/getTarifArchive"
@@ -694,12 +688,26 @@ def _taxes(text: str, region: str) -> TaxOverlay:
 
 
 # The table's heading, which says which column is which, with the first row
-# after it; the table is read only while its heading reads exactly so. One more
-# column, such as the ZTP M the cards from January 2027 name, is refused too:
-# its longer rows would be passed over and the series end without a word.
-_INDEX_HEADER_RE = re.compile(
-    r"Periode TTF101 Mois TTF103 Trimestre TTF RLP Mois ZTP RLP Mois ZTP RLP Trimestre"
-    r" \d{2}/\d{4}\b"
+# after it, and the columns read under it; the table is read only while its
+# heading reads exactly so. One more column is refused too: its longer rows
+# would be passed over and the series end without a word. Since 31 December
+# 2026 the heading stands on three lines, "Periode ZTP M" on the middle one,
+# and ZTP M is the column before the quarterly ZTP RLP.
+_INDEX_TABLES: tuple[tuple[re.Pattern[str], dict[str, int]], ...] = (
+    (
+        re.compile(
+            r"TTF101 TTF103 TTF RLP ZTP RLP ZTP RLP Periode ZTP M"
+            r" Mois Trimestre Mois Mois Trimestre \d{2}/\d{4}\b"
+        ),
+        {_TTF_INDEX: 2, ZTP_INDEX: 3, _ZTP_MEAN: 4},
+    ),
+    (
+        re.compile(
+            r"Periode TTF101 Mois TTF103 Trimestre TTF RLP Mois ZTP RLP Mois ZTP RLP Trimestre"
+            r" \d{2}/\d{4}\b"
+        ),
+        {_TTF_INDEX: 2, ZTP_INDEX: 3},
+    ),
 )
 # A month whose later columns are not out yet prints "-" in them, or since
 # the upload of 30 November 2026 leaves them blank: "12/2026 87,577 75,241".
@@ -707,9 +715,12 @@ _INDEX_HEADER_RE = re.compile(
 # monthly TTF RLP and ZTP RLP come out together: a row with one of them
 # blank would not say which, and is not read.
 _INDEX_ROW_RE = re.compile(
-    r"^(\d{2})/(\d{4})((?:[ \t]+(?:\d+(?:,\d+)?|-)){1,5})[ \t]*$", re.MULTILINE
+    r"^(\d{2})/(\d{4})((?:[ \t]+(?:\d+(?:,\d+)?|-)){1,6})[ \t]*$", re.MULTILINE
 )
-_COLUMNS_READ = {_TTF_INDEX: 2, ZTP_INDEX: 3}
+# The first month the table gives ZTP M for. The rows before leave it blank,
+# with the quarterly ZTP RLP after it: "12/2025 30,874 32,943 27,652 27,805
+# 29,217".
+_ZTP_MEAN_FROM = "2026-01"
 # The table carries no unit. The document states it once, in its opening
 # sentence: "La formule de prix du Gaz Naturel d'OCTA+ est basée sur les
 # indices (€/MWh HTVA) avec les définitions suivantes". The values are read
@@ -720,52 +731,50 @@ _INDEX_UNIT = "€/MWh HTVA"
 
 
 def parse_index(text: str) -> IndexTable:
-    """The monthly TTF RLP and ZTP RLP values of OCTA+'s parameter PDF, in
-    EUR/MWh.
+    """The monthly TTF RLP, ZTP RLP and ZTP M values of OCTA+'s parameter
+    PDF, in EUR/MWh.
 
-    One row per delivery month ("08/2026 53,734 45,112 61,729 61,899 -"); a
-    month not over yet prints "-" or nothing. The other columns (TTF101,
-    TTF103 and the quarterly ZTP RLP) are no gas card's index and are not
-    read. A document stating its indices in another unit than EUR/MWh
-    excluding VAT, or in none, is refused.
+    One row per delivery month ("08/2026 53,734 45,112 61,729 61,899 61,712
+    65,355"); a month not over yet prints "-" or nothing. The other columns
+    (TTF101, TTF103 and the quarterly ZTP RLP) are no gas card's index and are
+    not read. A row that ends on a quarterly value another prints after its
+    ZTP M, give or take its last decimal, has that one blank. A document
+    stating its indices in another unit than EUR/MWh excluding VAT, or in
+    none, is refused.
     """
     flat = " ".join(text.split())
-    if _INDEX_HEADER_RE.search(flat) is None:
+    columns = next((read for heading, read in _INDEX_TABLES if heading.search(flat)), None)
+    if columns is None:
         raise ExtractorError("OCTA+: index table heading not found")
     units = set(_INDEX_UNIT_RE.findall(flat))
     if units != {_INDEX_UNIT}:
         stated = shown_text(", ".join(sorted(units)) or "no unit")
         raise ExtractorError(f"OCTA+: the index document states {stated}, expected {_INDEX_UNIT}")
-    table: IndexTable = {name: {} for name in _COLUMNS_READ}
-    for month, year, cells in _INDEX_ROW_RE.findall(text):
-        row = cells.split()
+    table: IndexTable = {name: {} for name in columns}
+    rows = [
+        (f"{year}-{month}", cells.split()) for month, year, cells in _INDEX_ROW_RE.findall(text)
+    ]
+    quarterly = [to_float(row[5]) for _month, row in rows if len(row) == 6 and row[5] != "-"]
+    for month, row in rows:
         if len(row) == 3:
             continue
-        for name, column in _COLUMNS_READ.items():
-            if column < len(row) and row[column] != "-":
-                table[name][f"{year}-{month}"] = to_float(row[column])
+        for name, column in columns.items():
+            if column >= len(row) or row[column] == "-":
+                continue
+            if name == _ZTP_MEAN and (
+                month < _ZTP_MEAN_FROM
+                or (len(row) == 5 and any(abs(to_float(row[column]) - q) < 0.01 for q in quarterly))
+            ):
+                continue
+            table[name][month] = to_float(row[column])
     if not table[ZTP_INDEX]:
         raise ExtractorError(f"OCTA+: no {ZTP_INDEX} values in the index table")
     return table
 
 
-async def published_index(session: aiohttp.ClientSession) -> IndexTable:
-    """OCTA+'s published ZTP RLP M and TTF RLP M values."""
-    return parse_index(await fetch_pdf_text_layout(session, _INDEX_URL))
-
-
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
-    """The values OCTA+ publishes, and Mega's of the mean its cards from
-    January 2027 name, as the stand-in of "ZTP M" (``mega.lent_index``). Mega
-    out of reach leaves OCTA+'s own values, which contracts signed on a card
-    before need alone."""
-    table = await published_index(session)
-    try:
-        lent = await guarded("Mega", mega.lent_index(session, mega.ZTP_EGSI, _ZTP_MEAN))
-    except ExtractorError as err:
-        _LOGGER.debug("Mega's index not read for OCTA+: %s", error_text(err))
-        return table
-    return {**table, **lent}
+    """OCTA+'s published ZTP RLP M, TTF RLP M and ZTP M values."""
+    return parse_index(await fetch_pdf_text_layout(session, _INDEX_URL))
 
 
 EXTRACTOR = SupplierExtractor(

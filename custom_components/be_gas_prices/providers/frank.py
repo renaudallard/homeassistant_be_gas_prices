@@ -656,7 +656,7 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     table = parse_index_page(await fetch_text(session, _TERMS_URL))
     if max(table.get(_INDEX, {}), default="") < last_closed_month():
         try:
-            lent = await guarded("OCTA+", octaplus.published_index(session))
+            lent = await guarded("OCTA+", octaplus.fetch_index(session))
         except ExtractorError as err:
             _LOGGER.debug("OCTA+'s index not read for Frank: %s", error_text(err))
         else:

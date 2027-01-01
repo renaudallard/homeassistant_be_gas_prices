@@ -58,7 +58,7 @@ from custom_components.be_gas_prices.const import (
     TIER_T2,
 )
 from custom_components.be_gas_prices.month_cards import current_card
-from custom_components.be_gas_prices.providers import mega, octaplus
+from custom_components.be_gas_prices.providers import octaplus
 from custom_components.be_gas_prices.providers._pdf import render_through
 from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
 from custom_components.be_gas_prices.providers.base import ExtractorError, SupplierSnapshot
@@ -665,32 +665,48 @@ def test_index_row_with_one_monthly_column_blank_is_not_read() -> None:
     assert table["ZTP RLP M"]["2026-10"] == pytest.approx(87.893)
 
 
-async def test_the_plain_mean_is_priced_on_mega_s_and_stays_provisional() -> None:
-    """OCTA+ publishes no value of "ZTP M" yet, and Mega the same mean of the
-    EGSI quotes. The index of the cards before stays OCTA+'s own."""
+async def test_the_plain_mean_is_octaplus_s_own_from_january_2026() -> None:
+    """The upload of 31 December 2026 gives ZTP M a column before the
+    quarterly ZTP RLP, blank on the rows of 2025: "12/2025 30,874 32,943
+    27,652 27,805 29,217" ends on the quarter's, "12/2026 87,577 75,241
+    72,508 71,964 72,202 80,804" has both."""
     page = AsyncMock(
-        return_value=fixture_text("octaplus", "paramètres_gaz_fr_2026-11.pdf", "layout")
+        return_value=fixture_text("octaplus", "paramètres_gaz_fr_2027-01.pdf", "layout")
     )
-    lent = AsyncMock(return_value={mega.ZTP_EGSI: {"2026-10": 85.64, "2026-11": 89.591}})
-    with (
-        patch.object(octaplus, "fetch_pdf_text_layout", page),
-        patch.object(mega, "fetch_index", lent),
-    ):
+    with patch.object(octaplus, "fetch_pdf_text_layout", page):
         table = await octaplus.fetch_index(AsyncMock())
-    november = IndexValue(89.591, "2026-11", stand_in=True)
-    assert index_for(table, "ZTP M", "2026-11") == november
-    assert index_for(table, "ZTP M", "2027-01") == november
-    assert index_for(table, "ZTP RLP M", "2026-11") == IndexValue(89.214, "2026-11")
+    assert set(table) == {"TTF RLP M", "ZTP RLP M", "ZTP M"}
+    assert sorted(table["ZTP M"]) == [f"2026-{month:02d}" for month in range(1, 13)]
+    assert len(table["ZTP RLP M"]) == len(table["TTF RLP M"]) == 24
+    assert table["ZTP M"]["2026-01"] == pytest.approx(34.50)
+    assert index_for(table, "ZTP M", "2026-12") == IndexValue(72.202, "2026-12")
+    assert index_for(table, "ZTP M", "2027-01") == IndexValue(72.202, "2026-12")
+    assert index_for(table, "ZTP RLP M", "2026-12") == IndexValue(71.964, "2026-12")
+    assert index_for(table, "TTF RLP M", "2025-12") == IndexValue(27.652, "2025-12")
 
 
-@pytest.mark.parametrize("err", [ExtractorError("HTTP 503 fetching x"), ValueError("x")])
-async def test_mega_out_of_reach_leaves_octaplus_s_own_values(err: Exception) -> None:
-    text = fixture_text("octaplus", "paramètres_gaz_fr_2026-11.pdf", "layout")
-    with (
-        patch.object(octaplus, "fetch_pdf_text_layout", AsyncMock(return_value=text)),
-        patch.object(mega, "fetch_index", AsyncMock(side_effect=err)),
-    ):
-        assert await octaplus.fetch_index(AsyncMock()) == octaplus.parse_index(text)
+@pytest.mark.parametrize(
+    ("row", "mean"),
+    [
+        # The quarter not over, as 10/2026 stood in November.
+        ("11/2026 85,973 75,241 88,652 89,214 89,591", 89.591),
+        ("11/2026 85,973 75,241 88,652 89,214 89,591 -", 89.591),
+        # The quarterly value the quarter's other months end on.
+        ("11/2026 85,973 75,241 88,652 89,214 80,804", None),
+        # As 45,624 in two months of a quarter and 45,625 in the third.
+        ("11/2026 85,973 75,241 88,652 89,214 80,805", None),
+        ("11/2026 85,973 75,241 88,652 89,214 - 80,804", None),
+        ("11/2026 85,973 75,241 88,652 89,214", None),
+    ],
+)
+def test_a_row_without_its_last_columns_tells_them_apart(row: str, mean: float | None) -> None:
+    text = fixture_text("octaplus", "paramètres_gaz_fr_2027-01.pdf", "layout")
+    printed = "11/2026 85,973 75,241 88,652 89,214 89,591 80,804"
+    assert text.count(printed) == 1
+    table = octaplus.parse_index(text.replace(printed, row))
+    assert table["ZTP M"].get("2026-11") == (None if mean is None else pytest.approx(mean))
+    assert table["ZTP RLP M"]["2026-11"] == pytest.approx(89.214)
+    assert table["ZTP M"]["2026-10"] == pytest.approx(85.64)
 
 
 def test_june_eco_flux_card_indexes_on_ttf_rlp() -> None:
@@ -708,15 +724,23 @@ def test_june_eco_flux_card_indexes_on_ttf_rlp() -> None:
     assert snap.publication_label == "2026-06"
 
 
+@pytest.mark.parametrize(
+    ("name", "heading"),
+    [
+        ("paramètres_gaz_fr_2026-11.pdf", "ZTP RLP Trimestre "),
+        ("paramètres_gaz_fr_2027-01.pdf", "Mois Trimestre Mois Mois Trimestre "),
+    ],
+)
 @pytest.mark.parametrize("values", ["", " 85,644"])
-def test_an_index_table_with_one_more_column_fails_loud(values: str) -> None:
-    """The cards from January 2027 name a plain mean the document has no
-    column for yet. Added after the last one, its rows matched no row of the
-    table and were left out, so the series ended without a word."""
-    text = fixture_text("octaplus", "paramètres_gaz_fr_2026-11.pdf", "layout")
+def test_an_index_table_with_one_more_column_fails_loud(
+    name: str, heading: str, values: str
+) -> None:
+    """Added after the last one, a column's rows matched no row of the table
+    and were left out, so the series ended without a word."""
+    text = fixture_text("octaplus", name, "layout")
     assert octaplus.parse_index(text)
     flat = " ".join(text.split())
-    wider = flat.replace("ZTP RLP Trimestre ", "ZTP RLP Trimestre ZTP Consommation moyenne ", 1)
+    wider = flat.replace(heading, f"{heading}ZTP Consommation moyenne ", 1)
     assert wider != flat
     wider = re.sub(r"(10/2026(?: \d+,\d+)+)", rf"\1{values}", wider)
     with pytest.raises(ExtractorError, match="heading not found"):

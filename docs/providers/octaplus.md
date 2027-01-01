@@ -160,31 +160,32 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
 
 - "ZTP M" (cards from January 2027) is the "Moyenne arithmétique des cotations
   ZTP EGSI day ahead et le week-end par mois pour le mois de livraison". The
-  document below had no column for it on 31 December 2026. Mega publishes the
-  mean of the same quotes as its "ZTP mensuel" ([mega.md](mega.md)), so
-  `fetch_index` files Mega's values as the stand-in of ZTP M
-  (`mega.lent_index`), as Dots does, and each month priced on them is
-  provisional until OCTA+ publishes its own. Mega out of reach leaves OCTA+'s
-  own series, and the values an entry already holds; one that holds none yet
-  is priced at the card's estimate until the next read, twelve hours later.
-  Over December 2024 to November 2026 it was 2,25 EUR/MWh from ZTP RLP M in
-  October 2026 (85,64 against 87,89) and at most 0,52 in the other 23 months.
-  Contracts signed on a card before keep ZTP RLP M. `published_index` is
-  OCTA+'s own document alone, which Frank borrows from.
+  document below gives it from January 2026 on since its upload of 31 December
+  2026. It was 2,25 EUR/MWh from ZTP RLP M in October 2026 (85,64 against
+  87,89) and at most 0,52 in the 23 other months from December 2024 to
+  November 2026. Contracts signed on a card before keep ZTP RLP M.
 - https://www.octaplus.be/prixgaz answers 308 to
   `https://files.octaplus.be/tariffs/param%C3%A8tres_gaz_fr.pdf`. The module
   asks the short link, which is what the cards name.
-- The PDF is a table "Periode TTF101 Mois TTF103 Trimestre TTF RLP Mois ZTP
-  RLP Mois ZTP RLP Trimestre", one row per delivery month over a rolling
-  window (10/2024 to 12/2026 on 2026-10-04), e.g. "08/2026 53,734 45,112
-  61,729 61,899 -". A month not over prints "-", or since the upload of 30
-  November 2026 leaves the cell blank ("12/2026 87,577 75,241"); a short
-  row lacks its last columns. A row with only one of the two monthly RLP
-  columns is not read, since it does not say which one it prints.
-- `parse_index` checks that heading and returns the ZTP RLP Mois and TTF RLP
-  Mois columns as `{"ZTP RLP M": {"2026-08": 61.899, ...}, "TTF RLP M":
-  {"2026-08": 61.729, ...}}` in EUR/MWh. The other columns are no gas card's
-  index and are not read.
+- The PDF is a table, one row per delivery month over a rolling window
+  (01/2025 to 12/2026 on 31 December 2026). Its columns are TTF101 Mois,
+  TTF103 Trimestre, TTF RLP Mois, ZTP RLP Mois, ZTP M and ZTP RLP Trimestre,
+  e.g. "12/2026 87,577 75,241 72,508 71,964 72,202 80,804", under a heading
+  on three lines with "Periode ZTP M" on the middle one. Up to the upload of
+  30 November 2026 it had no ZTP M and one heading line, "Periode TTF101 Mois
+  TTF103 Trimestre TTF RLP Mois ZTP RLP Mois ZTP RLP Trimestre", which is
+  still read: it is the one the archive holds.
+- A month not over prints "-" or leaves the cell blank ("12/2026 87,577
+  75,241"); a short row lacks its last columns. A row with only one of the two
+  monthly RLP columns is not read, since it does not say which one it prints.
+  A row of five figures has ZTP M or the quarter's value last: the rows of
+  2025 have no ZTP M, and a later one ending within 0,01 of a value another
+  row prints for its quarter has none either.
+- `parse_index` checks the heading and returns the three monthly columns the
+  cards name as `{"ZTP M": {"2026-12": 72.202, ...}, "ZTP RLP M": {"2026-12":
+  71.964, ...}, "TTF RLP M": {"2026-12": 72.508, ...}}` in EUR/MWh. The other
+  columns are no gas card's index and are not read. Any other heading is
+  refused, and the held table keeps pricing.
 - The table carries no unit. The document states it once, in its opening
   sentence, "La formule de prix du Gaz Naturel d'OCTA+ est basée sur les
   indices (€/MWh HTVA) avec les définitions suivantes", and `parse_index`
@@ -303,8 +304,9 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
   its opening sentence states (another unit, none, or two refused); on
   `paramètres_gaz_fr_2026-11.pdf`, rows with blank cells, and a row with
   one monthly column blank left out.
-- `fetch_index`: `test_the_plain_mean_is_priced_on_mega_s_and_stays_provisional`,
-  `test_mega_out_of_reach_leaves_octaplus_s_own_values`.
+- ZTP M on `paramètres_gaz_fr_2027-01.pdf`:
+  `test_the_plain_mean_is_octaplus_s_own_from_january_2026`, and a row without
+  its last columns: `test_a_row_without_its_last_columns_tells_them_apart`.
 - Catalog: `test_the_january_2027_listing_names_the_plus_products`,
   `test_the_tariff_page_names_the_gas_products_sold`,
   `test_discover_reads_the_tariff_page`.
