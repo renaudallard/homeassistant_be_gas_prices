@@ -263,8 +263,10 @@ energy leg a contract signed on it is priced on (Smart Fixed of November 2024:
   January and February 2025 too (4,862) and dropped it from March 2025
   (4,247; 4,64 in January 2026). It is billed only for gas delivered by
   lorry, so from March 2025 to January 2026 a household on RESA's pipes
-  was quoted too much. Read and billed as printed, as the other cards'
-  network errors are.
+  was quoted too much. January 2027's cards print it again, "RESA 5.8 3.44
+  3.13" for 5,18, 2,82 and 2,52. Read and billed as printed, as the other
+  cards' network errors are.
+- The cards of January 2027 print Fluxys's transport of 2026, 0.165 for 0,172.
 - The Prepaid Fixed card prints `Prepaid-Fix` where the other cards print
   `Carte tarifaire`; nothing is anchored on either.
 - The Smart Flex card links `...-Cosy0109.pdf` as the Cosy tariff while the
