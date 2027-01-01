@@ -39,7 +39,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult, ConfigSubentryDataWithId
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -2108,6 +2108,75 @@ async def test_a_switch_recorded_this_year_can_be_removed(hass: HomeAssistant) -
     assert dict(entry.data) == before
     # The title the wizard gave follows the contract back.
     assert entry.title == "Engie Flow"
+
+
+async def _two_switches_removal(
+    hass: HomeAssistant, windows: int
+) -> tuple[MockConfigEntry, list[str]]:
+    """An entry with two switches recorded this year, and the removal form
+    opened in so many windows."""
+    entry = _entry(hass)
+    data = record_switch(dict(entry.data), date(2026, 3, 1))
+    data = record_switch({**data, CONF_CONTRACT: "engie_easy_fixed"}, date(2026, 6, 1))
+    hass.config_entries.async_update_entry(entry, data=data)
+    flows = []
+    for _ in range(windows):
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "remove_switch"}
+        )
+        assert result["description_placeholders"] is not None
+        assert result["description_placeholders"]["date"] == "2026-06-01"
+        flows.append(result["flow_id"])
+    return entry, flows
+
+
+@pytest.mark.freeze_time("2026-09-15 12:00:00+02:00")
+async def test_a_menu_choice_sent_twice_removes_no_switch(hass: HomeAssistant) -> None:
+    """The form has no field for Home Assistant to check an answer against,
+    so the second choice reached the step as if the form was submitted."""
+    entry, (flow_id,) = await _two_switches_removal(hass, 1)
+    before = dict(entry.data)
+    result = await hass.config_entries.options.async_configure(
+        flow_id, {"next_step_id": "remove_switch"}
+    )
+    assert (result["type"], result["step_id"]) == (FlowResultType.FORM, "remove_switch")
+    assert dict(entry.data) == before
+    result = await hass.config_entries.options.async_configure(flow_id, {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert len(entry.data[CONF_PREVIOUS_CONTRACTS]) == 1
+
+
+@pytest.mark.freeze_time("2026-09-15 12:00:00+02:00")
+async def test_a_second_window_removes_no_other_switch(hass: HomeAssistant) -> None:
+    """Both windows name the June switch. The first removes it, and the
+    second ends there: shown March's instead, a submit sent twice would
+    remove that one without anybody having read its name."""
+    entry, (first, second) = await _two_switches_removal(hass, 2)
+    options = hass.config_entries.options
+    result = await options.async_configure(first, {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    after = dict(entry.data)
+    result = await options.async_configure(second, {})
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "entry_changed")
+    with pytest.raises(UnknownFlow):
+        await options.async_configure(second, {})
+    assert dict(entry.data) == after
+
+
+@pytest.mark.freeze_time("2026-09-15 12:00:00+02:00")
+async def test_a_switch_recorded_again_is_not_removed_by_an_older_form(
+    hass: HomeAssistant,
+) -> None:
+    """Removed and recorded again on the same day, with another contract
+    from then on: the switch closes the same contract, and the form open
+    since before is not about it."""
+    entry, (flow_id,) = await _two_switches_removal(hass, 1)
+    again = {**entry.data, CONF_CONTRACT: "engie_easy_variable"}
+    hass.config_entries.async_update_entry(entry, data=again)
+    result = await hass.config_entries.options.async_configure(flow_id, {})
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "entry_changed")
+    assert dict(entry.data) == again
 
 
 @pytest.mark.freeze_time("2026-09-15 12:00:00+02:00")

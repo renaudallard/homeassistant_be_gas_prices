@@ -95,7 +95,11 @@ moves the statistics to the new id.
   a change keeps none for the contract it closes. The household's settings
   and the earlier changes stay. A change recorded with the wrong date is
   corrected by removing it and recording it again; a new one cannot be
-  earlier than the last.
+  earlier than the last. The form has no field, so the step itself checks
+  that it was submitted and not reached by the menu choice sent twice. An
+  entry changed in another window since the form was shown ends the dialog
+  and removes nothing (`entry_changed`): the change the form named may no
+  longer be the last one.
 - **Check an Eneco bill**: offered on an Eneco entry only. An entity
   selector limited to the sensors of the `eneco_be` integration; any sensor
   but its Last yearly bill (`*_last_bill`) is refused

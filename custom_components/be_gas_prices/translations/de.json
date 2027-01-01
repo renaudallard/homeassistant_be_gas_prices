@@ -377,7 +377,8 @@
     },
     "abort": {
       "compare_done": "Vergleich abgeschlossen, nichts wurde geändert.",
-      "no_switch_recorded": "Für diesen Eintrag ist in diesem Jahr kein Vertragswechsel erfasst."
+      "no_switch_recorded": "Für diesen Eintrag ist in diesem Jahr kein Vertragswechsel erfasst.",
+      "entry_changed": "Dieser Eintrag wurde inzwischen geändert, daher wurde nichts entfernt. Öffnen Sie dies erneut, um den letzten Vertragswechsel zu sehen."
     },
     "progress": {
       "compare_all": "Alle in Ihrer Region verkauften Verträge werden berechnet. Das dauert etwa zwei Minuten, etwas länger, solange eine langsame Tarifkarte noch gelesen wird."

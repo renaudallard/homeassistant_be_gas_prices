@@ -377,7 +377,8 @@
     },
     "abort": {
       "compare_done": "Comparaison terminée, rien n'a été modifié.",
-      "no_switch_recorded": "Aucun changement de contrat n'est enregistré sur cette entrée pour cette année."
+      "no_switch_recorded": "Aucun changement de contrat n'est enregistré sur cette entrée pour cette année.",
+      "entry_changed": "Cette entrée a été modifiée entre-temps, rien n'a donc été supprimé. Ouvrez à nouveau cette option pour voir son dernier changement de contrat."
     },
     "progress": {
       "compare_all": "Calcul de tous les contrats vendus dans votre région. Cela prend environ deux minutes, un peu plus tant qu'une carte tarifaire lente est encore en lecture."

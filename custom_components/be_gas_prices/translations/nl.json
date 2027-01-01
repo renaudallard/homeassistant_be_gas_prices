@@ -377,7 +377,8 @@
     },
     "abort": {
       "compare_done": "Vergelijking klaar, er werd niets gewijzigd.",
-      "no_switch_recorded": "Er is dit jaar geen contractwissel vastgelegd voor deze invoer."
+      "no_switch_recorded": "Er is dit jaar geen contractwissel vastgelegd voor deze invoer.",
+      "entry_changed": "Deze invoer werd intussen gewijzigd, dus er werd niets verwijderd. Open dit opnieuw om de laatste contractwissel te zien."
     },
     "progress": {
       "compare_all": "Alle contracten die in je gewest verkocht worden, worden berekend. Dit duurt ongeveer twee minuten, iets langer zolang een trage tariefkaart nog gelezen wordt."

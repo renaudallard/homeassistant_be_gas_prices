@@ -182,6 +182,8 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
         self._ranking: tuple[list[Quote], int] | None = None
         self._rank_task: asyncio.Task[tuple[list[Quote], int]] | None = None
         self._price_again = False
+        # The entry's data the removal form was shown for.
+        self._shown: dict[str, Any] | None = None
 
     def _postcode_dsos(self) -> tuple[str, ...]:
         """The DSOs the stored postcode names, which the DSO step offers."""
@@ -508,14 +510,24 @@ class BeGasPricesOptionsFlow(_FlowSteps, OptionsFlow):
     ) -> ConfigFlowResult:
         """Undo the last change of contract recorded this year, after saying
         which one it is: the way to correct a mistyped change date, by
-        removing it and recording it again."""
+        removing it and recording it again.
+
+        Only the form's own submit, which sends no field, removes one: a menu
+        choice sent twice arrives here as well. And only from the entry the
+        form was shown for: after a change made in another window it may name
+        another switch than the last, and a form shown again for that one
+        would be confirmed by a submit sent twice.
+        """
         data = dict(self.config_entry.data)
         last = removable_switch(data, dt_util.now().date())
         if last is None:
             return self.async_abort(reason="no_switch_recorded")
-        if user_input is not None:
+        if user_input == {}:
+            if data != self._shown:
+                return self.async_abort(reason="entry_changed")
             self._data = remove_last_switch(data)
             return await self._async_finish()
+        self._shown = data
         switched = date.fromisoformat(last["until"]) + timedelta(days=1)
         try:
             contract = _title(last)

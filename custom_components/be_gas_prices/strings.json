@@ -377,7 +377,8 @@
     },
     "abort": {
       "compare_done": "Comparison complete, nothing was changed.",
-      "no_switch_recorded": "No change of contract is recorded on this entry for this year."
+      "no_switch_recorded": "No change of contract is recorded on this entry for this year.",
+      "entry_changed": "This entry was changed in the meantime, so nothing was removed. Open this again to see its last change of contract."
     },
     "progress": {
       "compare_all": "Quoting every contract sold in your region. This takes about two minutes, a little more while a slow card is still being read."
