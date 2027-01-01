@@ -1319,6 +1319,18 @@ def _file_name(url: str) -> str:
     return url.rsplit("/", 1)[-1]
 
 
+# A card's file as EnergyVision and Brusol name it: its month as MMYY, then
+# the product and the language.
+_DATED_NAME_RE = re.compile(r"EV-(\d\d)(\d\d)-(.+)")
+
+
+def _dated_name(url: str) -> tuple[str, str]:
+    """What EnergyVision names a card after its month, and that month as
+    YYMM: both empty for any other name."""
+    found = _DATED_NAME_RE.fullmatch(_file_name(url))
+    return (found[3], found[2] + found[1]) if found else ("", "")
+
+
 class _Answer:
     """An answer the replay gives itself: a status, no header and no body."""
 
@@ -1348,7 +1360,10 @@ class _Offline:
     uploaded it, and the parse asks the delivery month's folder first. So
     does a GET for a number between two the row read of one name: the walk
     that wrote the row moved past it, which only a name nothing is filed
-    under lets it do, as Bolt's Plenty cards have no version 12.
+    under lets it do, as Bolt's Plenty cards have no version 12. And so does
+    a GET for a later month's card under the name of one the row read: the
+    newest month is asked for first, so the walk came to the card it read on
+    a 404 for that one, as Brusol's of December 2026 on 1 January 2027.
     Anything else the parse asks for is refused as a network error, which
     the readers wrap the way they wrap a real one, and the row is left as it
     was and reported. A parse that gives up on these answers before it has
@@ -1359,6 +1374,7 @@ class _Offline:
         self._cards = frozenset(cards)
         self._uploads = {_upload(url) for url in self._cards}
         self._names = {_file_name(url) for url in self._cards}
+        self._dated = {_dated_name(url) for url in self._cards}
 
     def get(self, url: str, **_kw: Any) -> Any:
         if url not in self._cards and _file_name(url) in self._names:
@@ -1366,6 +1382,9 @@ class _Offline:
         plain, upload = _upload(url)
         read = [number for name, number in self._uploads if name == plain]
         if url not in self._cards and read and min(read) < upload < max(read):
+            return _Answer(404)
+        name, month = _dated_name(url)
+        if any(name == other and held < month for other, held in self._dated):
             return _Answer(404)
         raise aiohttp.ClientConnectionError(f"a replay is offline: {url}")
 

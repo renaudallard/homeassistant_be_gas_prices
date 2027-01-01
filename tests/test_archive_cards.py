@@ -58,7 +58,11 @@ from freezegun import freeze_time
 from homeassistant.util import dt as dt_util
 
 from custom_components.be_gas_prices import excise_law, tarbel
-from custom_components.be_gas_prices.const import CARD_ARCHIVE_URL, EXCISE_LAW_URL
+from custom_components.be_gas_prices.const import (
+    CARD_ARCHIVE_URL,
+    EXCISE_LAW_URL,
+    REGION_BRUSSELS,
+)
 from custom_components.be_gas_prices.month_cards import (
     ArchiveUnavailable,
     fetch_archived_card,
@@ -71,6 +75,7 @@ from custom_components.be_gas_prices.providers import (
     _pdf_bound_pdfminer,
     _pdf_bound_pypdf,
     _pdf_render,
+    energyvision,
     frank,
     mega,
 )
@@ -1978,6 +1983,40 @@ def test_a_replay_answers_a_number_the_walk_moved_past_with_a_404() -> None:
     for outside in (10, 15):
         with pytest.raises(aiohttp.ClientConnectionError):
             offline.get(files.format(outside))
+
+
+async def test_a_replay_answers_a_later_month_s_card_with_a_404() -> None:
+    """Brusol's row of December 2026, captured on 1 January 2027: its page
+    linked the card in English alone, so the walk asked for January's Dutch
+    card first, in both upload folders, and came to December's on their 404s.
+    Offline it comes to December's again; an earlier month's card and another
+    product's are never asked of a site."""
+    files = "https://www.brusol.be/sites/default/files/{}-BXL-nl.pdf"
+    read = files.format("2026-11/EV-1226-GSG")
+    offline: Any = ac._Offline([read])
+    for folder in ("2027-01", "2026-12"):
+        assert offline.get(files.format(f"{folder}/EV-0127-GSG")).status == 404
+    for never in ("2026-10/EV-1126-GSG", "2027-01/EV-0127-GS1JVG", "2026-12/EV-GSG"):
+        with pytest.raises(aiohttp.ClientConnectionError):
+            offline.get(files.format(never))
+    english = read.replace("-nl.pdf", "-en.pdf")
+    memo = {
+        energyvision._BRUSOL_PAGE_URL: f'<a href="{english}">Card</a>',
+        f"layout\0{read}": "month 2026-12 price 0.08",
+    }
+    asked: list[str] = []
+
+    def parse(contract: str, _region: str, text: str, *, source_url: str) -> SupplierSnapshot:
+        asked.append(source_url)
+        return replace(_parse(text, 1.0, contract), source_url=source_url)
+
+    with (
+        freeze_time("2027-01-01T12:00:00+01:00"),
+        ac.memoise_text_fetches(memo),
+        patch.object(energyvision, "parse_snapshot", parse),
+    ):
+        snapshot = await energyvision.fetch(offline, "energyvision_gas", REGION_BRUSSELS)
+    assert (snapshot.source_url, asked) == (read, [read])
 
 
 async def test_a_replay_comes_to_the_card_a_mega_row_read() -> None:

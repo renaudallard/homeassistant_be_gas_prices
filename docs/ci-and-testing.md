@@ -713,6 +713,10 @@ number between two the row read of one name, which the walk could only move
 past on a 404: Bolt's Plenty cards have no version 12, and their June 2026
 rows, which read versions 14, 13 and 11, were reported not replayable on
 every run before (`test_a_replay_answers_a_number_the_walk_moved_past_with_a_404`).
+So does a GET for a later month's card under the name of one the row read:
+on 1 January 2027 Brusol's page linked December's card in English alone, so
+the walk asked for January's Dutch one first and read December's
+(`test_a_replay_answers_a_later_month_s_card_with_a_404`).
 A card that arrived inside JSON (OCTA+'s archive) stores a
 `{{card:<sha256>}}` reference and gets its bytes back from the release.
 
