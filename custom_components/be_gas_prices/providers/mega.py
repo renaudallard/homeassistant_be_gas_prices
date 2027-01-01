@@ -213,6 +213,9 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
         "Off-peak Impact",
         "Offpeak Impact Flex",
         regions=frozenset({REGION_WALLONIA}),
+        # Off the listing with the January 2027 cards, while the CDN has its
+        # card of that month, "valables pour tout contrat signé en 01/2027".
+        last_card="122026-Offpeak-Impact-Var",
     ),
     _ContractDef("mega_smart_fixed", "Mega Smart Fixed", "fixed", "Smart Fixed", "Smart Fixed"),
     _ContractDef("mega_cosy_fixed", "Mega Cosy Fixed", "fixed", "Cosy Fixed", "Cosy Fixed"),

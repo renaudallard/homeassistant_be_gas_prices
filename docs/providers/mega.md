@@ -24,9 +24,11 @@ there fails on the CDN's stub, one for another region on `require_region`.
 A product no region links any more takes its `last_card`, moved to this
 month: Zen Fixed, which the first November 2026 listing dropped in every
 region while the fixed-price page still sold it and the CDN served its
-November card. It was back on the listing by 5 November.
+November card. It was back on the listing by 5 November. Off-peak Impact has
+one too: the listing of 1 January 2027 dropped it, while the CDN served its
+January card, "valables pour tout contrat signé en 01/2027".
 
-The listing of 1 January 2027 had moved the month of the other links and kept December's issue
+That listing had moved the month of the other links and kept December's issue
 dates: `012027-Smart0112` led to a web page saying the card was being
 generated ("Carte tarifaire en cours de génération"), with January's card
 under `012027-Smart0101`. So `fetch` asks the CDN for the link first, and where
@@ -83,7 +85,7 @@ mois"), so they are registered here.
 
 Off-peak Flex, Off-peak Fixed, Prepaid Flex and Prepaid Fixed left the
 listing on 30 October 2026, in every region, and no product page sells them
-any more; the listing's only off-peak product is Off-peak Impact, in
+any more; the only off-peak product sold since is Off-peak Impact, in
 Wallonia. They are withdrawn from that day (`withdrawn`): the setup still
 offers them, marked †, to a household whose contract runs on one, an entry
 on one keeps pricing on its last card, October's (the Flex ones go on
@@ -236,8 +238,8 @@ months of 2026, when the fixed cards changed price:
 | Off-peak Fixed | 4,49 | 5,67 | 7,43 | 6,35 |
 
 A product Mega stops listing has no archive through the listing, hence
-`last_card` on the withdrawn ones and on Zen Fixed. Older cards parse, in
-every region: Cosy Fixed's from May 2023, Smart Fixed's from August 2023,
+`last_card` on the withdrawn ones, Zen Fixed and Off-peak Impact. Older cards
+parse, in every region: Cosy Fixed's from May 2023, Smart Fixed's from August 2023,
 Prepaid Flex's from February 2024 and the others' from January 2024. The Flex
 cards before are refused: they do not say EGSI where they define their index,
 are laid out otherwise, or, Prepaid Flex's, are indexed on a mean weighted by
@@ -323,7 +325,8 @@ energy leg a contract signed on it is priced on (Smart Fixed of November 2024:
 - Listing: `test_listing_links_the_gas_card`,
   `test_every_contract_is_on_the_listing_where_it_is_sold`,
   `test_a_product_still_sold_off_the_listing_is_built_off_its_last_card`,
-  `test_a_product_no_region_lists_without_a_last_card_is_refused`.
+  `test_a_product_no_region_lists_without_a_last_card_is_refused`,
+  `test_off_peak_impact_is_read_while_unlisted`.
 - A link with no card: `test_a_link_to_no_card_is_read_under_the_month_s_issue_date`,
   `test_a_link_to_no_card_fails_as_one_where_the_month_has_none`,
   `test_a_card_not_asked_for_is_no_card_missing`.

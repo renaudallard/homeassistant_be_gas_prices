@@ -790,6 +790,28 @@ async def test_a_card_not_asked_for_is_no_card_missing() -> None:
     fetched.assert_not_called()
 
 
+async def test_off_peak_impact_is_read_while_unlisted() -> None:
+    """Off the listing with the January 2027 cards, its card on the CDN."""
+    listing = _listing().replace('data-product-element="Off-peak Impact"', 'data-x="x"')
+    name = "WL-012027-Offpeak-Impact-Var"
+    with (
+        freeze_time(datetime(2027, 1, 3, 12)),
+        patch.object(mega, "fetch_text", AsyncMock(return_value=listing)),
+        patch.object(mega, "head_headers", _cdn(name)),
+        patch.object(mega, "fetch_pdf_text", AsyncMock(return_value=_card(name))),
+    ):
+        snap = await mega.fetch(AsyncMock(), "mega_offpeak_impact", REGION_WALLONIA)
+    assert _name(snap.source_url) == name
+    assert snap.publication_label == "2027-01"
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    # "TTF x 1,08 + 0,5 c€/kWh", "Compteur mono-horaire : 8.86", "(€/an) 75".
+    assert energy.formula == "TTF x 1,08 + 0,5 c€/kWh"
+    assert energy.price == pytest.approx(0.0886)
+    assert energy.yearly_fixed_fee == pytest.approx(75.0)
+    assert "mega_offpeak_impact" in mega.parse_catalog(listing)
+
+
 async def test_fetch_for_month_reads_the_only_card_of_the_month() -> None:
     with (
         freeze_time(datetime(2026, 9, 15, 12)),
