@@ -347,7 +347,8 @@ def issued_urls(current: str, until: date) -> list[str]:
     without an issue date.
 
     Both months in the filename move: the ``-MMYYYY-`` segment and the month
-    of the suffix's issue date. A suffix with no date is the month's only
+    of the suffix's issue date, which a link may still have of an earlier
+    month ("012027-Smart0112"). A suffix with no date is the month's only
     name.
     """
     match = None
@@ -356,7 +357,7 @@ def issued_urls(current: str, until: date) -> list[str]:
     if match is None:
         raise ExtractorError(f"Mega: no month in card URL {current}")
     product, *variant = re.split(
-        rf"(?<=[A-Za-z])\d{{2}}{match.group(1)}(?=[-.])", current[match.end() :], maxsplit=1
+        r"(?<=[A-Za-z])\d{2}(?:0[1-9]|1[0-2])(?=[-.])", current[match.end() :], maxsplit=1
     )
     name = f"{current[: match.start()]}-{until:%m%Y}-{product}"
     if not variant:
@@ -400,7 +401,12 @@ async def _last_issue(session: aiohttp.ClientSession, current: str, until: date)
 
 
 async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -> SupplierSnapshot:
-    """The card the listing links today for ``contract_id`` in ``region``."""
+    """The card the listing links today for ``contract_id`` in ``region``.
+
+    The listing of 1 January 2027 had moved the month in its links and not
+    the issue dates: "012027-Smart0112" led to a page saying the card was
+    being generated, while January's card stood under "012027-Smart0101". So
+    where the link has no card, the last one issued this month is read."""
     contract = require_contract(_CONTRACTS_BY_ID, contract_id, "Mega")
     if contract.withdrawn is not None:
         raise ExtractorError(
@@ -408,6 +414,8 @@ async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -
             "only its past cards are read"
         )
     url = card_url(await fetch_text(session, _LISTING_URL), contract_id, region)
+    if not await _is_filed(session, url):
+        url = await _last_issue(session, url, dt_util.now().date()) or url
     return await _read(session, contract_id, region, url)
 
 

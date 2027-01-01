@@ -26,6 +26,14 @@ month: Zen Fixed, which the first November 2026 listing dropped in every
 region while the fixed-price page still sold it and the CDN served its
 November card. It was back on the listing by 5 November.
 
+The listing of 1 January 2027 had moved the month of the other links and kept December's issue
+dates: `012027-Smart0112` led to a web page saying the card was being
+generated ("Carte tarifaire en cours de génération"), with January's card
+under `012027-Smart0101`. So `fetch` asks the CDN for the link first, and where
+it has no card reads the last one issued this month (`_last_issue`, below). A
+month with none fails on the link, as Smart Fixed, Cosy Fixed, Online Fixed and
+Cosy Flex did in Brussels, which were listed and not published.
+
 `discover` reads the same anchors for the live check's catalog rows: every
 product with a residential gas card (`-NG-B2C-`) on the listing, by its
 contract (`mega_<words>` for a name no contract has); the SME cards are
@@ -200,7 +208,8 @@ about 0,04 EUR/MWh.
 running one, `fetch_on_day` the last one issued by a day, the one in force on
 it. Both rewrite the URL the listing links today, or the last one it linked
 (`last_card`) for a product it no longer links (`issued_urls`):
-the `-MMYYYY-` segment moves, and the suffix's issue date goes from the day
+the `-MMYYYY-` segment moves, and the suffix's issue date, whatever month it
+is of, goes from the day
 asked for back to the 1st (`Cosy0809` for September becomes `Cosy3108` to
 `Cosy0108` for August). A HEAD is sent for each, eight at a time, up to the
 first one there is a card under, which is read. The name without a date comes
@@ -315,6 +324,9 @@ energy leg a contract signed on it is priced on (Smart Fixed of November 2024:
   `test_every_contract_is_on_the_listing_where_it_is_sold`,
   `test_a_product_still_sold_off_the_listing_is_built_off_its_last_card`,
   `test_a_product_no_region_lists_without_a_last_card_is_refused`.
+- A link with no card: `test_a_link_to_no_card_is_read_under_the_month_s_issue_date`,
+  `test_a_link_to_no_card_fails_as_one_where_the_month_has_none`,
+  `test_a_card_not_asked_for_is_no_card_missing`.
 - Withdrawn: `test_the_products_dropped_on_30_october_are_withdrawn`,
   `test_a_withdrawn_product_is_not_fetched`,
   `test_a_withdrawn_products_past_month_is_built_off_its_last_card`.

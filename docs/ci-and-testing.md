@@ -704,7 +704,7 @@ again from its stored texts: the clock pinned to its capture day with
 freezegun, a session that refuses every request it cannot answer from the
 row, the texts served through the memo and `render_through`. A HEAD answers
 for each card the row read and for the uploads Drupal keeps from before it,
-and 404 for any other name, so EnergyVision's fetch and Mega's past months,
+and 404 for any other name, so EnergyVision's fetch and Mega's cards,
 which ask for the names in turn, come to the card the row read. A GET for a
 card the row read, asked under another folder, answers 404 as the site did
 when the row was read: Brusol files each card under the month it uploaded it

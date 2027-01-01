@@ -52,7 +52,12 @@ from custom_components.be_gas_prices.const import (
 )
 from custom_components.be_gas_prices.providers import mega
 from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
-from custom_components.be_gas_prices.providers.base import DsoOverlay, DsoTier, ExtractorError
+from custom_components.be_gas_prices.providers.base import (
+    DsoOverlay,
+    DsoTier,
+    ExtractorError,
+    SupplierSnapshot,
+)
 from tests import approx, fixture_page, fixture_text
 
 _CDN = "https://my.mega.be/resources/tarif/"
@@ -694,6 +699,9 @@ def test_a_product_no_region_lists_without_a_last_card_is_refused() -> None:
         # The listing's own month and another year.
         ("WL-092026-Zen0109-Fixed", date(2026, 9, 1), ["Zen0109-Fixed", "Zen-Fixed"]),
         ("WL-092026-Zen0109-Fixed", date(2025, 12, 1), ["Zen0112-Fixed", "Zen-Fixed"]),
+        # An issue date of an earlier month than the link's.
+        ("WL-012027-Smart1112-Fixed", date(2027, 1, 1), ["Smart0101-Fixed", "Smart-Fixed"]),
+        ("WL-012027-Cosy1112", date(2026, 12, 2), ["Cosy0212", "Cosy0112", "Cosy"]),
         # No issue date in the suffix.
         ("WL-092026-Prepaid", date(2026, 8, 31), ["Prepaid"]),
         ("WL-092026-Offpeak-Bi-Var", date(2026, 8, 31), ["Offpeak-Bi-Var"]),
@@ -707,6 +715,7 @@ def test_the_names_a_months_cards_can_have(current: str, until: date, expected: 
 async def test_fetch_reads_the_card_the_listing_links() -> None:
     with (
         patch.object(mega, "fetch_text", AsyncMock(return_value=_listing())),
+        patch.object(mega, "head_headers", _cdn("BX-092026-Smart0109")) as head,
         patch.object(
             mega, "fetch_pdf_text", AsyncMock(return_value=_card("BX-092026-Smart0109"))
         ) as fetched,
@@ -716,11 +725,37 @@ async def test_fetch_reads_the_card_the_listing_links() -> None:
     assert fetched.call_args.args[1] == url
     assert snap.source_url == url
     assert set(snap.dsos) == {DSO_SIBELGA}
+    assert head.call_count == 1
 
 
-def test_a_formula_with_the_yearly_fee_in_it_is_read_without() -> None:
-    text = _card("WL-012027-Smart0101")
-    snap = mega.parse_snapshot("mega_smart_flex", REGION_WALLONIA, text)
+def _january_listing() -> str:
+    """The links as Mega had them on 1 January 2027: the month moved, the
+    issue date still December's."""
+    return _listing().replace("-092026-Smart0109.pdf", "-012027-Smart0112.pdf")
+
+
+async def _january(head: AsyncMock, fetched: AsyncMock) -> SupplierSnapshot:
+    with (
+        freeze_time(datetime(2027, 1, 3, 12)),
+        patch.object(mega, "fetch_text", AsyncMock(return_value=_january_listing())),
+        patch.object(mega, "head_headers", head),
+        patch.object(mega, "fetch_pdf_text", fetched),
+    ):
+        return await mega.fetch(AsyncMock(), "mega_smart_flex", REGION_WALLONIA)
+
+
+async def test_a_link_to_no_card_is_read_under_the_month_s_issue_date() -> None:
+    head = _cdn("WL-012027-Smart0101")
+    snap = await _january(head, AsyncMock(return_value=_card("WL-012027-Smart0101")))
+    assert _name(snap.source_url) == "WL-012027-Smart0101"
+    assert snap.publication_label == "2027-01"
+    assert [_name(call.args[1]) for call in head.call_args_list] == [
+        "WL-012027-Smart0112",
+        "WL-012027-Smart0301",
+        "WL-012027-Smart0201",
+        "WL-012027-Smart0101",
+        "WL-012027-Smart",
+    ]
     energy = snap.energy
     assert isinstance(energy, IndexedRates)
     # "66,04€ + ZTP x 1,08 + 1,6 c€/kWh" before VAT, "Redevance fixe (€/an) 70".
@@ -737,6 +772,22 @@ def test_a_formula_with_another_yearly_fee_is_refused() -> None:
     assert other != text
     with pytest.raises(ExtractorError, match="disagree on the yearly fee"):
         mega.parse_snapshot("mega_smart_flex", REGION_WALLONIA, other)
+
+
+async def test_a_link_to_no_card_fails_as_one_where_the_month_has_none() -> None:
+    """Brussels's Cosy cards were listed and not published."""
+    missing = ExtractorError("expected a PDF at https://x, got a web page")
+    fetched = AsyncMock(side_effect=missing)
+    with pytest.raises(ExtractorError, match="got a web page"):
+        await _january(_cdn(), fetched)
+    assert _name(fetched.call_args.args[1]) == "WL-012027-Smart0112"
+
+
+async def test_a_card_not_asked_for_is_no_card_missing() -> None:
+    fetched = AsyncMock()
+    with pytest.raises(ExtractorError, match="network error"):
+        await _january(_cdn("WL-012027-Smart0101", down="WL-012027-Smart0201"), fetched)
+    fetched.assert_not_called()
 
 
 async def test_fetch_for_month_reads_the_only_card_of_the_month() -> None:
