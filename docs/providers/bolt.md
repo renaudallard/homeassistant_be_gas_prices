@@ -13,7 +13,7 @@ The cards say gas is supplied only with Bolt's electricity contract
   links each current card on Bolt's CDN, once per region:
   `https://cdn.prod.backend.boltenergie.be/pdf/bolt/pricelists/<YYYY>/<slug>_res_ng_fr_<vlg|bru|wal>_<YYYYMMDD>.pdf`,
   with the slugs below. It links Bolt's own products under Flanders only and
-  Plenty's under all three; the CDN serves the same bytes under each
+  Plenty's under all three; up to December's the CDN serves the same bytes under each
   region's name, and on 18 December each was byte for byte the card
   files.boltenergie.be served (December 2026 for the fixed cards, version 14
   for the variable ones). `fetch` and the probe take the newest date linked
@@ -203,10 +203,13 @@ the same day, for each region but Plenty Variable Online, whose `wal` and
 - Heading: "Carte tarifaire de consommation / Bolt Variable Online / Flandres
   Gaz Résidentiel / Caractéristiques / Mois de souscription : Janvier 2027".
   The card names its region (`_card_region`) and is refused for another one.
-  The listing's card for another region (`_cdn_card`) still stands in where a
-  region has no link of its own, so with the Flemish card alone linked
-  Wallonia and Brussels have no card, which raises the card missing repair
-  rather than a layout changed (`OtherRegionCardError`, a
+- Bolt Fixe, Variable and Variable Online are linked under Flanders alone,
+  while the CDN has the Walloon and the Brussels card beside it under the same
+  name with their own code. `_region_card` asks the CDN for that name, with a
+  HEAD, and takes it where there is one. Where the CDN answers 403, as for
+  Plenty Variable Online, or 404, the linked card stands in: the region has no
+  card, which raises the card missing repair rather than a layout changed
+  (`OtherRegionCardError`, a
   `CardNotListedError`). An entry there, or one that left Bolt in the year,
   fetches that card once a day rather than every hour. The card archive does
   not take it for an unreadable card of the region, so the row of December's
@@ -443,6 +446,10 @@ pays pdfplumber's 45 s on a Raspberry Pi):
   the CDN's fixed card from its date and as the month's, the old host's
   before it; a variable month on the CDN card in force, else on the
   version of the month.
+- A region the listing leaves out, read off its own card of January 2027 on
+  the CDN as the current card, the month's, a signing day's and by the probe;
+  none there leaves the Flemish one, refused; the CDN not answering raises;
+  a card of 2026 is read as linked, with nothing asked.
 - A fixed card reissued within its month: `fetch` and `probe` on the highest
   reissue of the newest month, linked beside the first card or alone, a
   version with a number after it passed over, and March 2026 as a past

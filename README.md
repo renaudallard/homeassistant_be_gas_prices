@@ -278,9 +278,10 @@ this integration prices like any other.
 > was signed on: one signed since February 2025 is priced on the card in
 > force that day, except in Flanders from 22 June to 31 July 2026, when the
 > card of all but the Plenty contracts leaves its network tariffs out. From
-> January 2027 Bolt prints a card per region: an entry in a region it links no
-> card for keeps the last one read, 2026's network tariffs included, and the
-> `extractor_card_missing` Repairs card says so.
+> January 2027 Bolt prints a card per region: an entry in a region it has no
+> card for, as Plenty Variable Online outside Flanders, keeps the last one
+> read, 2026's network tariffs included, and the `extractor_card_missing`
+> Repairs card says so.
 
 **Not supported, and why:**
 

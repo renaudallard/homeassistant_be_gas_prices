@@ -137,6 +137,8 @@ from ._pdf import (
     fetch_pdf_text_layout,
     fetch_text,
     head_freshness_key,
+    head_headers,
+    is_missing_card_error,
 )
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
 from ._validity import belgium_zone, card_or_none, day_card, end_of_month, month_card
@@ -166,6 +168,8 @@ _CDN_RE = re.compile(
     r"([a-z_]+)_res_ng_fr_(vlg|bru|wal)_(\d{8})\.pdf"
 )
 _CDN_REGIONS = {REGION_FLANDERS: "vlg", REGION_BRUSSELS: "bru", REGION_WALLONIA: "wal"}
+# The day from which a card is one region's alone.
+_PER_REGION_FROM = date(2027, 1, 1)
 # The last month files.boltenergie.be holds.
 _FILES_LAST_MONTH = date(2026, 12, 1)
 # Its variable versions and the first day each was in force, the newest first:
@@ -266,6 +270,29 @@ def _cdn_card(
     return None
 
 
+async def _region_card(
+    session: aiohttp.ClientSession, listing: str, contract: _ContractDef, region: str, by: date
+) -> tuple[str, date] | None:
+    """:func:`_cdn_card`, moved to ``region``'s own name where the listing
+    links another region's card alone and the CDN has one under it: Bolt's
+    own products are listed under Flanders only, and their January 2027
+    cards for the two others are on the CDN beside it. It answers 403 to a
+    name it does not hold."""
+    card = _cdn_card(listing, contract, region, by)
+    if card is None or card[1] < _PER_REGION_FROM:
+        return card
+    own = re.sub(r"(?<=_res_ng_fr_)[a-z]+(?=_)", _CDN_REGIONS[region], card[0])
+    if own == card[0]:
+        return card
+    try:
+        await head_headers(session, own)
+    except ExtractorError as err:
+        if str(err).startswith("HTTP 403 ") or is_missing_card_error(str(err)):
+            return card
+        raise
+    return own, card[1]
+
+
 async def _current_url(session: aiohttp.ClientSession, contract: _ContractDef, region: str) -> str:
     """The card the listing links for ``contract``: on the CDN the newest
     dated by today in Belgium, else the latest on files.boltenergie.be, for a
@@ -273,7 +300,7 @@ async def _current_url(session: aiohttp.ClientSession, contract: _ContractDef, r
     ("202603_2"). One linked ahead of its day is no card in force yet."""
     listing = await fetch_text(session, _LISTING_URL)
     today = dt_util.now(await belgium_zone("Bolt")).date()
-    if (cdn := _cdn_card(listing, contract, region, today)) is not None:
+    if (cdn := await _region_card(session, listing, contract, region, today)) is not None:
         return cdn[0]
     if linked := _files_links(listing, contract):
         return _card_url(contract, max(linked)[2])
@@ -375,7 +402,8 @@ async def _read_on(
     month = day.replace(day=1)
     urls: list[str] = []
     if month >= _FILES_LAST_MONTH:
-        cdn = _cdn_card(await fetch_text(session, _LISTING_URL), contract, region, day)
+        listing = await fetch_text(session, _LISTING_URL)
+        cdn = await _region_card(session, listing, contract, region, day)
         if cdn is not None and cdn[1].replace(day=1) == month:
             urls.append(cdn[0])
     if month <= _FILES_LAST_MONTH:
@@ -430,7 +458,8 @@ async def _cdn_in_force(
     its own can still come (January and October 2026's came on the 2nd).
     Bolt retitles it monthly (version 14 "Octobre 2026", then "Novembre"),
     so a month that is over is the card archive's."""
-    if (link := _cdn_card(await fetch_text(session, _LISTING_URL), contract, region, by)) is None:
+    listing = await fetch_text(session, _LISTING_URL)
+    if (link := await _region_card(session, listing, contract, region, by)) is None:
         return None
     titled = _card_month(await fetch_pdf_text(session, link[0], timeout=_PDF_TIMEOUT), contract)
     running = dt_util.now(await belgium_zone("Bolt")).date().replace(day=1)
@@ -478,7 +507,7 @@ def parse_snapshot(
     card_month = _card_month(text, contract)
     own = _card_region(text)
     if own is not None and own != region:
-        # The one linked where the listing has none for the region.
+        # The one linked where Bolt has none for the region.
         raise OtherRegionCardError(f"Bolt: the card is for {own}, not {region}")
     fixed = contract.kind == "fixed"
     energy: FixedRates | IndexedRates

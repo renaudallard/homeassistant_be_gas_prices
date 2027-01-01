@@ -658,7 +658,7 @@ async def test_fetch_takes_no_cdn_card_ahead_of_its_day(now: datetime, stamp: st
 async def test_january_2027_is_read_off_the_flemish_card_in_flanders_alone() -> None:
     """The first card of one region, linked beside December's: the current
     card and the month's in Flanders. Wallonia is offered the same card, the
-    one linked, and has none of its own."""
+    one linked, while the CDN holds none under its own name."""
     listing = "".join(
         f'<a href="{_CDN}online_res_ng_fr_vlg_{day}.pdf">' for day in ("20261201", "20270101")
     )
@@ -670,6 +670,9 @@ async def test_january_2027_is_read_off_the_flemish_card_in_flanders_alone() -> 
             AsyncMock(return_value=fixture_text("bolt", _ONLINE_202701, "plain")),
         ),
         patch.object(bolt, "fetch_pdf_text_layout", AsyncMock(return_value=_card(_ONLINE_202701))),
+        patch.object(
+            bolt, "head_headers", AsyncMock(side_effect=ExtractorError("HTTP 403 fetching x"))
+        ) as head,
     ):
         current = await bolt.fetch(AsyncMock(), "bolt_variable_online", REGION_FLANDERS)
         month = await bolt.fetch_for_month(
@@ -678,8 +681,10 @@ async def test_january_2027_is_read_off_the_flemish_card_in_flanders_alone() -> 
         signed = await bolt.fetch_on_day(
             AsyncMock(), "bolt_variable_online", REGION_FLANDERS, date(2027, 1, 3)
         )
+        head.assert_not_called()
         with pytest.raises(OtherRegionCardError, match="the card is for flanders, not wallonia"):
             await bolt.fetch(AsyncMock(), "bolt_variable_online", REGION_WALLONIA)
+        assert head.call_args.args[1] == f"{_CDN}online_res_ng_fr_wal_20270101.pdf"
         walloon = await bolt.fetch_for_month(
             AsyncMock(), "bolt_variable_online", REGION_WALLONIA, date(2027, 1, 1)
         )
@@ -687,6 +692,72 @@ async def test_january_2027_is_read_off_the_flemish_card_in_flanders_alone() -> 
     assert current.publication_label == "2027-01"
     assert month == signed == current
     assert walloon is None
+
+
+@pytest.mark.parametrize(
+    ("contract", "slug", "region", "name"),
+    [
+        ("bolt_variable", "bolt", REGION_WALLONIA, _VAR_WAL_202701),
+        ("bolt_fix", "fix", REGION_BRUSSELS, _FIX_BRU_202701),
+    ],
+)
+@freeze_time("2027-01-05 12:00:00+01:00")
+async def test_a_region_the_listing_leaves_out_is_read_off_its_own_card(
+    contract: str, slug: str, region: str, name: str
+) -> None:
+    """Bolt's own products are linked under Flanders alone, and the CDN has
+    the Walloon and the Brussels card of January 2027 too."""
+    listing = f'<a href="{_CDN}{slug}_res_ng_fr_vlg_20270101.pdf">'
+    head = AsyncMock(return_value={})
+    with (
+        patch.object(bolt, "fetch_text", AsyncMock(return_value=listing)),
+        patch.object(bolt, "head_headers", head),
+        patch.object(bolt, "head_freshness_key", AsyncMock(return_value="x")) as probed,
+        patch.object(
+            bolt, "fetch_pdf_text", AsyncMock(return_value=fixture_text("bolt", name, "plain"))
+        ),
+        patch.object(bolt, "fetch_pdf_text_layout", AsyncMock(return_value=_card(name))) as read,
+    ):
+        current = await bolt.fetch(AsyncMock(), contract, region)
+        month = await bolt.fetch_for_month(AsyncMock(), contract, region, date(2027, 1, 1))
+        signed = await bolt.fetch_on_day(AsyncMock(), contract, region, date(2027, 1, 3))
+        assert await bolt.probe(AsyncMock(), contract, region) == "x"
+    assert current == month == signed
+    assert current.source_url == probed.call_args.args[1] == f"{_CDN}{name}"
+    assert {call.args[1] for call in (*read.call_args_list, *head.call_args_list)} == {
+        f"{_CDN}{name}"
+    }
+
+
+@freeze_time("2027-01-05 12:00:00+01:00")
+async def test_a_region_s_own_card_not_answering_is_no_card_missing() -> None:
+    listing = f'<a href="{_CDN}fix_res_ng_fr_vlg_20270101.pdf">'
+    err = ExtractorError("network error fetching x: TimeoutError")
+    with (
+        patch.object(bolt, "fetch_text", AsyncMock(return_value=listing)),
+        patch.object(bolt, "head_headers", AsyncMock(side_effect=err)),
+        patch.object(bolt, "fetch_pdf_text_layout", AsyncMock()) as read,
+    ):
+        for asked in (
+            bolt.fetch(AsyncMock(), "bolt_fix", REGION_WALLONIA),
+            bolt.fetch_for_month(AsyncMock(), "bolt_fix", REGION_WALLONIA, date(2027, 1, 1)),
+        ):
+            with pytest.raises(ExtractorError, match="network error"):
+                await asked
+    read.assert_not_called()
+
+
+@freeze_time("2026-12-20 12:00:00+01:00")
+async def test_a_card_of_every_region_is_read_as_linked() -> None:
+    listing = f'<a href="{_CDN}fix_res_ng_fr_vlg_20261201.pdf">'
+    with (
+        patch.object(bolt, "fetch_text", AsyncMock(return_value=listing)),
+        patch.object(bolt, "head_headers", AsyncMock()) as head,
+        patch.object(bolt, "head_freshness_key", AsyncMock(return_value="x")) as probed,
+    ):
+        assert await bolt.probe(AsyncMock(), "bolt_fix", REGION_WALLONIA) == "x"
+    head.assert_not_called()
+    assert probed.call_args.args[1] == f"{_CDN}fix_res_ng_fr_vlg_20261201.pdf"
 
 
 async def test_a_cdn_card_linked_only_ahead_of_its_day_is_no_current_card() -> None:
