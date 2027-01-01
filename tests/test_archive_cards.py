@@ -1815,7 +1815,8 @@ async def test_a_withdrawn_contract_s_rows_are_parsed_again(
     assert (august["energy"]["price"], august["_via"]) == (pytest.approx(0.14), "archive")
     assert (september["energy"]["price"], september["_via"]) == (pytest.approx(0.16), "live")
     assert september["_seen_on"] == "2026-09-11"
-    assert [source["url"] for source in september["_sources"]] == [CARD_URL]
+    # The live row goes on naming the page it was captured with.
+    assert [source["url"] for source in september["_sources"]] == [LISTING_URL, CARD_URL]
 
 
 @pytest.mark.parametrize(
@@ -2031,7 +2032,8 @@ async def test_a_replay_comes_to_the_card_a_mega_row_read() -> None:
     assert await mega._last_issue(offline, current, date(2026, 2, 28)) is None
 
 
-_FRANK_JN = Path(__file__).parent / "fixtures" / "archive_replay" / "frank_jn"
+_REPLAYED = Path(__file__).parent / "fixtures" / "archive_replay"
+_FRANK_JN = _REPLAYED / "frank_jn"
 _FRANK_JN_ROW = Path("cards/frank/frank_variable_jn/flanders/2026-12.json")
 
 
@@ -2047,20 +2049,103 @@ async def test_a_replay_names_the_card_a_waiver_takes_its_fee_off(
     shutil.copytree(_FRANK_JN, out)
     path = out / _FRANK_JN_ROW
     before = json.loads(path.read_text())
-    readers = next(s["readers"] for s in before["_sources"] if "readers" in s)
-    monkeypatch.setattr(ac, "readers_line", lambda: readers)
     monkeypatch.setattr(frank, "_NAMED_FEES", {("frank_variable_jn", date(2026, 10, 1)): 26.04})
+    summary = await _replay_stored(path, out, monkeypatch)
+    assert not summary.unreplayable
+    assert json.loads(path.read_text()) == before
+
+
+async def _replay_stored(
+    path: Path, out: Path, monkeypatch: pytest.MonkeyPatch, **changed: Any
+) -> Any:
+    """Replay one row of the archive at ``out`` with its supplier's own
+    reader, ``changed`` where the test says."""
+    row = json.loads(path.read_text())
+    readers = next(s["readers"] for s in row["_sources"] if "readers" in s)
+    monkeypatch.setattr(ac, "readers_line", lambda: readers)
 
     async def kept(_digest: str) -> bytes:
         raise AssertionError("every text is the readers' own: no card is rendered again")
 
     summary = ac._Summary()
     registry = {ex.id: ex for ex in ac.all_extractors()}
+    registry[row["supplier"]] = replace(registry[row["supplier"]], **changed)
     # The clock pinned to the row's capture day, as the replay pins it.
-    with freeze_time("2026-12-02T12:00:00+01:00", tick=True):
+    with freeze_time(f"{row['_seen_on']}T12:00:00+01:00", tick=True):
         await ac._replay_row(path, registry, ac._Cards(out, None), kept, summary)
-    assert not summary.unreplayable
-    assert json.loads(path.read_text()) == before
+    return summary
+
+
+@pytest.mark.parametrize("changed", [{}, {"fetch_for_month": None}], ids=["listing", "no archive"])
+async def test_a_withdrawn_contract_s_live_row_is_read_from_its_own_card(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, changed: dict[str, Any]
+) -> None:
+    """OCTA+ withdrew Eco Boost Fix on 1 January 2027. Its December card was
+    captured live, and OCTA+'s archive answers a listing the row never read,
+    so the row could not be replayed and no parser fix reached it. Here its
+    price was misread, and the replay puts it right from the stored card."""
+    out = tmp_path / "gas"
+    shutil.copytree(_REPLAYED / "octaplus_ecoboost", out)
+    path = out / "cards/octaplus/octaplus_ecoboostfix/flanders/2026-12.json"
+    right = json.loads(path.read_text())
+    # Captured with the page that linked it, which the row goes on naming.
+    page = {
+        "text": ac._write_text(out, "2026-12", "the page"),
+        "url": "https://www.octaplus.be/tarifs",
+        "variant": "text",
+    }
+    right["_sources"].insert(0, page)
+    wrong = {**right, "energy": {**right["energy"], "price": 1.0}}
+    path.write_text(json.dumps(wrong))
+    summary = await _replay_stored(path, out, monkeypatch, **changed)
+    assert (summary.replayed, summary.reparsed, summary.unreplayable) == (1, 1, [])
+    assert json.loads(path.read_text()) == right
+
+
+@pytest.mark.parametrize("cards", [2, 1])
+async def test_a_withdrawn_contract_s_row_of_two_cards_is_not_read_from_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cards: int
+) -> None:
+    """Were Frank's JN withdrawn, its December card read on its own would
+    lose the subscription it waives, which October's card names: the row
+    stays byte for byte and is reported. So does a row that names its own
+    card alone, as those of November and December first did."""
+    out = tmp_path / "gas"
+    shutil.copytree(_FRANK_JN, out)
+    path = out / _FRANK_JN_ROW
+    if cards == 1:
+        row = json.loads(path.read_text())
+        row["_sources"] = [s for s in row["_sources"] if s["url"] == row["source_url"]]
+        path.write_text(json.dumps(row))
+    before = path.read_bytes()
+    gone = tuple(replace(c, withdrawn=date(2027, 1, 1)) for c in frank.EXTRACTOR.contracts)
+    for month, reason in (
+        (frank.EXTRACTOR.fetch_for_month, "a replay is offline"),
+        (None, "the supplier keeps no archive now"),
+    ):
+        summary = await _replay_stored(
+            path, out, monkeypatch, contracts=gone, fetch_for_month=month
+        )
+        assert summary.replayed == 0
+        assert [reason in line for line in summary.unreplayable] == [True]
+        assert path.read_bytes() == before
+
+
+async def test_a_row_mirrored_from_an_archive_is_not_read_from_its_own_card(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An archive can change what the card reads as, as Bolt's does for a
+    version another year's network is printed on: a mirrored row is that
+    archive's to read, and one it cannot be asked for stays as it was."""
+    out = tmp_path / "gas"
+    shutil.copytree(_REPLAYED / "octaplus_ecoboost", out)
+    path = out / "cards/octaplus/octaplus_ecoboostfix/flanders/2026-12.json"
+    path.write_text(path.read_text().replace('"_via": "live"', '"_via": "archive"'))
+    before = path.read_bytes()
+    for changed in ({}, {"fetch_for_month": None}):
+        summary = await _replay_stored(path, out, monkeypatch, **changed)
+        assert (summary.replayed, len(summary.unreplayable)) == (0, 1)
+        assert path.read_bytes() == before
 
 
 # The folders of the month a card prices and of the month before.

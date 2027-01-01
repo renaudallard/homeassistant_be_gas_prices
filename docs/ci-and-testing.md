@@ -762,14 +762,27 @@ before and stayed on the parse of the day they were written (OCTA+'s Flux
 rows never named the fields grossed on VAT). They are asked of the
 supplier's archive (`fetch_for_month`), the only way to a withdrawn
 product's cards since its `fetch` refuses it outright, the row captured
-while it was sold included: offline that comes to the row's own card or to
-nothing. Such a row is rewritten when the parse gives its month's card and
-is never removed, since nothing can fetch its card again and it still
-prices the contracts signed on it: on any failure, a card the parser now
-refuses or reads as another month's included, it stays byte for byte and
-is reported with the reason. A row captured live whose supplier's archive
-asks a listing first (OCTA+'s and Frank's last month sold) cannot be
-reached this way and stays as it was.
+while it was sold included. Where that archive cannot be asked offline,
+since it takes a listing the row never read, or the supplier keeps none,
+such a row's own card is read from its stored text with the supplier's
+`parse_snapshot` (`_own_card`): OCTA+'s twelve Eco Boost rows of October to
+December 2026 were reported on 1 January 2027
+(`test_a_withdrawn_contract_s_live_row_is_read_from_its_own_card`). A row
+read from more than that one card text stays as it was: Frank's JN cards,
+which would lose the fee they waive without the card that names it, even
+where the row names the one card
+(`test_a_withdrawn_contract_s_row_of_two_cards_is_not_read_from_one`), and
+energie.be's, read in two layouts. However it was read, a row captured live
+goes on naming the page it was captured with, or it could not be replayed
+once the product is sold again, as Brusol's was a day after its withdrawal.
+Replayed on 1 January 2027 with every product marked withdrawn, 583 of the
+606 live rows came out as they were, 305 of them through the archive and 278
+from their own card; the others are the seven above and the sixteen the OCR
+engine reads, which was not at hand. Such a row is
+rewritten when the parse gives its month's card and is never removed, since
+nothing can fetch its card again and it still prices the contracts signed on
+it: on any failure, a card the parser now refuses or reads as another
+month's included, it stays byte for byte and is reported with the reason.
 
 A card the text readers refuse as page images is read with the OCR engine,
 [ocr_price_cards](https://github.com/renaudallard/ocr_price_cards), from its

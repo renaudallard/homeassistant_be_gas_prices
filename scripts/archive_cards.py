@@ -1462,6 +1462,39 @@ def _why_kept(
     return None
 
 
+def _own_card(
+    extractor: SupplierExtractor,
+    region: str,
+    row: dict[str, Any],
+    memo: _RecordingMemo,
+    cards: _Cards,
+) -> SupplierSnapshot | None:
+    """The card ``row`` names as its source, as the supplier's parser reads
+    its stored text, or None where the supplier's module has no
+    ``parse_snapshot``, the row was read from any other card text too, or the
+    parse alone misses the fee the row's card waives: Frank's ``fetch`` adds
+    that one, off another card.
+
+    For a row captured live of a product withdrawn since: the supplier's
+    ``fetch`` refuses the product, and its archive asks a listing the row
+    never read, as OCTA+'s does for the Eco Boost cards of October to
+    December 2026. What a ``fetch`` does after the parse is not done here,
+    nor what an archive does, so a row mirrored from one is not read so.
+    """
+    parse = getattr(inspect.getmodule(inspect.unwrap(extractor.fetch)), "parse_snapshot", None)
+    url = row.get("source_url")
+    texts = [s for s in row["_sources"] if "pdf" in s]
+    if parse is None or [s["url"] for s in texts] != [url]:
+        return None
+    cards.calls.clear()
+    snapshot: SupplierSnapshot = parse(
+        row["contract"], region, memo[_memo_key(texts[0])], source_url=url
+    )
+    if row.get("fee_waived_months") and not snapshot.fee_waived_months:
+        return None
+    return snapshot
+
+
 def _settle_refusal(
     path: Path, label: str, why: str, kept: str | None, ocr: bool, summary: _Summary
 ) -> None:
@@ -1623,14 +1656,23 @@ async def _replay_row(
             # A withdrawn contract's fetch refuses it outright, or reads a
             # page that may be gone: only the supplier's archive reads its
             # cards. So a row captured while it was sold is asked of the
-            # archive as well, which offline comes to the row's own card or
-            # to nothing.
+            # archive as well, and where that cannot be asked offline, the
+            # row's own card is read.
             if via == "archive" or withdrawn:
+                own = functools.partial(_own_card, extractor, region, row, memo, cards)
                 if extractor.fetch_for_month is None:
-                    summary.unreplayable.append(f"{label}: the supplier keeps no archive now")
-                    return
-                first = date(int(path.stem[:4]), int(path.stem[5:]), 1)
-                snapshot = await extractor.fetch_for_month(offline, contract, region, first)
+                    snapshot = own() if via == "live" else None
+                    if snapshot is None:
+                        summary.unreplayable.append(f"{label}: the supplier keeps no archive now")
+                        return
+                else:
+                    first = date(int(path.stem[:4]), int(path.stem[5:]), 1)
+                    try:
+                        snapshot = await extractor.fetch_for_month(offline, contract, region, first)
+                    except ExtractorError as err:
+                        snapshot = own() if via == "live" and is_transient(err) else None
+                        if snapshot is None:
+                            raise
             else:
                 # The supplier's own fetch, not the registry's: the search
                 # for a card that moved (providers/_moved.py) is for the
@@ -1655,6 +1697,10 @@ async def _replay_row(
     ):
         await settle("the parse no longer gives this month's card")
         return
+    if withdrawn and via == "live":
+        # Read without the page it was captured with, which the supplier's
+        # ``fetch`` asks for again once the product is back on sale.
+        memo.touched.update(_memo_key(s) for s in sources)
     fresh = _row(
         snapshot, _sources_of(memo, cards, _month_id(seen_on.year, seen_on.month)), seen_on, via
     )
