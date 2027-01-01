@@ -30,7 +30,7 @@ Its listing page, https://www.elegant.be/tariefkaarten, is server-rendered
 Next.js. Since 1 October 2026 it links the current residential cards at a
 stable address, overwritten in place. Since 2 November 2026 the file names
 the product with spaces ("Zeker & Vast Gas"), the "&" written "\\u0026" in
-the page's JSON:
+the page's JSON, and since 1 January 2027 percent-encoded:
 
     https://cdn.elegant.be/Pricing/TariffCharts/Current/<Product> Gas_Residential.pdf
 
@@ -51,6 +51,12 @@ card calls TTFDAMRLP in its footnote and TTFDAM in the formula. The monthly
 price it prints is the formula at the last known value, which the footnote
 names ("de waarde van augustus 2026. Deze bedroeg 6,166 c EUR/kWh"). Zeker &
 Vast is a one-year fixed price.
+
+Since 1 January 2027 the listing and the archive hold two other products,
+both for one year: Budget Fix at a fixed price, and Budget Flex, "(1,0300 x
+TTFDAMREK + 0,470) x 1,06". TTFDAMREK is the plain mean of the month's TTF
+End Of Day values, not the RLP-weighted one: 73,50 EUR/MWh for December 2026
+where TTFDAM gives 66,02.
 
 Past cards come from the archive the site's tarief-archief page queries:
 the tRPC call ``tariefArchief.search`` returns the product offers in force on
@@ -75,6 +81,7 @@ the card prints 6,166 c EUR/kWh makes it EUR/MWh.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -84,6 +91,7 @@ from urllib.parse import quote
 import aiohttp
 
 from ..const import DSO_FLUVIUS_MIDDEN_VLAANDEREN, REGION_FLANDERS
+from ._messages import error_text
 from ._minimum_fee import minimum_fee
 from ._network import (
     FLUVIUS_LABELS,
@@ -110,6 +118,7 @@ from ._pdf import (
     fetch_pdf_text_layout,
     fetch_text,
     head_freshness_key,
+    is_transient_fetch_error,
     printed_vat_rate,
 )
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
@@ -124,6 +133,8 @@ from .base import (
     no_card_listed,
 )
 
+_LOGGER = logging.getLogger(__name__)
+
 _SITE = "https://www.elegant.be"
 _LISTING_URL = f"{_SITE}/tariefkaarten"
 _CURRENT_URL = "https://cdn.elegant.be/Pricing/TariffCharts/Current"
@@ -131,7 +142,8 @@ _ARCHIVE_SEARCH_URL = f"{_SITE}/api/trpc/tariefArchief.search"
 _ARCHIVE_CHART_URL = f"{_SITE}/api/tarief-archief/tariff-chart"
 _LIST_INDEXES_URL = f"{_SITE}/api/trpc/energyExchanges.listIndexes"
 _GET_RATES_URL = f"{_SITE}/api/trpc/energyExchanges.getRates"
-_INDEX = "TTFDAM"
+# The index of Flex and ComfortFlex, and Budget Flex's.
+_INDEXES = ("TTFDAM", "TTFDAMREK")
 
 
 @dataclass(frozen=True)
@@ -170,6 +182,24 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
         "ZekerVastGas",
         "Zeker & Vast Gas",
     ),
+    _ContractDef(
+        "elegant_budget_flex",
+        "Elegant Budget Flex",
+        "indexed",
+        "Budget Flex",
+        "budgetflex",
+        "BudgetFlexGas",
+        "Budget Flex Gas",
+    ),
+    _ContractDef(
+        "elegant_budget_fix",
+        "Elegant Budget Fix",
+        "fixed",
+        "Budget Fix",
+        "budgetfix",
+        "BudgetFixGas",
+        "Budget Fix Gas",
+    ),
 )
 _CONTRACTS_BY_ID = {c.contract_id: c for c in _CONTRACTS}
 
@@ -192,11 +222,12 @@ def _card_url(html: str, contract: _ContractDef) -> str:
     The address and the upload id are directly followed by the product, so
     "Flex" cannot pick up the ComfortFlex card. The page carries the links
     in its JSON, where "&" is "\\u0026", or in its markup, where it is
-    "&amp;".
+    "&amp;", and a name's spaces as they are or as "%20".
     """
     listed = html.replace("\\u0026", "&").replace("&amp;", "&")
-    if f"{_CURRENT_URL}/{contract.file}_Residential.pdf" in listed:
-        return _current_url(contract)
+    current = _current_url(contract)
+    if current in listed or f"{_CURRENT_URL}/{contract.file}_Residential.pdf" in listed:
+        return current
     pattern = re.compile(
         rf"(https://www\.datocms-assets\.com/198110/(\d+)-{contract.token}"
         r"gas_residential(?:-\d{4})?\.pdf)"
@@ -329,24 +360,24 @@ async def _read_on(
     return await _read(session, contract.contract_id, region, url)
 
 
-def parse_index_id(body: str) -> int:
-    """The id the index list gives TTFDAM, the name the formula prints.
+def parse_index_id(body: str, index: str) -> int:
+    """The id the index list gives ``index``, the name the formula prints.
 
     Looked up by name rather than kept as a number: the id is the site's
     database key, and a renumbering would otherwise hand back another
     index's values without a word.
     """
     for entry in _trpc_list(body, "indexes", "index list"):
-        if isinstance(entry, dict) and entry.get("name") == _INDEX and "id" in entry:
+        if isinstance(entry, dict) and entry.get("name") == index and "id" in entry:
             try:
                 return int(entry["id"])
             except (TypeError, ValueError) as err:
-                raise ExtractorError(f"Elegant: {_INDEX} has no usable id") from err
-    raise ExtractorError(f"Elegant: index list has no {_INDEX}")
+                raise ExtractorError(f"Elegant: {index} has no usable id") from err
+    raise ExtractorError(f"Elegant: index list has no {index}")
 
 
-def parse_rates(body: str) -> IndexTable:
-    """The TTFDAM values by delivery month, in EUR/MWh.
+def parse_rates(body: str, index: str) -> dict[str, float]:
+    """The values of ``index`` by delivery month, in EUR/MWh.
 
     Only rows spanning one calendar month count. The answer can carry stray
     ones: in September 2026 the rates filtered on 2026 ended with a one-day
@@ -368,17 +399,30 @@ def parse_rates(body: str) -> IndexTable:
         if start.day == 1 and end == following:
             values[f"{start:%Y-%m}"] = price
     if not values:
-        raise ExtractorError(f"Elegant: no monthly {_INDEX} value published")
-    return {_INDEX: values}
+        raise ExtractorError(f"Elegant: no monthly {index} value published")
+    return values
 
 
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
-    """Elegant's published TTFDAM values."""
+    """Elegant's published TTFDAM and TTFDAMREK values. One that the site no
+    longer gives is left out, so that the other still prices the contracts
+    on it. A failure that may pass raises, for both to be asked again."""
     listing = await fetch_text(
         session, _LIST_INDEXES_URL, params=_trpc_params({"energyType": "Gas"})
     )
-    query = {"exchangeId": parse_index_id(listing)}
-    return parse_rates(await fetch_text(session, _GET_RATES_URL, params=_trpc_params(query)))
+    table: IndexTable = {}
+    for index in _INDEXES:
+        try:
+            query = {"exchangeId": parse_index_id(listing, index)}
+            body = await fetch_text(session, _GET_RATES_URL, params=_trpc_params(query))
+            table[index] = parse_rates(body, index)
+        except ExtractorError as err:
+            if is_transient_fetch_error(str(err)):
+                raise
+            _LOGGER.warning("%s values not read: %s", index, error_text(err))
+    if not table:
+        raise ExtractorError(f"Elegant: no value of {' or '.join(_INDEXES)} could be read")
+    return table
 
 
 def parse_snapshot(
@@ -443,7 +487,10 @@ def _check_heading(text: str, contract: _ContractDef) -> date:
 _VAT_RE = re.compile(r"Prijzen inclusief (\d+)\s*% btw")
 _FEE_RE = re.compile(r"Vaste vergoeding \(€/jaar\)\(\d+\)\s+(\d+,\d+)")
 _PRICE_RE = re.compile(r"\(c€/kWh\)\s+(\d+,\d+)\s+Maandelijkse prijzen")
-_FORMULA_RE = re.compile(r"\((\d+,\d+)\s*x\s*TTFDAM\s*\+\s*(\d+,\d+)\)\s*x\s*(\d+,\d+)")
+_FORMULA_RE = re.compile(
+    rf"\((?P<factor>\d+,\d+)\s*x\s*(?P<index>{'|'.join(_INDEXES)})\s*\+\s*"
+    r"(?P<base>\d+,\d+)\)\s*x\s*(?P<vat>\d+,\d+)"
+)
 # The formula's heading, "Formule(2) (c€/kWh)", is the line above it, and the
 # footnote it points to names the TTFDAM value the monthly price is worked out
 # at: "namelijk de waarde van oktober 2026. Deze bedroeg 8,838 c€/kWh", the one
@@ -453,8 +500,9 @@ _FORMULA_RE = re.compile(r"\((\d+,\d+)\s*x\s*TTFDAM\s*\+\s*(\d+,\d+)\)\s*x\s*(\d
 # wide: pdfplumber joins whatever a card prints beside the heading onto its
 # line, and a label there would otherwise push it out of reach. The
 # sentence's unit ends 728 to 733 characters behind the formula, past the
-# first footnote, whose length the card is free to change: as the sentence
-# is printed once, the reach picks nothing out and is about twice that, so a
+# first footnote, whose length the card is free to change, and 1545 behind it
+# on Budget Flex, whose footnotes stand below the tables: as the sentence is
+# printed once, the reach picks nothing out and is about twice that, so a
 # longer footnote is still read. Each pattern takes a unit only, slash and
 # all, so neither the footnote mark nor the figure's own digits pass for
 # one. The figure is taken whole: tried back digit by digit, a long run of
@@ -462,7 +510,7 @@ _FORMULA_RE = re.compile(r"\((\d+,\d+)\s*x\s*TTFDAM\s*\+\s*(\d+,\d+)\)\s*x\s*(\d
 _FORMULA_UNIT_RE = re.compile(r"Formule(?:\(\d+\))?\s*\(([^()/\n]*/[^()\n]*)\)")
 _FORMULA_UNIT_REACH = 300
 _INDEX_UNIT_RE = re.compile(r"Deze bedroeg\s+(?>\d+(?:[.,]\d+)*)\s*([^\s./]*/[^\s.]*)")
-_INDEX_UNIT_REACH = 1500
+_INDEX_UNIT_REACH = 3000
 _UNIT = "c€/kWh"
 # A formula restated under a heading left as it was still reads, so the
 # formula also has to give back the monthly price at the TTFDAM value the
@@ -488,15 +536,16 @@ def _energy(text: str, contract: _ContractDef) -> FixedRates | IndexedRates:
         )
     formula = _FORMULA_RE.search(text)
     if formula is None:
-        raise ExtractorError("Elegant: TTFDAM formula not found")
-    _require_units(text, formula.span())
+        raise ExtractorError(f"Elegant: {' or '.join(_INDEXES)} formula not found")
+    index = formula.group("index")
+    _require_units(text, formula.span(), index)
     # c EUR/kWh against an index in c EUR/kWh: per EUR/MWh of index the factor
     # takes another tenth. The VAT is the multiplier the formula prints.
-    vat = to_float(formula.group(3))
+    vat = to_float(formula.group("vat"))
     rates = IndexedRates(
-        factor=to_float(formula.group(1)) * vat / 1000.0,
-        base=to_float(formula.group(2)) * vat / 100.0,
-        index=_INDEX,
+        factor=to_float(formula.group("factor")) * vat / 1000.0,
+        base=to_float(formula.group("base")) * vat / 100.0,
+        index=index,
         price=to_float(price.group(1)) / 100.0,
         yearly_fixed_fee=to_float(fee.group(1)),
         formula=formula.group(0),
@@ -505,13 +554,13 @@ def _energy(text: str, contract: _ContractDef) -> FixedRates | IndexedRates:
     return rates
 
 
-def _require_units(text: str, formula: tuple[int, int]) -> None:
-    """Refuse a formula whose card states it, or the TTFDAM it multiplies, in
+def _require_units(text: str, formula: tuple[int, int], index: str) -> None:
+    """Refuse a formula whose card states it, or the index it multiplies, in
     another unit than c€/kWh, or in none: read on the c€/kWh scale, a
     restated formula would come out ten times off and still parse."""
     for stated, unit in (
         ("formula", stated_unit(text, _FORMULA_UNIT_RE, formula, before=_FORMULA_UNIT_REACH)),
-        (_INDEX, stated_unit(text, _INDEX_UNIT_RE, formula, after=_INDEX_UNIT_REACH)),
+        (index, stated_unit(text, _INDEX_UNIT_RE, formula, after=_INDEX_UNIT_REACH)),
     ):
         if unit != _UNIT:
             raise ExtractorError(
@@ -521,19 +570,21 @@ def _require_units(text: str, formula: tuple[int, int]) -> None:
 
 def _require_price(text: str, end: int, rates: IndexedRates) -> None:
     """Refuse a formula that does not give the monthly price back at the
-    TTFDAM value the footnote names, in the reach behind the formula's
+    index value the footnote names, in the reach behind the formula's
     ``end`` where _require_units read its unit: a formula restated under a
     heading left as it was would come out ten times off and still parse."""
     stated = _INDEX_VALUE_RE.search(text, end, end + _INDEX_UNIT_REACH)
     if stated is None:
-        raise ExtractorError(f"Elegant: the card names no {_INDEX} value to check its formula on")
+        raise ExtractorError(
+            f"Elegant: the card names no {rates.index} value to check its formula on"
+        )
     # c EUR/kWh as printed, EUR/MWh as the factor takes it.
     value = to_float(stated.group(1)) * 10.0
     if not formula_gives(
         rates.price, rates.factor, value, rates.base, tolerance=_FORMULA_TOLERANCE
     ):
         raise ExtractorError(
-            f"Elegant: {rates.formula} gives {rates.at(value) * 100:.2f} c€/kWh at {_INDEX} "
+            f"Elegant: {rates.formula} gives {rates.at(value) * 100:.2f} c€/kWh at {rates.index} "
             f"{value:.2f} €/MWh, not the {rates.price * 100:.2f} printed"
         )
 

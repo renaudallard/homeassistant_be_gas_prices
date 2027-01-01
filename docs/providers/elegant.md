@@ -12,7 +12,7 @@ There is no electricity counterpart for Elegant.
   `https://cdn.elegant.be/Pricing/TariffCharts/Current/<file>_Residential.pdf`.
   Since 2 November 2026 the file names the product with spaces (the card
   file below), percent-encoded when fetched, and the page's JSON writes the
-  `&` as `\u0026`; before, the name ran together, as the archive still
+  `&` as `\u0026` and, since 1 January 2027, the spaces as `%20`; before, the name ran together, as the archive still
   names the offers. Before October, it linked DatoCMS assets,
   `https://www.datocms-assets.com/198110/<upload id>-<product>gas_residential[-<MMYY>].pdf`,
   still understood when the stable address is not linked: the upload id is
@@ -29,6 +29,8 @@ Flanders only ("Sinds 2012 voor iedereen in Vlaanderen").
 | `elegant_flex` | Elegant Flex | indexed (monthly TTFDAM) | `flexgas` | `FlexGas` | `Flex Gas` |
 | `elegant_comfortflex` | Elegant ComfortFlex | indexed (monthly TTFDAM) | `comfortflexgas` | `ComfortFlexGas` | `ComfortFlex Gas` |
 | `elegant_zeker_vast` | Elegant Zeker & Vast | fixed, one year | `zekervastgas` | `ZekerVastGas` | `Zeker & Vast Gas` |
+| `elegant_budget_flex` | Elegant Budget Flex | indexed (monthly TTFDAMREK), one year | - | `BudgetFlexGas` | `Budget Flex Gas` |
+| `elegant_budget_fix` | Elegant Budget Fix | fixed, one year | - | `BudgetFixGas` | `Budget Fix Gas` |
 
 ## How each figure is read
 
@@ -42,14 +44,17 @@ DSO labels from their figures.
   else tells the two cards apart.
 - Fee: "Vaste vergoeding (€/jaar)(1) 75,00". Its footnote has a customer
   leaving within six months pay six months of it, and on Zeker Vast a year
-  within twelve, another Elegant contract included
+  within twelve, another Elegant contract included; the Budget cards bill it
+  pro rata, with no minimum
   (`minimum_fee`, [the pricing
   model](../pricing-model.md#the-fee-of-a-contract-left-early)).
 - Price: "(c€/kWh) 7,20 Maandelijkse prijzen". The "Geschatte jaarprijs"
   line below it (the VREG estimate) is not read.
 - Formula: "(1,0250 x TTFDAM + 0,470) x 1,06" in c€/kWh against the index
   in c€/kWh, VAT inside. `factor = 1,0250 x 1,06 / 1000` per EUR/MWh,
-  `base = 0,470 x 1,06 / 100`. The card states both units: the heading on
+  `base = 0,470 x 1,06 / 100`. Budget Flex prints
+  "(1,0300 x TTFDAMREK + 0,470) x 1,06", and the index is the one the formula
+  names. The card states both units: the heading on
   the line above, "Formule(2) (c€/kWh)", and the TTFDAM value its footnote
   names, "Deze bedroeg 8,838 c€/kWh". Every card from December 2025 to
   November 2026 prints c€/kWh in both places, and only that is accepted: a
@@ -58,7 +63,9 @@ DSO labels from their figures.
   both are looked for well past where they stand today: the heading within
   300 characters ahead of the formula (it starts 20 ahead), so a label
   printed beside it does not push it out of reach, and the sentence within
-  1500 behind it (728 to 733), so a longer footnote above it is still read.
+  3000 behind it (728 to 734 on Flex and ComfortFlex, 1545 on Budget Flex,
+  which prints its footnotes below the tables), so a longer footnote above it
+  is still read.
 - Recompute: a formula restated under a heading left as it was still
   matches, so at the TTFDAM value the footnote names the formula has to
   give back the monthly price within 0,5%, or the card is refused. Every
@@ -73,7 +80,8 @@ DSO labels from their figures.
 - Printed once below the table: "Tarief databeheer 18,92 €/jaar" and
   "Transportkosten 0,17 c€/kWh".
 - Taxes: "Energiebijdrage 0,00000 c€/kWh" (required on a card from before
-  August 2026, when the law zeroed it, and 0 when a later card drops it),
+  August 2026, when the law zeroed it, and 0 when a later card drops it, as
+  the Budget cards do),
   "Federale Accijns Verbruik 0 - 12000 kWh 1,093 c€/kWh" and "Verbruik >
   12000 kWh 1,183 c€/kWh".
 
@@ -85,8 +93,8 @@ page is a client-side form over two tRPC calls, sent in the batch form the
 site itself uses:
 
 - `GET /api/trpc/energyExchanges.listIndexes?batch=1&input={"0":{"energyType":"Gas"}}`
-  lists the gas indices by name and id; TTFDAM is id 2 today. The id is
-  looked up by name on every fetch.
+  lists the gas indices by name and id; TTFDAM is id 2 today and TTFDAMREK
+  id 14. The id is looked up by name on every fetch.
 - `GET /api/trpc/energyExchanges.getRates?batch=1&input={"0":{"exchangeId":2}}`
   returns one row per delivery month from August 2022, `startDate` 06:00
   on the 1st to the 1st of the next month, `price` in EUR/MWh (61.6623 for
@@ -98,7 +106,12 @@ December's 27,65, which would otherwise replace January's 34,26. A row whose
 `price` is no finite JSON number (a string, a boolean, `NaN`, `Infinity`) is
 left out too, and its month has no value.
 
-Index name in the snapshot and the table: `TTFDAM`.
+Index names in the snapshot and the table: `TTFDAM` and `TTFDAMREK`. The second
+is the plain mean of the month's TTF End Of Day values ("M TTF rek gem EOD
+EEX"), published from December 2025: 73,50 EUR/MWh for December 2026 where
+TTFDAM, weighted by the RLP, gives 66,02. An index the site no longer gives is
+left out with a warning, and the other is still read; a failure that may pass
+fails the fetch, so that both are asked again.
 
 ## Archive
 
@@ -124,8 +137,9 @@ in the month card cache under the day (`contract_periods.signing_keys`). Where
 Elegant has no offer that day, the month's card stands: in a month with
 reissues, the card archive's last capture. The current product keys start on
 8 November 2025 (`FlexGas_20251108`, `ComfortFlexGas_20251108`,
-`ZekerVastGas_20251108`), so December 2025 is the first month read. Before
-that the offers are other products (`BEGreenFlexGas`, `BEComfortFlexGas`,
+`ZekerVastGas_20251108`), so December 2025 is the first month read. Since
+1 January 2027 they are `BudgetFlexGas_20270101` and `BudgetFixGas_20270101`.
+Before November 2025 the offers are other products (`BEGreenFlexGas`, `BEComfortFlexGas`,
 `BESmartGas`), still the ones in force on 1 November 2025; the one checked,
 BEGreenFlexGas for June 2025, is a combined electricity and gas card headed
 "Periode november 2024". November 2025 and earlier return None. A future
@@ -150,15 +164,18 @@ month returns no offers.
   heading, or its factor or base alone, refused; the recompute's 0,5% at
   its edge (7,23 read, 7,24 refused).
 - Zeker & Vast as fixed.
+- Budget Flex on TTFDAMREK, its monthly price given back at December 2026's
+  value, Budget Fix as fixed, and the figures the two share, with no minimum
+  fee.
 - DSO table: all eight areas, Antwerpen in full, Midden-Vl., transport and
   metering from their lines.
 - Levies, and the March 2026 archived card with its old levies and its own
   formula check at 33,18.
 - The Flex card refused as ComfortFlex; another region refused.
-- Listing links for all three products; `fetch`.
+- Listing links for every product, percent-encoded names included; `fetch`.
 - `fetch_for_month`: the query and the chart URL, another product's card
   behind the offer, another month, the legacy products, a transient
   failure. `fetch_on_day`: the day asked for and the card of that day.
 - The three Zeker & Vast cards of March 2026, their dated titles read.
-- The index: id by name, rates by month, the one-day row ignored,
-  `fetch_index` calling both endpoints in order.
+- The index: id by name, rates by month, the one-day row ignored; both series
+  read, one missing leaving the other, a passing failure raised.

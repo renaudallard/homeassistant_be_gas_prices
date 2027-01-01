@@ -248,8 +248,8 @@ early. `providers/_minimum_fee.py` reads the clause into
 | 12 months | the contract, another Elegant contract included (`on_change`) | Elegant Zeker Vast |
 | every contract year begun (`each_year`) | the contract, another product of the supplier included (`on_change`) | Mega and OCTA+ fixed, both up to December 2026 |
 
-Bolt's variable cards, EBEM, Ecofix, EnergyVision, Engie, Frank Variabel and
-Slim, Sparki and Trevion set none.
+Bolt's variable cards, EBEM, Ecofix, Elegant Budget Flex and Budget Fix,
+EnergyVision, Engie, Frank Variabel and Slim, Sparki and Trevion set none.
 
 `contract_periods.owed_fee_share` turns the signing card's minimum into the
 share of a year's fee an earlier contract still owed when it was left: the

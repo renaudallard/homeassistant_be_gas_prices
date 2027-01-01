@@ -167,6 +167,20 @@ async def test_elegant_looks_at_the_first_names_of_a_listing_each_once(
     assert await _moved._elegant(None, "elegant_flex", REGION_FLANDERS, NOVEMBER_3.date()) == []  # type: ignore[arg-type]
 
 
+async def test_elegant_s_percent_encoded_names_are_compared_decoded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """January 2027's listing spells the spaces "%20", beside the electricity
+    and the business cards."""
+    listing = (FIXTURES / "elegant" / "tariefkaarten_2027-01.html").read_text()
+    _pages(monkeypatch, {"elegant.be/tariefkaarten": listing})
+    month = datetime(2027, 1, 1).date()
+    found = await _moved._elegant(None, "elegant_budget_fix", REGION_FLANDERS, month)  # type: ignore[arg-type]
+    assert [url.rsplit("/", 1)[1] for url, _where, _exact in found] == [
+        "Budget%20Fix%20Gas_Residential.pdf"
+    ]
+
+
 async def test_engie_is_read_under_the_code_its_prices_page_gives(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

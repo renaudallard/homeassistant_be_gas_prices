@@ -65,7 +65,7 @@ from dataclasses import replace
 from datetime import date
 from html import unescape
 from itertools import islice
-from urllib.parse import quote, urljoin
+from urllib.parse import quote, unquote, urljoin
 
 import aiohttp
 from homeassistant.util import dt as dt_util
@@ -103,8 +103,9 @@ _MAX_LISTED = 100
 _HREF_RE = re.compile(r"""(?:href|src)\s*=\s*["']([^"'<>]+)["']""", re.IGNORECASE)
 
 # Elegant's listing spells each card "/Current/<product> Gas_Residential.pdf",
-# with its electricity cards beside them.
-_ELEGANT_LISTED_RE = re.compile(r"/Current/([^\"'<>/]+?)_Residential\.pdf")
+# with its electricity cards beside them, percent-encoded since January 2027.
+# A name is a few words long: decoding 8 MiB of them took seconds.
+_ELEGANT_LISTED_RE = re.compile(r"/Current/([^\"'<>/]{1,200}?)_Residential\.pdf")
 
 # Engie's residential prices pages, which name every document code the
 # document API serves, "G_EMPTYHOUSE_R_GREY_C_I_36_V_F" or
@@ -151,7 +152,9 @@ async def _elegant(
     wanted = _squash(contract.archive_key)
     return [
         (f"{elegant._CURRENT_URL}/{quote(name)}_Residential.pdf", "Elegant's listing", True)
-        for name in dict.fromkeys(unescape(name.replace("\\u0026", "&")) for name in listed)
+        for name in dict.fromkeys(
+            unquote(unescape(name.replace("\\u0026", "&"))) for name in listed
+        )
         if _squash(name) == wanted
     ]
 

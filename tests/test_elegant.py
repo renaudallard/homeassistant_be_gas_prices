@@ -23,7 +23,7 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-"""Elegant gas card extractor, against the September 2026 cards."""
+"""Elegant gas card extractor, against its cards of September 2026 and after."""
 
 from __future__ import annotations
 
@@ -56,6 +56,9 @@ _COMFORTFLEX = "1788722310-comfortflexgas_residential-0926.pdf"
 _ZEKER_VAST = "1788722331-zekervastgas_residential-0926.pdf"
 _ARCHIVED_FLEX = "archive_FlexGas_20260301.pdf"
 _FLEX_OCTOBER = "1790833226-flexgas_residential.pdf"
+_BUDGET_FLEX = "Budget Flex Gas_Residential_2027-01.pdf"
+_BUDGET_FIX = "Budget Fix Gas_Residential_2027-01.pdf"
+_INDEX_LIST = "energyExchanges.listIndexes_Gas_2027-01.json"
 
 
 def _card(name: str) -> str:
@@ -555,7 +558,10 @@ async def test_fetch_for_month_raises_on_a_transient_failure() -> None:
 
 def test_index_is_found_by_name() -> None:
     assert (
-        elegant.parse_index_id(fixture_page("elegant", "energyExchanges.listIndexes_Gas.json")) == 2
+        elegant.parse_index_id(
+            fixture_page("elegant", "energyExchanges.listIndexes_Gas.json"), "TTFDAM"
+        )
+        == 2
     )
 
 
@@ -565,26 +571,27 @@ def test_index_is_found_by_name() -> None:
 def test_an_index_answer_that_is_no_list_is_an_extractor_error(parse: Any, key: str) -> None:
     body = json.dumps([{"result": {"data": {key: 2}}}])
     with pytest.raises(ExtractorError, match="unexpected"):
-        parse(body)
+        parse(body, "TTFDAM")
 
 
 @pytest.mark.parametrize("parse", [elegant.parse_index_id, elegant.parse_rates])
 def test_an_index_answer_nested_past_the_decoder_s_depth_is_an_extractor_error(parse: Any) -> None:
     """The JSON decoder raises RecursionError on it, which is no ValueError."""
     with pytest.raises(ExtractorError, match=r"^Elegant: unexpected index (list|rates) answer$"):
-        parse("[" * 100_000)
+        parse("[" * 100_000, "TTFDAM")
 
 
 @pytest.mark.parametrize("value", [None, "x", [2]])
 def test_an_index_id_that_is_no_number_is_an_extractor_error(value: object) -> None:
     body = json.dumps([{"result": {"data": {"indexes": [{"name": "TTFDAM", "id": value}]}}}])
     with pytest.raises(ExtractorError, match="no usable id"):
-        elegant.parse_index_id(body)
+        elegant.parse_index_id(body, "TTFDAM")
 
 
 def test_index_rates_by_delivery_month() -> None:
-    table = elegant.parse_rates(fixture_page("elegant", "energyExchanges.getRates_2.json"))
-    values = table["TTFDAM"]
+    values = elegant.parse_rates(
+        fixture_page("elegant", "energyExchanges.getRates_2.json"), "TTFDAM"
+    )
     # The values the September and March cards name, 6,166 and 3,318 c€/kWh.
     assert values["2026-08"] == pytest.approx(61.6623084)
     assert values["2026-02"] == pytest.approx(33.1830827)
@@ -594,9 +601,11 @@ def test_index_rates_by_delivery_month() -> None:
 def test_index_rates_ignore_a_row_that_is_not_a_month() -> None:
     """The answer filtered on 2026 ends with a one-day row for 1 January
     carrying December's 27,65."""
-    values = elegant.parse_rates(fixture_page("elegant", "energyExchanges.getRates_2_2026.json"))
-    assert values["TTFDAM"]["2026-01"] == pytest.approx(34.2627172)
-    assert len(values["TTFDAM"]) == 8
+    values = elegant.parse_rates(
+        fixture_page("elegant", "energyExchanges.getRates_2_2026.json"), "TTFDAM"
+    )
+    assert values["2026-01"] == pytest.approx(34.2627172)
+    assert len(values) == 8
 
 
 @pytest.mark.parametrize(
@@ -612,21 +621,152 @@ def test_an_index_rate_that_is_no_finite_number_is_left_out(figure: str) -> None
         f'"price":{figure}}}'
     )
     body = f'[{{"result":{{"data":{{"rates":[{rates}]}}}}}}]'
-    assert elegant.parse_rates(body) == {"TTFDAM": {"2026-08": 61.66}}
+    assert elegant.parse_rates(body, "TTFDAM") == {"2026-08": 61.66}
 
 
-async def test_fetch_index_looks_the_id_up_first() -> None:
-    answers = AsyncMock(
-        side_effect=[
-            fixture_page("elegant", "energyExchanges.listIndexes_Gas.json"),
-            fixture_page("elegant", "energyExchanges.getRates_2.json"),
-        ]
-    )
-    with patch.object(elegant, "fetch_text", answers):
+def _index_site(
+    answers: dict[str, str | ExtractorError], *, listing: str = _INDEX_LIST
+) -> AsyncMock:
+    """Elegant's two index calls: its list, then the rates by exchange id."""
+
+    async def fetch(_session: Any, url: str, *, params: dict[str, str]) -> str:
+        if url.endswith("listIndexes"):
+            assert json.loads(params["input"]) == {"0": {"energyType": "Gas"}}
+            return fixture_page("elegant", listing)
+        answer = answers[str(json.loads(params["input"])["0"]["exchangeId"])]
+        if isinstance(answer, ExtractorError):
+            raise answer
+        return fixture_page("elegant", answer)
+
+    return AsyncMock(side_effect=fetch)
+
+
+_RATES: dict[str, str | ExtractorError] = {
+    "2": "energyExchanges.getRates_2.json",
+    "14": "energyExchanges.getRates_14.json",
+}
+
+
+async def test_fetch_index_reads_both_series_under_their_own_id() -> None:
+    with patch.object(elegant, "fetch_text", _index_site(_RATES)):
         table = await elegant.fetch_index(AsyncMock())
-    assert _query(answers.call_args_list[0]) == {"energyType": "Gas"}
-    assert _query(answers.call_args_list[1]) == {"exchangeId": 2}
+    assert set(table) == {"TTFDAM", "TTFDAMREK"}
     assert table["TTFDAM"]["2026-08"] == pytest.approx(61.6623084)
+    assert table["TTFDAMREK"]["2026-08"] == pytest.approx(61.463677)
+    # "de waarde van december 2026. Deze bedroeg 7,350 c€/kWh"
+    assert table["TTFDAMREK"]["2026-12"] == pytest.approx(73.5044643)
+
+
+async def test_an_index_the_site_drops_leaves_the_other_read(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The list of September 2026 has no TTFDAMREK: TTFDAM still prices the
+    contracts on it, and the log names the one that is missing."""
+    site = _index_site(_RATES, listing="energyExchanges.listIndexes_Gas.json")
+    with patch.object(elegant, "fetch_text", site):
+        table = await elegant.fetch_index(AsyncMock())
+    assert set(table) == {"TTFDAM"}
+    assert "TTFDAMREK values not read: Elegant: index list has no TTFDAMREK" in caplog.text
+
+
+@pytest.mark.parametrize("failing", ["2", "14"])
+async def test_an_index_that_may_answer_later_has_both_asked_again(failing: str) -> None:
+    """A table without one series would stand for twelve hours."""
+    answers = {**_RATES, failing: ExtractorError("HTTP 503 fetching x")}
+    with (
+        patch.object(elegant, "fetch_text", _index_site(answers)),
+        pytest.raises(ExtractorError, match="HTTP 503"),
+    ):
+        await elegant.fetch_index(AsyncMock())
+
+
+async def test_no_index_read_at_all_is_an_error() -> None:
+    gone = ExtractorError("HTTP 404 fetching x")
+    with (
+        patch.object(elegant, "fetch_text", _index_site({"2": gone, "14": gone})),
+        pytest.raises(ExtractorError, match="no value of TTFDAM or TTFDAMREK"),
+    ):
+        await elegant.fetch_index(AsyncMock())
+
+
+def test_budget_flex_is_priced_on_the_plain_mean() -> None:
+    snap = elegant.parse_snapshot("elegant_budget_flex", REGION_FLANDERS, _card(_BUDGET_FLEX))
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    # "(1,0300 x TTFDAMREK + 0,470) x 1,06", "(c€/kWh) 8,52 Maandelijkse
+    # prijzen" and not the 7,05 of the estimated year price below it.
+    assert energy.index == "TTFDAMREK"
+    assert energy.factor == pytest.approx(1.03 * 1.06 / 1000)
+    assert energy.base == pytest.approx(0.470 * 1.06 / 100)
+    assert energy.price == pytest.approx(0.0852)
+    assert energy.yearly_fixed_fee == pytest.approx(75.0)
+    rates = elegant.parse_rates(
+        fixture_page("elegant", "energyExchanges.getRates_14.json"), "TTFDAMREK"
+    )
+    assert energy.at(rates["2026-12"]) == pytest.approx(0.0852, abs=5e-5)
+    assert snap.publication_label == "2027-01"
+    assert snap.valid_until == date(2027, 1, 31)
+
+
+def test_budget_fix_is_fixed() -> None:
+    snap = elegant.parse_snapshot("elegant_budget_fix", REGION_FLANDERS, _card(_BUDGET_FIX))
+    assert snap.energy == FixedRates(price=approx(0.0784), yearly_fixed_fee=120.0)
+    assert snap.publication_label == "2027-01"
+
+
+@pytest.mark.parametrize(
+    ("contract", "name"),
+    [("elegant_budget_flex", "Budget Flex"), ("elegant_budget_fix", "Budget Fix")],
+)
+def test_the_january_2027_cards_figures(contract: str, name: str) -> None:
+    """Both cards print the same network table and levies, no
+    "Energiebijdrage" row any more, and bill the yearly fee "pro rata van de
+    looptijd", with no minimum."""
+    text = _card(f"{name} Gas_Residential_2027-01.pdf")
+    assert "Energiebijdrage" not in text
+    snap = elegant.parse_snapshot(contract, REGION_FLANDERS, text)
+    assert set(snap.dsos) == FLUVIUS_KEYS
+    # "Fluvius Antwerpen 15,20 2,22 80,69 0,91"
+    antwerpen = snap.dsos[DSO_FLUVIUS_ANTWERPEN]
+    assert antwerpen.tiers[TIER_T1].fixed_per_year == pytest.approx(15.20)
+    assert antwerpen.tiers[TIER_T1].proportional == pytest.approx(0.0222)
+    assert antwerpen.tiers[TIER_T2].fixed_per_year == pytest.approx(80.69)
+    assert antwerpen.tiers[TIER_T2].proportional == pytest.approx(0.0091)
+    assert antwerpen.metering_per_year == pytest.approx(19.59)
+    assert antwerpen.transport == pytest.approx(0.0017)
+    assert snap.taxes.excise_bands == (
+        (12000.0, pytest.approx(0.01207)),
+        (None, pytest.approx(0.01297)),
+    )
+    assert snap.taxes.energy_contribution == 0.0
+    assert snap.taxes.card_vat_rate == pytest.approx(0.06)
+    assert snap.minimum_fee is None
+
+
+@pytest.mark.parametrize(
+    ("contract", "name"),
+    [("elegant_budget_flex", "Budget%20Flex%20Gas"), ("elegant_budget_fix", "Budget%20Fix%20Gas")],
+)
+def test_listing_with_percent_encoded_names(contract: str, name: str) -> None:
+    """Since 1 January 2027 the listing spells the spaces "%20"."""
+    html = fixture_page("elegant", "tariefkaarten_2027-01.html")
+    card = f"https://cdn.elegant.be/Pricing/TariffCharts/Current/{name}_Residential.pdf"
+    assert card in html
+    assert elegant._card_url(html, elegant._CONTRACTS_BY_ID[contract]) == card
+
+
+async def test_the_archive_gives_january_2027_s_budget_cards() -> None:
+    answer = fixture_page("elegant", "archive_search_2027-01-01_gas.json")
+    chart = AsyncMock(return_value=_card(_BUDGET_FLEX))
+    with (
+        patch.object(elegant, "fetch_text", AsyncMock(return_value=answer)),
+        patch.object(elegant, "fetch_pdf_text_layout", chart),
+    ):
+        snap = await elegant.fetch_for_month(
+            AsyncMock(), "elegant_budget_flex", REGION_FLANDERS, date(2027, 1, 1)
+        )
+    assert snap is not None and snap.publication_label == "2027-01"
+    assert "BudgetFlexGas_20270101" in unquote(chart.call_args.args[1])
 
 
 def test_contracts() -> None:
@@ -635,6 +775,8 @@ def test_contracts() -> None:
         "elegant_flex": "indexed",
         "elegant_comfortflex": "indexed",
         "elegant_zeker_vast": "fixed",
+        "elegant_budget_flex": "indexed",
+        "elegant_budget_fix": "fixed",
     }
     assert by_id["elegant_zeker_vast"].label == "Elegant Zeker & Vast"
     assert all(c.regions == frozenset({REGION_FLANDERS}) for c in by_id.values())
