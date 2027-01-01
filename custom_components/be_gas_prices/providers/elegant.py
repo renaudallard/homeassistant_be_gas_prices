@@ -34,27 +34,21 @@ the page's JSON, and since 1 January 2027 percent-encoded:
 
     https://cdn.elegant.be/Pricing/TariffCharts/Current/<Product> Gas_Residential.pdf
 
-Before, the name ran together ("ZekerVastGas"), as the archive's offer keys
-still do. Before October, it linked the cards as DatoCMS assets, which is
-still understood:
+The archive's offer keys run the name together ("ZekerVastGas").
 
-    https://www.datocms-assets.com/198110/<upload id>-<product>gas_residential[-<MMYY>].pdf
-
-The upload id is the upload's Unix time and cannot be guessed, so the
-listing is read rather than a URL built.
-
-Three products: Flex (open-ended) and ComfortFlex (one year) print the same
-formula figure for figure, "(1,0250 x TTFDAM + 0,470) x 1,06", in c EUR/kWh
-against the index in c EUR/kWh and with the VAT inside. The index is the
+Three products until the end of 2026: Flex (open-ended) and ComfortFlex (one
+year) print the same formula figure for figure, "(1,0250 x TTFDAM + 0,470) x
+1,06", in c EUR/kWh against the index in c EUR/kWh and with the VAT inside. The index is the
 RLP-weighted TTF Day Ahead End Of Day value of the delivery month, which the
 card calls TTFDAMRLP in its footnote and TTFDAM in the formula. The monthly
 price it prints is the formula at the last known value, which the footnote
 names ("de waarde van augustus 2026. Deze bedroeg 6,166 c EUR/kWh"). Zeker &
 Vast is a one-year fixed price.
 
-Since 1 January 2027 the listing and the archive hold two other products,
-both for one year: Budget Fix at a fixed price, and Budget Flex, "(1,0300 x
-TTFDAMREK + 0,470) x 1,06". TTFDAMREK is the plain mean of the month's TTF
+Since 1 January 2027 the listing and the archive hold two other products in
+their place, both for one year: Budget Fix at a fixed price, and Budget Flex,
+"(1,0300 x TTFDAMREK + 0,470) x 1,06". The withdrawn three's files still
+answer with December's cards. TTFDAMREK is the plain mean of the month's TTF
 End Of Day values, not the RLP-weighted one: 73,50 EUR/MWh for December 2026
 where TTFDAM gives 66,02.
 
@@ -153,41 +147,24 @@ class _ContractDef:
     kind: TariffKind
     # The product as the card's second line names it.
     name: str
-    # The DatoCMS file name token, "<token>gas_residential".
-    token: str
     # The archive's product offer key, "<key>_<YYYYMMDD>".
     archive_key: str
     # The current card's file name as the listing links it,
     # "<file>_Residential.pdf".
     file: str
+    # The first day Elegant no longer sold it (``Contract.withdrawn``).
+    withdrawn: date | None = None
 
+
+# Budget Flex and Budget Fix took the place of the other three.
+_REPLACED = date(2027, 1, 1)
 
 _CONTRACTS: tuple[_ContractDef, ...] = (
-    _ContractDef("elegant_flex", "Elegant Flex", "indexed", "Flex", "flex", "FlexGas", "Flex Gas"),
-    _ContractDef(
-        "elegant_comfortflex",
-        "Elegant ComfortFlex",
-        "indexed",
-        "ComfortFlex",
-        "comfortflex",
-        "ComfortFlexGas",
-        "ComfortFlex Gas",
-    ),
-    _ContractDef(
-        "elegant_zeker_vast",
-        "Elegant Zeker & Vast",
-        "fixed",
-        "Zeker & Vast",
-        "zekervast",
-        "ZekerVastGas",
-        "Zeker & Vast Gas",
-    ),
     _ContractDef(
         "elegant_budget_flex",
         "Elegant Budget Flex",
         "indexed",
         "Budget Flex",
-        "budgetflex",
         "BudgetFlexGas",
         "Budget Flex Gas",
     ),
@@ -196,9 +173,35 @@ _CONTRACTS: tuple[_ContractDef, ...] = (
         "Elegant Budget Fix",
         "fixed",
         "Budget Fix",
-        "budgetfix",
         "BudgetFixGas",
         "Budget Fix Gas",
+    ),
+    _ContractDef(
+        "elegant_flex",
+        "Elegant Flex",
+        "indexed",
+        "Flex",
+        "FlexGas",
+        "Flex Gas",
+        withdrawn=_REPLACED,
+    ),
+    _ContractDef(
+        "elegant_comfortflex",
+        "Elegant ComfortFlex",
+        "indexed",
+        "ComfortFlex",
+        "ComfortFlexGas",
+        "ComfortFlex Gas",
+        withdrawn=_REPLACED,
+    ),
+    _ContractDef(
+        "elegant_zeker_vast",
+        "Elegant Zeker & Vast",
+        "fixed",
+        "Zeker & Vast",
+        "ZekerVastGas",
+        "Zeker & Vast Gas",
+        withdrawn=_REPLACED,
     ),
 )
 _CONTRACTS_BY_ID = {c.contract_id: c for c in _CONTRACTS}
@@ -216,36 +219,31 @@ def _current_url(contract: _ContractDef) -> str:
 
 
 def _card_url(html: str, contract: _ContractDef) -> str:
-    """The residential gas card the listing links for ``contract``: its
-    stable address, or else the DatoCMS asset uploaded last.
+    """The stable address of the residential gas card the listing links for
+    ``contract``, its name's spaces as they are or as "%20".
 
-    The address and the upload id are directly followed by the product, so
-    "Flex" cannot pick up the ComfortFlex card. The page carries the links
-    in its JSON, where "&" is "\\u0026", or in its markup, where it is
-    "&amp;", and a name's spaces as they are or as "%20".
+    The address is directly followed by the product, so "Flex" would not
+    pick up the Budget Flex card.
     """
-    listed = html.replace("\\u0026", "&").replace("&amp;", "&")
     current = _current_url(contract)
-    if current in listed or f"{_CURRENT_URL}/{contract.file}_Residential.pdf" in listed:
+    if current in html or f"{_CURRENT_URL}/{contract.file}_Residential.pdf" in html:
         return current
-    pattern = re.compile(
-        rf"(https://www\.datocms-assets\.com/198110/(\d+)-{contract.token}"
-        r"gas_residential(?:-\d{4})?\.pdf)"
+    # Any name but an electricity card's, a gas card renamed being what the
+    # search for a moved card reads off the listing.
+    raise no_card_listed(
+        f"Elegant: no {contract.name} gas card on the listing",
+        re.search("(?<!electricity)_residential", html, re.IGNORECASE),
     )
-    found: dict[int, str] = {int(upload): url for url, upload in pattern.findall(html)}
-    if not found:
-        # Any name but an electricity card's, a gas card renamed being what
-        # the search for a moved card reads off the listing.
-        raise no_card_listed(
-            f"Elegant: no {contract.name} gas card on the listing",
-            re.search("(?<!electricity)_residential", html, re.IGNORECASE),
-        )
-    return found[max(found)]
 
 
 async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -> SupplierSnapshot:
     """The card the listing links today."""
     contract = _contract(contract_id, region)
+    if contract.withdrawn is not None:
+        raise ExtractorError(
+            f"Elegant withdrew {contract.label} on {contract.withdrawn:%Y-%m-%d}: "
+            "only its past cards are read"
+        )
     url = _card_url(await fetch_text(session, _LISTING_URL), contract)
     return await _read(session, contract_id, region, url)
 
@@ -651,6 +649,7 @@ EXTRACTOR = SupplierExtractor(
             label=c.label,
             kind=c.kind,
             regions=frozenset({REGION_FLANDERS}),
+            withdrawn=c.withdrawn,
         )
         for c in _CONTRACTS
     ),

@@ -12,25 +12,27 @@ There is no electricity counterpart for Elegant.
   `https://cdn.elegant.be/Pricing/TariffCharts/Current/<file>_Residential.pdf`.
   Since 2 November 2026 the file names the product with spaces (the card
   file below), percent-encoded when fetched, and the page's JSON writes the
-  `&` as `\u0026` and, since 1 January 2027, the spaces as `%20`; before, the name ran together, as the archive still
-  names the offers. Before October, it linked DatoCMS assets,
-  `https://www.datocms-assets.com/198110/<upload id>-<product>gas_residential[-<MMYY>].pdf`,
-  still understood when the stable address is not linked: the upload id is
-  the upload's Unix time, so the listing is read, and where a product is
-  linked more than once the highest upload id, the last uploaded, wins.
+  `&` as `\u0026` and, since 1 January 2027, the spaces as `%20`; the archive
+  names its offers with the name run together.
 - Probe: the listing's ETag and the current card's Last-Modified.
 
 ## Products and regions
 
 Flanders only ("Sinds 2012 voor iedereen in Vlaanderen").
 
-| Contract id | Label | Kind | DatoCMS token | Archive key | Card file |
-|---|---|---|---|---|---|
-| `elegant_flex` | Elegant Flex | indexed (monthly TTFDAM) | `flexgas` | `FlexGas` | `Flex Gas` |
-| `elegant_comfortflex` | Elegant ComfortFlex | indexed (monthly TTFDAM) | `comfortflexgas` | `ComfortFlexGas` | `ComfortFlex Gas` |
-| `elegant_zeker_vast` | Elegant Zeker & Vast | fixed, one year | `zekervastgas` | `ZekerVastGas` | `Zeker & Vast Gas` |
-| `elegant_budget_flex` | Elegant Budget Flex | indexed (monthly TTFDAMREK), one year | - | `BudgetFlexGas` | `Budget Flex Gas` |
-| `elegant_budget_fix` | Elegant Budget Fix | fixed, one year | - | `BudgetFixGas` | `Budget Fix Gas` |
+| Contract id | Label | Kind | Archive key | Card file |
+|---|---|---|---|---|
+| `elegant_budget_flex` | Elegant Budget Flex | indexed (monthly TTFDAMREK), one year | `BudgetFlexGas` | `Budget Flex Gas` |
+| `elegant_budget_fix` | Elegant Budget Fix | fixed, one year | `BudgetFixGas` | `Budget Fix Gas` |
+| `elegant_flex` | Elegant Flex | indexed (monthly TTFDAM), withdrawn 2027-01-01 | `FlexGas` | `Flex Gas` |
+| `elegant_comfortflex` | Elegant ComfortFlex | indexed (monthly TTFDAM), withdrawn 2027-01-01 | `ComfortFlexGas` | `ComfortFlex Gas` |
+| `elegant_zeker_vast` | Elegant Zeker & Vast | fixed, one year, withdrawn 2027-01-01 | `ZekerVastGas` | `Zeker & Vast Gas` |
+
+Budget Flex and Budget Fix took the place of the other three on 1 January
+2027, on the listing and in the archive alike. The old files still answer at
+their stable addresses with December 2026's cards, so `fetch` refuses the
+three: an entry on one keeps pricing on its last card, and its past months are
+read off the card archive or `fetch_for_month`.
 
 ## How each figure is read
 
@@ -172,7 +174,8 @@ month returns no offers.
 - Levies, and the March 2026 archived card with its old levies and its own
   formula check at 33,18.
 - The Flex card refused as ComfortFlex; another region refused.
-- Listing links for every product, percent-encoded names included; `fetch`.
+- Listing links, with spaces or percent-encoded; `fetch`, and the withdrawn
+  three refused by it while their past months are still read.
 - `fetch_for_month`: the query and the chart URL, another product's card
   behind the offer, another month, the legacy products, a transient
   failure. `fetch_on_day`: the day asked for and the card of that day.

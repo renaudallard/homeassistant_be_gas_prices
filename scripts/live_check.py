@@ -217,8 +217,10 @@ _INDEX_FIRST_MONTHS: dict[str, dict[str, str]] = {"eneco": {"TTFDAW-RLP": "2023-
 # and TTFDAH-AVG-M from January 2027, Luminus's BasicFlex ones TTF DAH M from
 # November 2026, and from January 2027 OCTA+'s name ZTP M, and Frank's and
 # EnergyVision's "M ZTP rek gem EOD EEX".
-# OCTA+'s Eco Flux card of June 2026 alone named TTF RLP M.
+# OCTA+'s Eco Flux card of June 2026 alone named TTF RLP M. Elegant's Flex
+# and ComfortFlex, withdrawn in January 2027, name TTFDAM.
 _INDEX_STILL_BILLED: dict[str, set[tuple[str, str]]] = {
+    "elegant": {("TTFDAM", "month")},
     "eneco": {("TTFDAW-RLP", "quarter"), ("TTFDAW-RLP-M", "month")},
     "energyvision": {("ZTP-RLP-M", "month")},
     "frank": {("M ZTP RLP0N EOD EEX", "month")},

@@ -282,65 +282,15 @@ def test_other_region_is_refused() -> None:
 
 
 @pytest.mark.parametrize(
-    ("contract", "name"),
-    [
-        ("elegant_flex", _FLEX),
-        ("elegant_comfortflex", _COMFORTFLEX),
-        ("elegant_zeker_vast", _ZEKER_VAST),
-    ],
+    ("contract", "name"), [("elegant_flex", "Flex"), ("elegant_comfortflex", "ComfortFlex")]
 )
-def test_listing_links_each_product(contract: str, name: str) -> None:
-    html = fixture_page("elegant", "tariefkaarten.html")
-    assert elegant._card_url(html, elegant._CONTRACTS_BY_ID[contract]) == (
-        "https://www.datocms-assets.com/198110/" + name
-    )
-
-
-@pytest.mark.parametrize(
-    ("contract", "name"),
-    [
-        ("elegant_flex", "1790833226-flexgas_residential.pdf"),
-        ("elegant_comfortflex", "1790833226-comfortflexgas_residential.pdf"),
-        ("elegant_zeker_vast", "1790833226-zekervastgas_residential.pdf"),
-    ],
-)
-def test_listing_without_the_month_suffix(contract: str, name: str) -> None:
-    """Since October 2026 the links name no month."""
-    html = fixture_page("elegant", "tariefkaarten_2026-10.html")
-    assert elegant._card_url(html, elegant._CONTRACTS_BY_ID[contract]) == (
-        "https://www.datocms-assets.com/198110/" + name
-    )
-
-
-@pytest.mark.parametrize(
-    ("contract", "name"),
-    [
-        ("elegant_flex", "Flex%20Gas"),
-        ("elegant_comfortflex", "ComfortFlex%20Gas"),
-        ("elegant_zeker_vast", "Zeker%20%26%20Vast%20Gas"),
-    ],
-)
-def test_listing_with_the_stable_addresses(contract: str, name: str) -> None:
-    """Since 1 October 2026 the listing links fixed addresses, which name
-    the product with spaces since 2 November, the "&" written "\\u0026" in
-    the page's JSON."""
+def test_listing_with_spaces_in_the_names(contract: str, name: str) -> None:
+    """From 2 November to the end of 2026 the listing spelled the names with
+    spaces."""
     html = fixture_page("elegant", "tariefkaarten_2026-11.html")
-    assert "datocms-assets.com/198110/1790833226-flexgas" not in html
-    assert "Current/Zeker \\u0026 Vast Gas_Residential.pdf" in html
+    assert f"Current/{name} Gas_Residential.pdf" in html
     assert elegant._card_url(html, elegant._CONTRACTS_BY_ID[contract]) == (
-        f"https://cdn.elegant.be/Pricing/TariffCharts/Current/{name}_Residential.pdf"
-    )
-
-
-def test_a_stable_address_in_markup_is_read_too() -> None:
-    """In the page's markup rather than its JSON the "&" is "&amp;"."""
-    html = (
-        '<a href="https://cdn.elegant.be/Pricing/TariffCharts/Current/'
-        'Zeker &amp; Vast Gas_Residential.pdf">card</a>'
-    )
-    assert elegant._card_url(html, elegant._CONTRACTS_BY_ID["elegant_zeker_vast"]) == (
-        "https://cdn.elegant.be/Pricing/TariffCharts/Current/"
-        "Zeker%20%26%20Vast%20Gas_Residential.pdf"
+        f"https://cdn.elegant.be/Pricing/TariffCharts/Current/{name}%20Gas_Residential.pdf"
     )
 
 
@@ -349,13 +299,11 @@ def test_a_stable_address_in_markup_is_read_too() -> None:
     [
         ("", False),
         ('<html><a href="/contact">Site en maintenance</a></html>', False),
-        (f'<a href="https://www.datocms-assets.com/198110/{_FLEX}">Flex</a>', True),
         ('<a href="https://elegant.be/x/FlexGas_Residential.pdf">Flex</a>', True),
         # Renamed, which the search for a moved card reads off the listing.
         ('<a href="https://elegant.be/Current/Zeker%20Gaz_Residential.pdf">x</a>', True),
-        # The electricity cards alone, as either address spells them.
+        # The electricity cards alone.
         ('<a href="https://elegant.be/Current/Flex%20Electricity_Residential.pdf">x</a>', False),
-        ("https://www.datocms-assets.com/198110/1-flexelectricity_residential-0926.pdf", False),
     ],
 )
 def test_a_page_without_a_card_is_not_a_card_not_listed(page: str, listed: bool) -> None:
@@ -384,14 +332,6 @@ async def test_probe_follows_the_listing_and_the_card() -> None:
         assert await elegant.probe(AsyncMock(), "elegant_flex", REGION_FLANDERS) is None
 
 
-def test_the_last_upload_wins() -> None:
-    old = "https://www.datocms-assets.com/198110/1788722319-flexgas_residential-0926.pdf"
-    new = "https://www.datocms-assets.com/198110/1790833226-flexgas_residential.pdf"
-    contract = elegant._CONTRACTS_BY_ID["elegant_flex"]
-    assert elegant._card_url(f'"{new}" "{old}"', contract) == new
-    assert elegant._card_url(f'"{old}" "{new}"', contract) == new
-
-
 def test_october_flex_card() -> None:
     snap = elegant.parse_snapshot("elegant_flex", REGION_FLANDERS, _card(_FLEX_OCTOBER))
     energy = snap.energy
@@ -404,19 +344,53 @@ def test_october_flex_card() -> None:
 
 
 async def test_fetch_reads_the_card_the_listing_links() -> None:
-    fetched = AsyncMock(return_value=_card(_COMFORTFLEX))
+    fetched = AsyncMock(return_value=_card(_BUDGET_FIX))
+    page = AsyncMock(return_value=fixture_page("elegant", "tariefkaarten_2027-01.html"))
     with (
-        patch.object(
-            elegant,
-            "fetch_text",
-            AsyncMock(return_value=fixture_page("elegant", "tariefkaarten.html")),
-        ),
+        patch.object(elegant, "fetch_text", page),
         patch.object(elegant, "fetch_pdf_text_layout", fetched),
     ):
-        snap = await elegant.fetch(AsyncMock(), "elegant_comfortflex", REGION_FLANDERS)
-    assert fetched.call_args.args[1] == "https://www.datocms-assets.com/198110/" + _COMFORTFLEX
+        snap = await elegant.fetch(AsyncMock(), "elegant_budget_fix", REGION_FLANDERS)
+    assert fetched.call_args.args[1] == (
+        "https://cdn.elegant.be/Pricing/TariffCharts/Current/Budget%20Fix%20Gas_Residential.pdf"
+    )
     assert snap.source_url == fetched.call_args.args[1]
-    assert snap.publication_label == "2026-09"
+    assert snap.publication_label == "2027-01"
+
+
+@pytest.mark.parametrize(
+    ("contract", "label"),
+    [
+        ("elegant_flex", "Flex"),
+        ("elegant_comfortflex", "ComfortFlex"),
+        ("elegant_zeker_vast", "Zeker & Vast"),
+    ],
+)
+async def test_a_withdrawn_product_is_not_fetched(contract: str, label: str) -> None:
+    """Its old address still answers with December's card, so neither the
+    listing nor the address is asked."""
+    asked = AsyncMock()
+    with (
+        patch.object(elegant, "fetch_text", asked),
+        patch.object(elegant, "fetch_pdf_text_layout", asked),
+        pytest.raises(ExtractorError, match=f"Elegant withdrew Elegant {label} on 2027-01-01"),
+    ):
+        await elegant.fetch(AsyncMock(), contract, REGION_FLANDERS)
+    asked.assert_not_called()
+
+
+async def test_a_withdrawn_product_s_past_month_is_still_read() -> None:
+    answer = fixture_page("elegant", "archive_search_2026-03-15_gas.json")
+    with (
+        patch.object(elegant, "fetch_text", AsyncMock(return_value=answer)),
+        patch.object(
+            elegant, "fetch_pdf_text_layout", AsyncMock(return_value=_card(_ARCHIVED_FLEX))
+        ),
+    ):
+        snap = await elegant.fetch_for_month(
+            AsyncMock(), "elegant_flex", REGION_FLANDERS, date(2026, 3, 1)
+        )
+    assert snap is not None and snap.publication_label == "2026-03"
 
 
 def _query(call: Any) -> Any:
@@ -779,4 +753,11 @@ def test_contracts() -> None:
         "elegant_budget_fix": "fixed",
     }
     assert by_id["elegant_zeker_vast"].label == "Elegant Zeker & Vast"
+    assert {c: by_id[c].withdrawn for c in by_id} == {
+        "elegant_budget_flex": None,
+        "elegant_budget_fix": None,
+        "elegant_flex": date(2027, 1, 1),
+        "elegant_comfortflex": date(2027, 1, 1),
+        "elegant_zeker_vast": date(2027, 1, 1),
+    }
     assert all(c.regions == frozenset({REGION_FLANDERS}) for c in by_id.values())

@@ -118,7 +118,8 @@ def _elegant_before_the_fix(monkeypatch: pytest.MonkeyPatch) -> None:
     November 2026's rename, and the listing of 4 November that names it
     "Flex Gas" to the extractor and the candidates alike."""
     contract = elegant._CONTRACTS_BY_ID["elegant_flex"]
-    monkeypatch.setitem(elegant._CONTRACTS_BY_ID, "elegant_flex", replace(contract, file="FlexGas"))
+    before = replace(contract, file="FlexGas", withdrawn=None)
+    monkeypatch.setitem(elegant._CONTRACTS_BY_ID, "elegant_flex", before)
     listing = (PAGES / "elegant_tariefkaarten.html").read_text()
     monkeypatch.setattr(elegant, "fetch_text", _serve({"elegant.be/tariefkaarten": listing}))
     _pages(monkeypatch, {"elegant.be/tariefkaarten": listing})
