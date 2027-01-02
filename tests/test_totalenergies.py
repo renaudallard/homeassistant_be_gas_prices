@@ -717,7 +717,7 @@ async def test_the_plain_mean_of_a_january_card_is_not_the_weighted_index() -> N
     with patch.object(totalenergies, "fetch_pdf_text_layout", read):
         table = await totalenergies.fetch_index(AsyncMock())
     plain = index_for(table, "TTF_M", "2026-12")
-    assert plain == IndexValue(pytest.approx(72.5, abs=0.05), "2026-12", stand_in=True)
+    assert plain == IndexValue(approx(72.5, abs=0.05), "2026-12", stand_in=True)
     assert index_for(table, "TTF_M", "2027-01") == plain
     assert index_for(table, "TTF_M_RLP", "2026-12") == IndexValue(84.011, "2026-10")
 

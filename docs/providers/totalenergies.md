@@ -231,8 +231,10 @@ since a card takes some 5 s to read on a Raspberry Pi 4. On 2 January 2027
 November's value was on the copy of December's card alone. A copy is read once
 a run of Home Assistant. One that is missing, does not read or is another
 month's card is passed over, and a site that does not answer ends the reading
-with what it gave. An entry keeps each value it has read, so an older month is
-missing on a new entry only.
+with what it gave. The current contract keeps each value it has read, across a
+restart too. An earlier contract's are held in memory only (`PeriodBilling`):
+after a restart its months older than the four cards have no TTF_M value, and
+are billed at the card's own price, provisional.
 
 The January 2027 cards moved to another index, TTF_M, "aussi appelé « M TTF
 rek gem EOD EEX »", the plain mean of the month's day-ahead quotes where
@@ -242,6 +244,10 @@ on an earlier card keep TTF_M_RLP, so a January card settles no month of
 theirs: December stays on the latest TTF_M_RLP value, provisional, until a
 history has it. On 2 January 2027 no history of the current products gave
 TTF_M, which is billed on the cards' values alone.
+
+Those values may not be the mean the cards name. For December 2026 OCTA+
+published 72,508 for the weighted TTF, inside what the cards give, where
+Elegant's plain mean is 73,504 and Eneco's 72,75.
 
 ZTP_M_RLP and ZTP_Q_RLP are
 published in the same table and returned too. The history of older products

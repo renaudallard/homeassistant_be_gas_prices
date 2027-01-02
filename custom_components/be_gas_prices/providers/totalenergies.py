@@ -640,8 +640,9 @@ def card_index(contract_id: str, text: str) -> tuple[str, str, float] | None:
 # were priced at January's own value.
 _CARD_INDEX_REGION = REGION_WALLONIA
 # How many months' cards are read for their values, this month's included. One
-# takes some 5 s on a Raspberry Pi 4, and a comparison waits for them. An
-# entry keeps the values it has read, so only a new one lacks the older ones.
+# takes some 5 s on a Raspberry Pi 4, and a comparison waits for them. The
+# current contract keeps the values it has read; a new entry, and an earlier
+# contract after a restart, lack the older ones.
 _CARD_INDEX_MONTHS = 4
 # What the kept copies gave, by address: a past month's card only changes when
 # it is issued again, so each is read once a run of Home Assistant.
