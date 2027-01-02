@@ -230,6 +230,10 @@ _INDEX_STILL_BILLED: dict[str, set[tuple[str, str]]] = {
     "octaplus": {("ZTP RLP M", "month"), ("TTF RLP M", "month")},
     "totalenergies": {("TTF_M_RLP", "month")},
 }
+# The series whose stand-in borrows months of another index, and that index. The
+# cards give it a new month every month, so those months do not excuse a
+# publication that stopped.
+_INDEX_LENT_BY = {("totalenergies", "TTF_M_RLP"): "TTF_M"}
 # Index publications behind even that, or without the index yet, already looked
 # at, by supplier and index: the day the allowance lapses and why. Nothing here
 # can make the supplier publish, so until then the row is a notice; a
@@ -595,7 +599,9 @@ def _index_checks(
             allowed = max(allowed, _INDEX_LAG_BY_SERIES.get((ex.id, index), 0))
         if _lag(today, month) > allowed:
             detail = f"the newest value is for {newest}, more than {allowed} months before {today}"
-            stood_in = max(borrowed) if borrowed else ""
+            lender = _INDEX_LENT_BY.get((ex.id, index), "")
+            lent = {*table.get(lender, {}), *table.get(stand_in_name(lender), {})}
+            stood_in = max((m for m in borrowed if m not in lent), default="")
             stood_month = label_month(stood_in) if stood_in else None
             if excuse:
                 yield Check(label, "notice", f"{detail}{excuse}")

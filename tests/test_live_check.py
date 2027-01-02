@@ -71,6 +71,7 @@ from custom_components.be_gas_prices.providers.base import (
     SupplierExtractor,
     SupplierSnapshot,
     TaxOverlay,
+    stand_in_name,
 )
 from custom_components.be_gas_prices.snapshot_codec import snapshot_to_json
 from tests import fixture_page
@@ -1624,6 +1625,36 @@ def test_an_index_only_older_contracts_are_billed_on_is_still_watched(
     assert row({"2027-02": 60.0}) == "ok"
     assert row({"2026-11": 60.0}) == "fail"
     assert row({}) == "fail"
+
+
+@pytest.mark.parametrize(
+    ("today", "status"),
+    [
+        (date(2027, 1, 2), "notice"),
+        (date(2027, 1, 31), "notice"),
+        (date(2027, 2, 1), "fail"),
+        (date(2028, 6, 15), "fail"),
+    ],
+)
+def test_months_lent_by_another_index_do_not_excuse_a_stopped_publication(
+    today: date, status: str
+) -> None:
+    """TotalEnergies' TTF_M_RLP ends at October 2026. November's own value is
+    on December's card; the TTF_M each later card is priced at stands in for
+    the months after, one more every month for as long as there are cards."""
+    extractor = _extractor("totalenergies")
+    energy = _indexed("TTF_M")
+    card = lc.Card(extractor, "x_var", "flanders", _snapshot("totalenergies", energy=energy))
+    last = lc._months_back((today.year, today.month), 24)
+    plain = {month: 72.5 for month in last if "2026-12" <= month < f"{today:%Y-%m}"}
+    table = {
+        "TTF_M_RLP": {"2026-09": 75.31, "2026-10": 84.011},
+        stand_in_name("TTF_M"): plain,
+        stand_in_name("TTF_M_RLP"): {"2026-11": 88.52, **plain},
+    }
+    checks = {c.label: c for c in lc._index_checks(extractor, table, [card], today)}
+    assert checks["totalenergies: index TTF_M"].status == "ok"
+    assert checks["totalenergies: index TTF_M_RLP"].status == status
 
 
 def test_an_index_not_listed_yet_is_a_notice_until_its_allowance_lapses() -> None:
