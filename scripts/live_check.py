@@ -606,11 +606,12 @@ def _index_checks(
             if excuse:
                 yield Check(label, "notice", f"{detail}{excuse}")
             elif stood_month is not None and _lag(today, stood_month) <= allowed:
+                last = max(borrowed)
                 yield Check(
                     label,
                     "notice",
                     f"{detail}; the months after it are billed on the index's stand-in, up to "
-                    f"{stood_in} ({borrowed[stood_in]:g} EUR/MWh), marked provisional",
+                    f"{last} ({borrowed[last]:g} EUR/MWh), marked provisional",
                 )
             else:
                 yield Check(label, "fail", detail)

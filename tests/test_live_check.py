@@ -1654,7 +1654,10 @@ def test_months_lent_by_another_index_do_not_excuse_a_stopped_publication(
     }
     checks = {c.label: c for c in lc._index_checks(extractor, table, [card], today)}
     assert checks["totalenergies: index TTF_M"].status == "ok"
-    assert checks["totalenergies: index TTF_M_RLP"].status == status
+    late = checks["totalenergies: index TTF_M_RLP"]
+    assert late.status == status
+    if status == "notice":
+        assert "stand-in, up to 2026-12 (72.5 EUR/MWh)" in late.detail
 
 
 def test_an_index_not_listed_yet_is_a_notice_until_its_allowance_lapses() -> None:
