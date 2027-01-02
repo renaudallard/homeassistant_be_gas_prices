@@ -845,7 +845,8 @@ _EXCISE_SLICES = {_EXCISE_LOW: 0, _EXCISE_HIGH: 1}
 # Card errors the provider notes in docs/providers document, by supplier,
 # scope and figure: the value the card prints, the day the allowance lapses
 # and why it is allowed. They are billed as printed, but already known, so a
-# card printing that value is a notice; one printing anything else for them
+# card printing that value is a notice and has no vote on what the fleet
+# prints (_fleet_figure); one printing anything else for them
 # is a new departure and fails again, and so does the same value once the
 # allowance has lapsed. The 2026 network terms and levies lapse with the
 # tariff year, and what the cards of January 2027 got wrong of the 2027 ones
@@ -964,17 +965,24 @@ _KNOWN_CARD_ERRORS: dict[tuple[str, str, str], tuple[float, date, str]] = {
             "fluvius_zenne_dijle": (0.0234, 0.0089, 0.0054),
         },
     ),
-    **_january(
-        "luminus",
-        "RESA's with the trucked-gas supplement",
-        ("T1 proportional", "T2 proportional"),
-        {"resa": (0.0580, 0.0344)},
-    ),
+    **{
+        key: entry
+        for supplier in ("luminus", "mega", "totalenergies")
+        for key, entry in _january(
+            supplier,
+            "RESA's with the trucked-gas supplement",
+            ("T1 proportional", "T2 proportional", "T3 proportional"),
+            {"resa": (0.0580, 0.0344, 0.0313)},
+        ).items()
+    },
     **_january(
         "mega",
-        "RESA's with the trucked-gas supplement",
-        ("T1 proportional", "T2 proportional"),
-        {"resa": (0.0580, 0.0344)},
+        "2026's levy",
+        tuple(
+            f"levy {caliber}"
+            for caliber in ("q10_le5000", "q10_gt5000", "q16", "q25", "q40", "q65", "q100", "q160")
+        ),
+        {REGION_BRUSSELS: (3.56, 12.59, 30.40, 75.18, 150.35, 376.00, 522.79, 671.36)},
     ),
     **_january(
         "mega",
@@ -1341,15 +1349,13 @@ def _departures(group: list[Figure], sheet_unread: bool) -> Iterator[Check]:
                     f"print {shown(v, unit)} where the integration bills "
                     f"{shown(billed[0], unit)}; the others print fewer digits",
                 )
-    rivals = [v for v in values if not agree(v, best, unit)]
-    split = _split(values, best, unit)
-    if not rivals and not split:
+    if all(agree(f.value, best, unit) for f in group) and not _split(values, best, unit):
         return
     agreeing = sorted({f.supplier for f in group if agree(f.value, best, unit)})
     if _no_majority(values, support, best, unit):
         printed = "; ".join(
             f"{shown(v, unit)} on {', '.join(sorted({f.supplier for f in group if f.value == v}))}"
-            for v in values
+            for v in sorted({f.value for f in group})
         )
         yield Check(f"fleet: {what}", "notice", f"no majority: {printed}")
         return
@@ -1383,9 +1389,12 @@ def _departures(group: list[Figure], sheet_unread: bool) -> Iterator[Check]:
 def _fleet_figure(
     group: list[Figure],
 ) -> tuple[list[float], dict[float, set[str]], list[float], float]:
-    """The figures ``group`` prints, the voters agreeing with each, the ones
+    """The figures ``group`` votes on, the voters agreeing with each, the ones
     agreeing with the most voters and, among them, the one the fleet prints
-    (:func:`_departures` says how it is settled)."""
+    (:func:`_departures` says how it is settled). A known card error has no
+    vote: three cards adding one supplement to RESA's rate outvoted the two
+    printing the grid's. Where every card prints one, they all have."""
+    group = [f for f in group if _known_error(f) is None] or group
     unit = group[0].unit
     values = sorted({f.value for f in group})
     support = {v: {f.voter for f in group if agree(f.value, v, unit)} for v in values}

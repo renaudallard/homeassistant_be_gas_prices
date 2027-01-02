@@ -267,6 +267,12 @@ energy leg a contract signed on it is priced on (Smart Fixed of November 2024:
   3.13" for 5,18, 2,82 and 2,52. Read and billed as printed, as the other
   cards' network errors are.
 - The cards of January 2027 print Fluxys's transport of 2026, 0.165 for 0,172.
+- The Brussels cards of January 2027 print the public service levy of 2026,
+  12.59 for a small meter above 5 000 kWh, where Bolt's and TotalEnergies'
+  print 12,97 and every other caliber 3 to 4% higher too. The ordinance has the
+  amounts follow the yearly mean of the consumer price index, which Statbel
+  gives 3,6% higher for 2026 than for 2025: 970,41 for the largest meter in 2026
+  becomes 1 005,5, and TotalEnergies prints 1 005,01.
 - The Prepaid Fixed card prints `Prepaid-Fix` where the other cards print
   `Carte tarifaire`; nothing is anchored on either.
 - The Smart Flex card links `...-Cosy0109.pdf` as the Cosy tariff while the

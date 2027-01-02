@@ -1119,6 +1119,105 @@ def test_bolt_s_resa_rate_is_known_through_january(label: str, status: str) -> N
     assert check.status == status
 
 
+def _resa(supplier: str, *rates: float) -> Any:
+    """A Walloon card of January 2027 printing ``rates`` for RESA's tiers."""
+    snapshot = _snapshot(
+        supplier,
+        label="2027-01",
+        excise=(0.0120734, 0.0129744),
+        connection_fee=lc.WALLOON_CONNECTION_FEE,
+        valid_until=None,
+    )
+    row = snapshot.dsos["fluvius_kempen"]
+    tiers = {
+        f"t{n}": DsoTier(fixed_per_year=100.0, proportional=rate)
+        for n, rate in enumerate(rates, start=1)
+    }
+    return _card(replace(snapshot, dsos={"resa": replace(row, tiers=tiers)}), "wallonia")
+
+
+def test_a_known_card_error_does_not_outvote_the_right_figure() -> None:
+    """Luminus, Mega and TotalEnergies add the trucked-gas supplement to
+    RESA's rates in January 2027. Three to two, they failed Eneco's and
+    EnergyVision's cards and CWaPE's grid, which print what is billed."""
+    today = date(2027, 1, 2)
+    supplement = [
+        _resa(sid, 0.0580, 0.0344, 0.0313) for sid in ("luminus", "mega", "totalenergies")
+    ]
+    grid = [_resa("eneco", 0.0518, 0.0282), _resa("energyvision", 0.0518, 0.0282, 0.0252)]
+    checks = lc.consensus([*supplement, *grid], today)
+    assert _failing(checks) == {}
+    noticed = {c.label: c.detail for c in checks if c.status == "notice"}
+    assert sorted(noticed) == [
+        # One card left to vote is no verdict.
+        "fleet: resa T3 proportional for 2027-01",
+        *(
+            f"{sid}: resa {tier} proportional for 2027-01"
+            for sid in ("luminus", "mega", "totalenergies")
+            for tier in ("T1", "T2")
+        ),
+    ]
+    assert noticed["totalenergies: resa T1 proportional for 2027-01"].endswith(
+        "where eneco, energyvision print 5.18 c EUR/kWh; a known card error "
+        "(RESA's with the trucked-gas supplement), see docs/providers/totalenergies.md"
+    )
+    assert noticed["fleet: resa T3 proportional for 2027-01"] == (
+        "no majority: 2.52 c EUR/kWh on energyvision; "
+        "3.13 c EUR/kWh on luminus, mega, totalenergies"
+    )
+
+    def against(t1: float) -> list[str]:
+        network = replace(_network(t1_prop=t1 / 1.06), t2_proportional=0.0282 / 1.06)
+        cards = [*supplement, *grid]
+        sheets = {"resa": ("cwape", network)}
+        return [c.label for c in lc.against_sheets(cards, sheets, today) if "prop" in c.label]
+
+    assert against(0.0518) == []
+    assert against(0.0580) == ["cwape: resa T1 proportional for 2027-01 against the sheet"]
+    # Any other figure still fails, its own or one of the three's.
+    for wrong in (_resa("gamma", 0.0580, 0.0282), _resa("mega", 0.0590, 0.0282)):
+        sid = wrong.extractor.id
+        assert list(_failing(lc.consensus([*supplement[::2], *grid, wrong], today))) == [
+            f"{sid}: resa T1 proportional for 2027-01"
+        ]
+
+
+def test_figures_every_card_prints_wrong_still_vote() -> None:
+    """With no card left to vote, the known errors are what the fleet prints,
+    and the one that is not the others' stands out."""
+    cards = [
+        _resa("luminus", 0.0580, 0.0344),
+        _resa("mega", 0.0580, 0.0344),
+        _resa("octaplus", 0.0464, 0.0253),
+    ]
+    checks = lc.consensus(cards, date(2027, 1, 2))
+    assert _failing(checks) == {}
+    assert [c.label for c in checks if c.status == "notice" and "prop" in c.label] == [
+        "octaplus: resa T1 proportional for 2027-01",
+        "octaplus: resa T2 proportional for 2027-01",
+    ]
+
+
+def test_mega_s_levy_of_2026_is_known_in_january() -> None:
+    def brussels(supplier: str, amount: float, label: str) -> Any:
+        snapshot = _snapshot(supplier, label=label, osp={"q10_gt5000": amount}, valid_until=None)
+        return _card(snapshot, "brussels")
+
+    for label, status in (("2027-01", "notice"), ("2027-02", "fail")):
+        fleet = [
+            brussels("bolt", 12.97, label),
+            brussels("totalenergies", 12.97, label),
+            brussels("mega", 12.59, label),
+        ]
+        [check] = [
+            c for c in lc.consensus(fleet, date.fromisoformat(f"{label}-02")) if "levy" in c.label
+        ]
+        assert (check.label, check.status) == (
+            f"mega: brussels levy q10_gt5000 for {label}",
+            status,
+        )
+
+
 def test_a_stale_card_s_known_error_is_left_to_its_card_month_row() -> None:
     """A 2026 card met after the first days of 2027 fails as a stale card,
     on the row that says so. Its known figure is the one already looked at,

@@ -504,10 +504,13 @@ How the cross-check decides:
   it is allowed. Those of the 2026 cards lapse with the 2026 tariff year, and
   those of the January 2027 cards with that month: OCTA+'s network table,
   data management fee and transport, Luminus's Fluvius terms, Eneco's ORES
-  row, Bolt's RESA and Sibelga rows, the RESA terms Luminus and Mega add the
-  trucked-gas supplement to, and the transport of EnergyVision, Mega and
-  Bolt's Variable Online. EnergyVision's RESA T3 is not one of them: it fails
-  against Luminus's and Mega's, which add that supplement too. The month is
+  row, Bolt's RESA and Sibelga rows, the RESA terms Luminus, Mega and
+  TotalEnergies add the trucked-gas supplement to, Mega's Brussels levy, and the
+  transport of EnergyVision, Mega and Bolt's Variable Online. A known error has
+  no vote on what the fleet prints (`_fleet_figure`): with TotalEnergies' card
+  three suppliers printed RESA's rate with the supplement, and Eneco's,
+  EnergyVision's and CWaPE's own failed against it
+  (`test_a_known_card_error_does_not_outvote_the_right_figure`). The month is
   the card's, by the month its figures are compared in, not the day of the
   run: a December card is still the one served, and accepted as fresh, in the
   first five days of January, when lapsing on the day failed Bolt's and

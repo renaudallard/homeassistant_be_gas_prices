@@ -970,7 +970,9 @@ sensor are redacted, so the file can be attached to an issue as it is.
   another; the transport at two decimals it cannot tell from Fluxys's.
   On the cards of January 2027 Luminus prints Fluvius's proportional terms
   0,06 to 0,26 c EUR/kWh under Fluvius's own sheets, EnergyVision the
-  transport as 0,148 for 0,172, Mega 2026's transport, 0,165, Eneco
+  transport as 0,148 for 0,172, Mega 2026's transport, 0,165, and 2026's
+  Brussels levy (12,59 EUR a year for 12,97 on a small meter above 5 000
+  kWh), Eneco
   ORES's terms about 3% low (4,52 for 4,66 c EUR/kWh), OCTA+ every operator's
   2026 terms and 2026's transport, and Bolt RESA's and Sibelga's 2026 terms
   and, on the first copy of Variable Online's Flemish card, 2026's
