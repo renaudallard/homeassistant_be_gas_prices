@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections.abc import Iterator
 from datetime import date, datetime
 from unittest.mock import AsyncMock, patch
 
@@ -52,7 +53,12 @@ from custom_components.be_gas_prices.const import (
 )
 from custom_components.be_gas_prices.providers import totalenergies
 from custom_components.be_gas_prices.providers._rates import FixedRates, IndexedRates
-from custom_components.be_gas_prices.providers.base import ExtractorError, SupplierSnapshot
+from custom_components.be_gas_prices.providers.base import (
+    ExtractorError,
+    IndexTable,
+    SupplierSnapshot,
+    stand_in_name,
+)
 from tests import approx, fixture_text
 
 _HISTORY = "Historique-valeurs-parametres-gaz-produits-actuels-FR.pdf"
@@ -687,22 +693,10 @@ def test_a_card_that_left_its_price_blank_gives_no_index() -> None:
 async def test_a_month_not_published_takes_the_value_of_the_card(card: str) -> None:
     """Neither history has November in December: the Walloon card gives it,
     provisional, and a card out of reach leaves October's."""
-    december = _card("2026_12_MYCOMFORT-SMART_GAS_WAL_FR.pdf").replace(
-        "TotalEnergies myComfort Smart\n", "TotalEnergies Gaz Variable\n"
-    )
-
-    async def read(_session: object, url: str) -> str:
-        if url == totalenergies._INDEX_URL:
-            return _card(_HISTORY)
-        if url == totalenergies._GAK_URL:
-            return _card(_GAK)
-        assert url == _LATEST + "GAZ-VARIABLE_GAS_WAL_FR.pdf"
-        if card == "down":
-            raise ExtractorError("HTTP 503 fetching x")
-        return december
-
+    read, asked = _cards({"latest": _DOWN if card == "down" else _gaz_variable("2026-12")})
     with patch.object(totalenergies, "fetch_pdf_text_layout", read):
         table = await totalenergies.fetch_index(AsyncMock())
+    assert asked == ["latest"]
     november = index_for(table, "TTF_M_RLP", "2026-11")
     assert november is not None
     if card == "down":
@@ -719,22 +713,182 @@ async def test_the_plain_mean_of_a_january_card_is_not_the_weighted_index() -> N
     that index alone. A contract signed on an earlier card stays on
     TTF_M_RLP, whose last value is October's, and December is not settled
     on the other series."""
-
-    async def read(_session: object, url: str) -> str:
-        if url == totalenergies._INDEX_URL:
-            return _card(_HISTORY)
-        if url == totalenergies._GAK_URL:
-            return _card(_GAK)
-        if url == _LATEST + "GAZ-VARIABLE_GAS_WAL_FR.pdf":
-            return _card("2027_1_GAZ-VARIABLE_GAS_WAL_FR.pdf")
-        raise ExtractorError("expected a PDF at x, got a web page")
-
+    read, _asked = _cards({"latest": _gaz_variable("2027-01")})
     with patch.object(totalenergies, "fetch_pdf_text_layout", read):
         table = await totalenergies.fetch_index(AsyncMock())
     plain = index_for(table, "TTF_M", "2026-12")
     assert plain == IndexValue(pytest.approx(72.5, abs=0.05), "2026-12", stand_in=True)
     assert index_for(table, "TTF_M", "2027-01") == plain
     assert index_for(table, "TTF_M_RLP", "2026-12") == IndexValue(84.011, "2026-10")
+
+
+@pytest.fixture(autouse=True)
+def _no_kept_card_values() -> Iterator[None]:
+    totalenergies._kept_card_indices.clear()
+    yield
+    totalenergies._kept_card_indices.clear()
+
+
+_DOWN = ExtractorError("HTTP 503 fetching x")
+_NO_CARD = ExtractorError("expected a PDF at x, got a web page")
+
+
+def _gaz_variable(month: str) -> str:
+    """Gaz Variable's Walloon card as of ``month``: December's own layout up
+    to December 2026, January's after."""
+    if month <= "2026-12":
+        text = _card("2026_12_MYCOMFORT-SMART_GAS_WAL_FR.pdf").replace(
+            "TotalEnergies myComfort Smart\n", "TotalEnergies Gaz Variable\n"
+        )
+        heading = "\ndécembre 2026\n"
+    else:
+        text = _card("2027_1_GAZ-VARIABLE_GAS_WAL_FR.pdf")
+        heading = "\njanvier 2027\n"
+    assert heading in text
+    year, number = month.split("-")
+    names = ("janvier", "février", "mars", "avril", "novembre", "décembre")
+    name = dict(zip(("01", "02", "03", "04", "11", "12"), names, strict=True))[number]
+    return text.replace(heading, f"\n{name} {year}\n")
+
+
+def _cards(answers: dict[str, str | ExtractorError]) -> tuple[AsyncMock, list[str]]:
+    """``fetch_pdf_text_layout`` answering both histories, and Gaz Variable's
+    Walloon cards by "latest" or "2026_12"; any other card is no PDF. The
+    list names the cards asked for."""
+    asked: list[str] = []
+
+    async def read(_session: object, url: str) -> str:
+        if url == totalenergies._INDEX_URL:
+            return _card(_HISTORY)
+        if url == totalenergies._GAK_URL:
+            return _card(_GAK)
+        name = url.removeprefix(_ARCHIVE).replace("latest/", "latest_")
+        assert name.endswith("_GAZ-VARIABLE_GAS_WAL_FR.pdf")
+        which = name.removesuffix("_GAZ-VARIABLE_GAS_WAL_FR.pdf")
+        asked.append(which)
+        answer = answers.get(which, _NO_CARD)
+        if isinstance(answer, ExtractorError):
+            raise answer
+        return answer
+
+    return AsyncMock(side_effect=read), asked
+
+
+def _borrowed(table: IndexTable, index: str) -> dict[str, float]:
+    return table.get(stand_in_name(index), {})
+
+
+@pytest.mark.freeze_time("2027-01-02 18:00:00+01:00")
+async def test_november_s_value_is_read_off_december_s_kept_card() -> None:
+    """January's card took December's place at the live address on 2 January,
+    both histories at October still: November's TTF_M_RLP is on the copy kept
+    of December's. November's card, at a value the history has, is not read."""
+    read, asked = _cards(
+        {
+            "latest": _gaz_variable("2027-01"),
+            "2026_12": _gaz_variable("2026-12"),
+            "2026_11": _gaz_variable("2026-11"),
+        }
+    )
+    with patch.object(totalenergies, "fetch_pdf_text_layout", read):
+        table = await totalenergies.fetch_index(AsyncMock())
+    assert asked == ["latest", "2026_12"]
+    assert _borrowed(table, "TTF_M_RLP") == {"2026-11": pytest.approx(88.555, abs=0.05)}
+    assert _borrowed(table, "TTF_M") == {"2026-12": pytest.approx(72.5, abs=0.05)}
+    december = index_for(table, "TTF_M_RLP", "2026-12")
+    assert december is not None
+    assert (december.month, december.stand_in) == ("2026-11", True)
+
+
+@pytest.mark.freeze_time("2027-03-10 10:00:00+01:00")
+async def test_kept_cards_are_read_once_and_this_month_s_every_time() -> None:
+    """Four cards at most; a second read asks for this month's alone."""
+    read, asked = _cards(
+        {
+            "latest": _gaz_variable("2027-03"),
+            "2027_2": _gaz_variable("2027-02"),
+            "2027_1": _gaz_variable("2027-01"),
+            "2026_12": _gaz_variable("2026-12"),
+        }
+    )
+    with patch.object(totalenergies, "fetch_pdf_text_layout", read):
+        first = await totalenergies.fetch_index(AsyncMock())
+        assert asked == ["latest", "2027_2", "2027_1", "2026_12"]
+        asked.clear()
+        assert await totalenergies.fetch_index(AsyncMock()) == first
+    assert asked == ["latest"]
+    assert sorted(_borrowed(first, "TTF_M")) == ["2026-12", "2027-01", "2027-02"]
+    assert sorted(_borrowed(first, "TTF_M_RLP")) == ["2026-11"]
+
+
+@pytest.mark.freeze_time("2027-04-10 10:00:00+02:00")
+async def test_no_more_than_four_cards_are_read_for_their_values() -> None:
+    read, asked = _cards(
+        {
+            "latest": _gaz_variable("2027-04"),
+            "2027_3": _gaz_variable("2027-03"),
+            "2027_2": _gaz_variable("2027-02"),
+            "2027_1": _gaz_variable("2027-01"),
+            "2026_12": _gaz_variable("2026-12"),
+        }
+    )
+    with patch.object(totalenergies, "fetch_pdf_text_layout", read):
+        table = await totalenergies.fetch_index(AsyncMock())
+    assert asked == ["latest", "2027_3", "2027_2", "2027_1"]
+    assert sorted(_borrowed(table, "TTF_M")) == ["2026-12", "2027-01", "2027-02", "2027-03"]
+
+
+@pytest.mark.parametrize(
+    ("latest", "january", "asked_for", "plain", "weighted"),
+    [
+        # January's copy is missing or another month's card: passed over.
+        ("2027-02", _NO_CARD, ["latest", "2027_1", "2026_12"], ["2027-01"], ["2026-11"]),
+        ("2027-02", "2027-02", ["latest", "2027_1", "2026_12"], ["2027-01"], ["2026-11"]),
+        # The site stops answering: what was read stands.
+        ("2027-02", _DOWN, ["latest", "2027_1"], ["2027-01"], []),
+        # This month's card does not read: the copies still do.
+        (
+            _NO_CARD,
+            "2027-01",
+            ["latest", "2027_1", "2026_12"],
+            ["2026-12"],
+            ["2026-11"],
+        ),
+        (_DOWN, "2027-01", ["latest"], [], []),
+        # Early in the month the live card is still the month before's.
+        ("2027-01", "2027-01", ["latest", "2026_12"], ["2026-12"], ["2026-11"]),
+    ],
+)
+@pytest.mark.freeze_time("2027-02-02 10:00:00+01:00")
+async def test_a_card_that_does_not_read_costs_its_own_month_alone(
+    latest: str | ExtractorError,
+    january: str | ExtractorError,
+    asked_for: list[str],
+    plain: list[str],
+    weighted: list[str],
+) -> None:
+    def text(card: str | ExtractorError) -> str | ExtractorError:
+        return card if isinstance(card, ExtractorError) else _gaz_variable(card)
+
+    read, asked = _cards(
+        {
+            "latest": text(latest),
+            "2027_1": text(january),
+            "2026_12": _gaz_variable("2026-12"),
+        }
+    )
+    with patch.object(totalenergies, "fetch_pdf_text_layout", read):
+        table = await totalenergies.fetch_index(AsyncMock())
+    assert asked == asked_for
+    assert sorted(_borrowed(table, "TTF_M")) == plain
+    assert sorted(_borrowed(table, "TTF_M_RLP")) == weighted
+    # A copy that gave nothing of its own month is asked for again.
+    kept = {url.rsplit("/", 1)[1].split("_GAZ")[0] for url in totalenergies._kept_card_indices}
+    assert kept == {
+        name
+        for name in asked_for
+        if name != "latest" and not (name == "2027_1" and january != "2027-01")
+    }
 
 
 @pytest.mark.parametrize(

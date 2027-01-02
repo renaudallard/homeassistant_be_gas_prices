@@ -224,6 +224,16 @@ own value, which is why the Walloon one is read. A card that left its price
 blank gives nothing, and a month none of the three gives is billed at the
 latest value, provisional.
 
+The live card is overwritten every month, so the older values are read off the
+copies kept in the archive (`_card_indices`): this month's card first, then
+the month before's, back to a month a history gives and four cards at most,
+since a card takes some 5 s to read on a Raspberry Pi 4. On 2 January 2027
+November's value was on the copy of December's card alone. A copy is read once
+a run of Home Assistant. One that is missing, does not read or is another
+month's card is passed over, and a site that does not answer ends the reading
+with what it gave. An entry keeps each value it has read, so an older month is
+missing on a new entry only.
+
 The January 2027 cards moved to another index, TTF_M, "aussi appelé « M TTF
 rek gem EOD EEX »", the plain mean of the month's day-ahead quotes where
 TTF_M_RLP weights them by the load profile. Their indicative prices give 72,47
@@ -359,6 +369,9 @@ pin:
 - the base per region and the fee and formula of each variable product;
 - the January 2027 cards: TTF_M, each solving to one December value, filed
   under that index alone, and the year's network and levies as printed;
+- the values read off the cards: November's off the copy of December's, each
+  copy read once, four cards at most, and a card that is missing, another
+  month's or out of reach;
 - the price and fee of every fixed card fixture, in all three regions;
 - the formula check: on eight variable cards, the formula at the previous
   month's TTF_M_RLP from the history reproduces the printed price to

@@ -78,6 +78,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 import aiohttp
+from homeassistant.util import dt as dt_util
 
 from ..const import (
     DSO_ORES,
@@ -119,6 +120,7 @@ from ._pdf import (
     MONTH_NAMES,
     fetch_pdf_text_layout,
     head_freshness_key,
+    is_transient_fetch_error,
     printed_vat_rate,
 )
 from ._rates import ALL_REGIONS, Contract, FixedRates, IndexedRates, TariffKind
@@ -217,6 +219,10 @@ def _latest_url(contract: _ContractDef, region: str) -> str:
     return f"{_BASE_URL}/latest/{_card_name(contract, region)}"
 
 
+def _kept_url(contract: _ContractDef, region: str, month: date) -> str:
+    return f"{_BASE_URL}/{month.year}_{month.month}_{_card_name(contract, region)}"
+
+
 async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -> SupplierSnapshot:
     """The configured region's current card for ``contract_id``."""
     contract = _contract(contract_id, region)
@@ -261,7 +267,7 @@ async def fetch_for_month(
         return None
     if future_month(year_month):
         return None
-    url = f"{_BASE_URL}/{year_month.year}_{year_month.month}_{_card_name(contract, region)}"
+    url = _kept_url(contract, region, year_month)
     return await month_card(_read(session, contract_id, region, url), year_month)
 
 
@@ -633,13 +639,60 @@ def card_index(contract_id: str, text: str) -> tuple[str, str, float] | None:
 # month before back every time; January 2026's Flemish and Brussels ones
 # were priced at January's own value.
 _CARD_INDEX_REGION = REGION_WALLONIA
+# How many months' cards are read for their values, this month's included. One
+# takes some 5 s on a Raspberry Pi 4, and a comparison waits for them. An
+# entry keeps the values it has read, so only a new one lacks the older ones.
+_CARD_INDEX_MONTHS = 4
+# What the kept copies gave, by address: a past month's card only changes when
+# it is issued again, so each is read once a run of Home Assistant.
+_kept_card_indices: dict[str, tuple[str, str, float]] = {}
+
+
+async def _card_indices(session: aiohttp.ClientSession, table: IndexTable) -> IndexTable:
+    """The values the Walloon cards were priced at, off this month's card and
+    the copies kept of those before it, back to a month ``table`` gives. A
+    card that does not read, or is not the one of its address's month, is
+    passed over. A site that does not answer ends it with what was read."""
+    contract = next(
+        c
+        for c in _CONTRACTS
+        if c.kind == "indexed" and c.withdrawn is None and _CARD_INDEX_REGION in c.regions
+    )
+    values: IndexTable = {}
+    latest = url = _latest_url(contract, _CARD_INDEX_REGION)
+    month = dt_util.now().date().replace(day=1)
+    for _ in range(_CARD_INDEX_MONTHS):
+        found = _kept_card_indices.get(url)
+        if found is None:
+            try:
+                text = await fetch_pdf_text_layout(session, url)
+                found = card_index(contract.contract_id, text)
+            except ExtractorError as err:
+                _LOGGER.debug("TotalEnergies' index not read off %s: %s", url, error_text(err))
+                if is_transient_fetch_error(str(err)):
+                    break
+        month = _month_before(month)
+        if found is not None and (url == latest or found[1] == f"{month:%Y-%m}"):
+            index, priced_at, value = found
+            values.setdefault(index, {})[priced_at] = value
+            if url != latest:
+                _kept_card_indices[url] = found
+            month = date.fromisoformat(f"{priced_at}-01")
+            if f"{_month_before(month):%Y-%m}" in table.get(index, {}):
+                break
+        url = _kept_url(contract, _CARD_INDEX_REGION, month)
+    return values
+
+
+def _month_before(month: date) -> date:
+    return (month - timedelta(days=1)).replace(day=1)
 
 
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """TotalEnergies's published gas index values: the history's, and
     TTF_M_RLP for the months after it from the group purchase history. That
-    one failing, or not matching, leaves the history's alone. The value this
-    month's card is priced at stands in for its index where neither has it
+    one failing, or not matching, leaves the history's alone. The values the
+    last cards were priced at stand in for the months neither has
     (``add_stand_in``): TTF_M, in neither, has no other source."""
     table = parse_index_history(await fetch_pdf_text_layout(session, _INDEX_URL))
     try:
@@ -647,20 +700,8 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
         table = with_later_months(table, gak)
     except ExtractorError as err:
         _LOGGER.debug("TotalEnergies' group purchase history not used: %s", error_text(err))
-    contract = next(
-        c
-        for c in _CONTRACTS
-        if c.kind == "indexed" and c.withdrawn is None and _CARD_INDEX_REGION in c.regions
-    )
-    url = _latest_url(contract, _CARD_INDEX_REGION)
-    try:
-        found = card_index(contract.contract_id, await fetch_pdf_text_layout(session, url))
-    except ExtractorError as err:
-        _LOGGER.debug("TotalEnergies' index not read off its card: %s", error_text(err))
-        found = None
-    if found is not None:
-        index, month, value = found
-        add_stand_in(table, index, {month: value})
+    for index, months in (await _card_indices(session, table)).items():
+        add_stand_in(table, index, months)
     return table
 
 
