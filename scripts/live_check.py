@@ -879,8 +879,8 @@ _KNOWN_CARD_ERRORS: dict[tuple[str, str, str], tuple[float, date, str]] = {
     ),
     ("bolt", "resa", "T2 proportional"): (
         0.02259,
-        _TARIFF_YEAR_END,
-        "2,529 with two digits swapped",
+        _JANUARY_END,
+        "2026's 2,529 with two digits swapped, kept in January 2027",
     ),
     ("bolt", REGION_BRUSSELS, "levy q10_gt5000"): (
         12.54,
@@ -917,7 +917,18 @@ _KNOWN_CARD_ERRORS: dict[tuple[str, str, str], tuple[float, date, str]] = {
         _TARIFF_YEAR_END,
         "the RESA term Bolt prints",
     ),
-    **_january("bolt", "RESA's 2026 row", ("T1 fixed", "T2 fixed"), {"resa": (34.59, 122.05)}),
+    **_january(
+        "bolt",
+        "RESA's 2026 row",
+        ("T1 fixed", "T1 proportional", "T2 fixed"),
+        {"resa": (34.59, 0.0464, 122.05)},
+    ),
+    **_january(
+        "bolt",
+        "Sibelga's 2026 row",
+        ("T1 fixed", "T1 proportional", "T2 fixed", "T2 proportional", "metering"),
+        {"sibelga": (15.90, 0.0199, 43.07, 0.01447, 24.95)},
+    ),
     **_january(
         "bolt",
         "2026's transport, on the first copy of the Variable Online card",
@@ -952,10 +963,22 @@ _KNOWN_CARD_ERRORS: dict[tuple[str, str, str], tuple[float, date, str]] = {
         },
     ),
     **_january(
+        "luminus",
+        "RESA's with the trucked-gas supplement",
+        ("T1 proportional", "T2 proportional"),
+        {"resa": (0.0580, 0.0344)},
+    ),
+    **_january(
+        "mega",
+        "RESA's with the trucked-gas supplement",
+        ("T1 proportional", "T2 proportional"),
+        {"resa": (0.0580, 0.0344)},
+    ),
+    **_january(
         "mega",
         "2026's transport",
         ("transport",),
-        dict.fromkeys((*FLUVIUS_KEYS, "ores", "resa"), (0.00165,)),
+        dict.fromkeys((*FLUVIUS_KEYS, "ores", "resa", "sibelga"), (0.00165,)),
     ),
     **_january(
         "octaplus",
@@ -971,13 +994,8 @@ _KNOWN_CARD_ERRORS: dict[tuple[str, str, str], tuple[float, date, str]] = {
             "fluvius_west": (19.03, 0.0269, 101.02, 0.0105),
             "fluvius_zenne_dijle": (18.40, 0.0260, 97.72, 0.0102),
             "ores": (31.91, 0.0429, 140.93, 0.0221),
+            "resa": (34.59, 0.0464, 122.05, 0.0253),
         },
-    ),
-    **_january(
-        "octaplus",
-        "December's network table",
-        ("T1 fixed", "T2 fixed"),
-        {"resa": (34.59, 122.05)},
     ),
     **_january(
         "octaplus",

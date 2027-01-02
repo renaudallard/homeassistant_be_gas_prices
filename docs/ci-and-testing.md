@@ -504,17 +504,20 @@ How the cross-check decides:
   it is allowed. Those of the 2026 cards lapse with the 2026 tariff year, and
   those of the January 2027 cards with that month: OCTA+'s network table,
   data management fee and transport, Luminus's Fluvius terms, Eneco's ORES
-  row, Bolt's RESA fixed terms, and the transport of EnergyVision, Mega and
+  row, Bolt's RESA and Sibelga rows, the RESA terms Luminus and Mega add the
+  trucked-gas supplement to, and the transport of EnergyVision, Mega and
   Bolt's Variable Online. EnergyVision's RESA T3 is not one of them: it fails
-  against Luminus's and Mega's, which add the trucked-gas supplement. The
-  month is the card's, by the month its figures are compared in, not the day
-  of the run: a December card is still the one served, and accepted as fresh,
-  in the first five days of January, when lapsing on the day failed Bolt's
-  and Ecofix's eight known figures. A card for January 2027 printing a 2026
-  value fails, and so does a card with no end date not reissued by 6 January
+  against Luminus's and Mega's, which add that supplement too. The month is
+  the card's, by the month its figures are compared in, not the day of the
+  run: a December card is still the one served, and accepted as fresh, in the
+  first five days of January, when lapsing on the day failed Bolt's and
+  Ecofix's eight known figures. A card for January 2027 printing a 2026 value
+  fails, and so does a card with no end date not reissued by 6 January
   (`test_a_known_card_error_lapses_with_the_tariff_year_of_its_card`), and a
   card for February printing a January one
-  (`test_a_known_january_error_lapses_with_that_month`).
+  (`test_a_known_january_error_lapses_with_that_month`). Bolt prints one of
+  them, 2,259 for RESA's T2, in both years: its entry lapses in February
+  alone (`test_bolt_s_resa_rate_is_known_through_january`).
 
 `--texts DIR` points at the `gas/` directory of a `be_price_cards` checkout:
 a card whose bytes the archive holds is served its stored text instead of

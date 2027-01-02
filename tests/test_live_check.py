@@ -1098,6 +1098,27 @@ def test_a_known_january_error_lapses_with_that_month(
     assert ("a known card error (2026's transport)" in check.detail) is (status == "notice")
 
 
+@pytest.mark.parametrize(
+    ("label", "status"), [("2026-12", "notice"), ("2027-01", "notice"), ("2027-02", "fail")]
+)
+def test_bolt_s_resa_rate_is_known_through_january(label: str, status: str) -> None:
+    """Its cards print 2,259 for RESA's T2 in 2026 and again in January
+    2027: one entry covers both, and lapses in February."""
+
+    def walloon(supplier: str, proportional: float) -> Any:
+        snapshot = _snapshot(
+            supplier, label=label, connection_fee=lc.WALLOON_CONNECTION_FEE, valid_until=None
+        )
+        row = snapshot.dsos["fluvius_kempen"]
+        tiers = {**row.tiers, "t2": replace(row.tiers["t2"], proportional=proportional)}
+        return _card(replace(snapshot, dsos={"resa": replace(row, tiers=tiers)}), "wallonia")
+
+    fleet = [walloon("alpha", 0.0282), walloon("beta", 0.0282), walloon("bolt", 0.02259)]
+    checks = lc.consensus(fleet, date.fromisoformat(f"{label}-02"))
+    [check] = [c for c in checks if c.label == f"bolt: resa T2 proportional for {label}"]
+    assert check.status == status
+
+
 def test_a_stale_card_s_known_error_is_left_to_its_card_month_row() -> None:
     """A 2026 card met after the first days of 2027 fails as a stale card,
     on the row that says so. Its known figure is the one already looked at,

@@ -973,8 +973,9 @@ sensor are redacted, so the file can be attached to an issue as it is.
   transport as 0,148 for 0,172, Mega 2026's transport, 0,165, Eneco
   ORES's terms about 3% low (4,52 for 4,66 c EUR/kWh), OCTA+ every operator's
   2026 terms and 2026's transport, and Bolt RESA's and Sibelga's 2026 terms
-  and, on Variable Online's Flemish card, 2026's transport: the live check
-  reports those as failures once most other cards agree on the right figure.
+  and, on the first copy of Variable Online's Flemish card, 2026's
+  transport: the live check reports those as notices too, and as failures on
+  a card for February or later.
   Past cards bill their months the same way,
   and their errors are in the provider notes: Trevion's January 2026 card
   prints the 2025 Fluvius table, Engie's prints RESA's mid tier as 2,259,
