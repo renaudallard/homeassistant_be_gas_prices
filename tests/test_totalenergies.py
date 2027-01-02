@@ -599,11 +599,14 @@ def test_group_purchase_history_reads_its_one_column() -> None:
 
 def _documents(gak: str | ExtractorError) -> AsyncMock:
     """``fetch_pdf_text_layout`` answering the main history and, for the
-    group purchase one, ``gak``: its text, or the error raised."""
+    group purchase one, ``gak``: its text, or the error raised. No card
+    answers."""
 
     async def read(_session: object, url: str) -> str:
         if url == totalenergies._INDEX_URL:
             return _card(_HISTORY)
+        if "/tariff-card/" in url:
+            raise ExtractorError("HTTP 503 fetching x")
         assert url == totalenergies._GAK_URL
         if isinstance(gak, ExtractorError):
             raise gak
@@ -661,14 +664,14 @@ def test_a_variable_card_gives_the_index_it_was_priced_at() -> None:
     of the same series."""
     text = _card("2026_12_MYCOMFORT-SMART_GAS_WAL_FR.pdf")
     value = totalenergies.card_index("totalenergies_mycomfort_smart", text)
-    assert value == {"2026-11": pytest.approx(88.555, abs=0.05)}
+    assert value == ("TTF_M_RLP", "2026-11", pytest.approx(88.555, abs=0.05))
 
 
 def test_a_card_whose_index_was_published_gives_it_back() -> None:
     table = totalenergies.parse_gak_history(_card(_GAK))
     text = _card("2026_8_MYCOMFORT_GAS_WAL_FR.pdf")
     value = totalenergies.card_index("totalenergies_mycomfort_variable", text)
-    assert value == {"2026-07": pytest.approx(table["2026-07"], abs=0.05)}
+    assert value == ("TTF_M_RLP", "2026-07", pytest.approx(table["2026-07"], abs=0.05))
 
 
 def test_a_card_that_left_its_price_blank_gives_no_index() -> None:
@@ -676,7 +679,7 @@ def test_a_card_that_left_its_price_blank_gives_no_index() -> None:
     text = _card("2026_12_MYCOMFORT-SMART_GAS_WAL_FR.pdf")
     blank, count = re.subn(r"(Compteur Simple\s*:)\s*\d+[.,]\d+", r"\1", text)
     assert count == 1
-    assert totalenergies.card_index("totalenergies_mycomfort_smart", blank) == {}
+    assert totalenergies.card_index("totalenergies_mycomfort_smart", blank) is None
 
 
 @pytest.mark.parametrize("card", ["read", "down"])
@@ -708,6 +711,112 @@ async def test_a_month_not_published_takes_the_value_of_the_card(card: str) -> N
         assert (november.month, november.stand_in) == ("2026-11", True)
         assert november.value == pytest.approx(88.555, abs=0.05)
     assert index_for(table, "TTF_M_RLP", "2026-10") == IndexValue(84.011, "2026-10")
+
+
+@pytest.mark.freeze_time("2027-01-10 10:00:00+01:00")
+async def test_the_plain_mean_of_a_january_card_is_not_the_weighted_index() -> None:
+    """January 2027's card was priced at December's TTF_M: it stands in for
+    that index alone. A contract signed on an earlier card stays on
+    TTF_M_RLP, whose last value is October's, and December is not settled
+    on the other series."""
+
+    async def read(_session: object, url: str) -> str:
+        if url == totalenergies._INDEX_URL:
+            return _card(_HISTORY)
+        if url == totalenergies._GAK_URL:
+            return _card(_GAK)
+        if url == _LATEST + "GAZ-VARIABLE_GAS_WAL_FR.pdf":
+            return _card("2027_1_GAZ-VARIABLE_GAS_WAL_FR.pdf")
+        raise ExtractorError("expected a PDF at x, got a web page")
+
+    with patch.object(totalenergies, "fetch_pdf_text_layout", read):
+        table = await totalenergies.fetch_index(AsyncMock())
+    plain = index_for(table, "TTF_M", "2026-12")
+    assert plain == IndexValue(pytest.approx(72.5, abs=0.05), "2026-12", stand_in=True)
+    assert index_for(table, "TTF_M", "2027-01") == plain
+    assert index_for(table, "TTF_M_RLP", "2026-12") == IndexValue(84.011, "2026-10")
+
+
+@pytest.mark.parametrize(
+    ("contract", "region", "name", "formula", "factor", "base", "price", "fee"),
+    [
+        (
+            "totalenergies_gaz_variable",
+            REGION_WALLONIA,
+            "2027_1_GAZ-VARIABLE_GAS_WAL_FR.pdf",
+            "0.1008 * TTF_M + 0.814",
+            0.1008,
+            0.814,
+            0.0861,
+            100.0,
+        ),
+        (
+            "totalenergies_mycomfort_variable",
+            REGION_FLANDERS,
+            "2027_1_MYCOMFORT_GAS_VL_FR.pdf",
+            "0.1008 * TTF_M + 0.714",
+            0.1008,
+            0.714,
+            0.085,
+            90.0,
+        ),
+        (
+            "totalenergies_myessential_variable",
+            REGION_BRUSSELS,
+            "2027_1_MYESSENTIAL_GAS_BXL_FR.pdf",
+            "0.1012 * TTF_M + 1.51",
+            0.1012,
+            1.51,
+            0.0938,
+            35.0,
+        ),
+    ],
+)
+def test_january_2027_cards_are_priced_on_the_plain_mean(
+    contract: str,
+    region: str,
+    name: str,
+    formula: str,
+    factor: float,
+    base: float,
+    price: float,
+    fee: float,
+) -> None:
+    """ "0.1008 * TTF_M + 0.814 Formule tarifaire", the index "M TTF rek gem
+    EOD EEX", a plain mean. Every card solves to one December value, 72,5."""
+    snap = totalenergies.parse_snapshot(contract, region, _card(name))
+    energy = snap.energy
+    assert isinstance(energy, IndexedRates)
+    assert (energy.index, energy.formula) == ("TTF_M", formula)
+    assert energy.factor == pytest.approx(factor / 100 * 1.06)
+    assert energy.base == pytest.approx(base / 100 * 1.06)
+    assert energy.price == pytest.approx(price)
+    assert energy.yearly_fixed_fee == pytest.approx(fee)
+    assert (energy.price - energy.base) / energy.factor == pytest.approx(72.5, abs=0.06)
+    assert snap.publication_label == "2027-01"
+
+
+def test_january_2027_cards_print_the_year_s_network_and_levies() -> None:
+    """RESA's row with the trucked-gas supplement, as printed; the Brussels
+    levy of a small meter above 5 000 kWh up from 12,59 to 12,97."""
+    walloon = totalenergies.parse_snapshot(
+        "totalenergies_gaz_variable",
+        REGION_WALLONIA,
+        _card("2027_1_GAZ-VARIABLE_GAS_WAL_FR.pdf"),
+    )
+    assert walloon.dsos[DSO_ORES].tiers[TIER_T1].proportional == pytest.approx(0.0466)
+    assert walloon.dsos[DSO_RESA].tiers[TIER_T1].proportional == pytest.approx(0.0580)
+    assert walloon.taxes.excise_bands == (
+        (12000.0, pytest.approx(0.0121)),
+        (None, pytest.approx(0.0130)),
+    )
+    brussels = totalenergies.parse_snapshot(
+        "totalenergies_myessential_variable",
+        REGION_BRUSSELS,
+        _card("2027_1_MYESSENTIAL_GAS_BXL_FR.pdf"),
+    )
+    assert brussels.taxes.osp_by_caliber is not None
+    assert brussels.taxes.osp_by_caliber["q10_gt5000"] == pytest.approx(12.97)
 
 
 def test_group_purchase_months_need_a_month_in_common() -> None:

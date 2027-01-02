@@ -1451,8 +1451,8 @@ def test_a_monthly_index_lags_a_month_after_the_first_days(
     two months back."""
     extractor = _extractor(supplier)
     card = lc.Card(extractor, "x_var", "flanders", _snapshot(supplier, energy=_indexed("M")))
-    checks = list(lc._index_checks(extractor, {"M": {"2026-08": 61.7}}, [card], today))
-    assert checks[-1].status == status
+    checks = lc._index_checks(extractor, {"M": {"2026-08": 61.7}}, [card], today)
+    assert {c.label: c.status for c in checks}[f"{supplier}: index M"] == status
 
 
 @pytest.mark.parametrize(

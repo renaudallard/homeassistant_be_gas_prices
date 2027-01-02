@@ -43,15 +43,17 @@ The region's card is read: the energy price differs between regions, and so
 do the DSO table and the levies. Prices are 6% VAT inclusive; the formula is
 printed excluding VAT and grossed up here by the card's own rate.
 
-The variable products index on TTF_M_RLP, the RLP-weighted mean of the TTF
-day-ahead quotes over the delivery month, known once the month is over. The
+The variable products index on the TTF day-ahead quotes of the delivery month,
+known once the month is over: on their plain mean, TTF_M, from the January
+2027 cards on, and on the RLP-weighted one, TTF_M_RLP, before. The
 card prints a forward estimate made the Vlaamse Nutsregulator way ("Tarif
-mensuel") and, "A titre indicatif", the formula at the last known TTF_M_RLP,
+mensuel") and, "A titre indicatif", the formula at the last known value,
 the previous month's ("Compteur Simple : 7,33"). The latter is kept as the
 printed price. The index values are published month by month in a PDF linked
 from the "valeur des indices historique" page, which ``fetch_index`` reads,
 with the months after its newest from the group purchase history linked
-beside it, when the two agree.
+beside it, when the two agree. Neither has TTF_M, whose values are worked
+back from the cards' printed prices.
 
 The cards are read with pdfplumber (``fetch_pdf_text_layout``): pypdf prints
 the DSO labels first and their figures after. Three things about that text:
@@ -120,7 +122,7 @@ from ._pdf import (
     printed_vat_rate,
 )
 from ._rates import ALL_REGIONS, Contract, FixedRates, IndexedRates, TariffKind
-from ._validity import end_of_month, future_month, last_closed_month, month_card
+from ._validity import end_of_month, future_month, month_card
 from .base import (
     DsoOverlay,
     ExtractorError,
@@ -340,17 +342,23 @@ def _vat_rate(text: str) -> float:
     return rate
 
 
+# The index of the cards up to December 2026, which the contracts signed on
+# them keep, and the one of the cards from January 2027 on. The first weights
+# the month's quotes by the load profile, the second does not, so a value of
+# one never stands in for the other.
 _INDEX = "TTF_M_RLP"
+_PLAIN_INDEX = "TTF_M"
 # The fixed card prints the yearly fee then the price on one row: "90,00 8,45
 # Tarif annuel". The variable one prints the estimate with the fee on the
 # line below ("7,41 Tarif mensuel", "90,00", and from October 2026 "100"; the
 # October myEssential card prints "8.03"), then the formula in c EUR/kWh
 # excluding VAT with the index in EUR/MWh. The March 2026 cards wrote it
-# "0.1007*TTFM_RLP+0,67".
+# "0.1007*TTFM_RLP+0,67", and the January 2027 ones name the plain mean,
+# "0.1008 * TTF_M + 0.814".
 _FIXED_RE = re.compile(r"^(\d+,\d+) (\d+,\d+) Tarif annuel$", re.MULTILINE)
 _FEE_RE = re.compile(r"^(\d+[.,]\d+) Tarif mensuel\n(\d+(?:,\d+)?)$", re.MULTILINE)
 _FORMULA_RE = re.compile(
-    rf"^((\d+[.,]\d+)\s*\*\s*TTF_?M_RLP\s*([{SIGN_CHARS}])\s*(\d+[.,]\d+)) Formule tarifaire$",
+    rf"^((\d+[.,]\d+)\s*\*\s*TTF_?M(_RLP)?\s*([{SIGN_CHARS}])\s*(\d+[.,]\d+)) Formule tarifaire$",
     re.MULTILINE,
 )
 # The formula's unit is the heading of the consumption column it is printed
@@ -360,7 +368,7 @@ _FORMULA_RE = re.compile(
 # so only a heading per kWh or per MWh is looked for: no other line of the
 # card is one. The reach leaves room for two more rows of the table. A
 # formula restated per MWh would otherwise be read with its factor and base
-# ten times too large. The card states no unit for TTF_M_RLP.
+# ten times too large. The card states no unit for its index.
 _FORMULA_UNIT_RE = re.compile(r"^\(([^()\n]*/[kM]Wh)\)$", re.MULTILINE)
 _FORMULA_UNIT = "c€/kWh"
 _FORMULA_UNIT_REACH = 120
@@ -411,12 +419,12 @@ def _energy(text: str, contract: _ContractDef, vat: float) -> FixedRates | Index
     # kWh"), and its estimate, the only price it then prints, stands in.
     indicative = _INDICATIVE_RE.search(text)
     price = fee.group(1) if indicative is None else indicative.group(1)
-    # TTF_M_RLP is only known once the delivery month is over, so the
+    # The index is only known once the delivery month is over, so the
     # indicative price is not settled.
     return IndexedRates(
         factor=to_float(formula.group(2)) / 100.0 * vat,
-        base=parse_sign(formula.group(3)) * to_float(formula.group(4)) / 100.0 * vat,
-        index=_INDEX,
+        base=parse_sign(formula.group(4)) * to_float(formula.group(5)) / 100.0 * vat,
+        index=_PLAIN_INDEX if formula.group(3) is None else _INDEX,
         price=to_float(price) / 100.0,
         yearly_fixed_fee=to_float(fee.group(2)),
         formula=formula.group(1),
@@ -605,19 +613,20 @@ def with_later_months(table: IndexTable, gak: dict[str, float]) -> IndexTable:
     return {**table, _INDEX: {**own, **later}}
 
 
-def card_index(contract_id: str, text: str) -> dict[str, float]:
-    """The TTF_M_RLP a variable card's price was worked out at, under the
-    month before the card's: "calculé sur base de la dernière valeur connue
-    du TTF_M_RLP (du mois précédent)". Good to 0,05 EUR/MWh, the price having
-    two decimals. A card that left the price blank gives none."""
+def card_index(contract_id: str, text: str) -> tuple[str, str, float] | None:
+    """The index value a variable card's price was worked out at: the index
+    its formula names, the month before the card's, and the value, "calculé
+    sur base de la dernière valeur connue du TTF_M (du mois précédent)".
+    Good to 0,05 EUR/MWh, the price having two decimals. None for a card
+    that left the price blank."""
     if _INDICATIVE_RE.search(text) is None:
-        return {}
+        return None
     card = parse_snapshot(contract_id, _CARD_INDEX_REGION, text)
     energy, valid_until = card.energy, card.valid_until
     if not isinstance(energy, IndexedRates) or valid_until is None:
-        return {}
+        return None
     before = valid_until.replace(day=1) - timedelta(days=1)
-    return {f"{before:%Y-%m}": round((energy.price - energy.base) / energy.factor, 2)}
+    return energy.index, f"{before:%Y-%m}", round((energy.price - energy.base) / energy.factor, 2)
 
 
 # From October 2025 to November 2026 the Walloon variable cards gave the
@@ -629,27 +638,29 @@ _CARD_INDEX_REGION = REGION_WALLONIA
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """TotalEnergies's published gas index values: the history's, and
     TTF_M_RLP for the months after it from the group purchase history. That
-    one failing, or not matching, leaves the history's alone. While neither
-    has last month's, the value this month's card is priced at stands in for
-    it (``add_stand_in``)."""
+    one failing, or not matching, leaves the history's alone. The value this
+    month's card is priced at stands in for its index where neither has it
+    (``add_stand_in``): TTF_M, in neither, has no other source."""
     table = parse_index_history(await fetch_pdf_text_layout(session, _INDEX_URL))
     try:
         gak = parse_gak_history(await fetch_pdf_text_layout(session, _GAK_URL))
         table = with_later_months(table, gak)
     except ExtractorError as err:
         _LOGGER.debug("TotalEnergies' group purchase history not used: %s", error_text(err))
-    if max(table[_INDEX]) < last_closed_month():
-        contract = next(
-            c
-            for c in _CONTRACTS
-            if c.kind == "indexed" and c.withdrawn is None and _CARD_INDEX_REGION in c.regions
-        )
-        url = _latest_url(contract, _CARD_INDEX_REGION)
-        try:
-            text = await fetch_pdf_text_layout(session, url)
-            add_stand_in(table, _INDEX, card_index(contract.contract_id, text))
-        except ExtractorError as err:
-            _LOGGER.debug("TotalEnergies' index not read off its card: %s", error_text(err))
+    contract = next(
+        c
+        for c in _CONTRACTS
+        if c.kind == "indexed" and c.withdrawn is None and _CARD_INDEX_REGION in c.regions
+    )
+    url = _latest_url(contract, _CARD_INDEX_REGION)
+    try:
+        found = card_index(contract.contract_id, await fetch_pdf_text_layout(session, url))
+    except ExtractorError as err:
+        _LOGGER.debug("TotalEnergies' index not read off its card: %s", error_text(err))
+        found = None
+    if found is not None:
+        index, month, value = found
+        add_stand_in(table, index, {month: value})
     return table
 
 

@@ -27,14 +27,18 @@ September 2026 cards all carry 1 September 2026 06:10 to 06:31 GMT.
 | Contract id | Label | Kind | Slug | Regions |
 |---|---|---|---|---|
 | totalenergies_gaz_fixed | TotalEnergies Gaz Fixe | fixed | GAZ-FIXE | V W B |
-| totalenergies_gaz_variable | TotalEnergies Gaz Variable | indexed (TTF_M_RLP) | GAZ-VARIABLE | V W B |
+| totalenergies_gaz_variable | TotalEnergies Gaz Variable | indexed (TTF_M) | GAZ-VARIABLE | V W B |
 | totalenergies_impact_variable | TotalEnergies Impact Variable | indexed (TTF_M_RLP), withdrawn 2026-12-01 | IMPACT | W |
-| totalenergies_mycomfort_variable | TotalEnergies myComfort Variable | indexed (TTF_M_RLP) | MYCOMFORT | V W B |
+| totalenergies_mycomfort_variable | TotalEnergies myComfort Variable | indexed (TTF_M) | MYCOMFORT | V W B |
 | totalenergies_mycomfort_fixed | TotalEnergies myComfort Fixe | fixed | MYCOMFORT-FIXED | V W B |
-| totalenergies_mycomfort_smart | TotalEnergies myComfort Smart | indexed (TTF_M_RLP) | MYCOMFORT-SMART | V W B |
+| totalenergies_mycomfort_smart | TotalEnergies myComfort Smart | indexed (TTF_M) | MYCOMFORT-SMART | V W B |
 | totalenergies_mycomfort_smart_fixed | TotalEnergies myComfort Smart Fixe | fixed | MYCOMFORT-SMART-FIXED | V W B |
-| totalenergies_myessential_variable | TotalEnergies myEssential Variable | indexed (TTF_M_RLP) | MYESSENTIAL | V W B |
+| totalenergies_myessential_variable | TotalEnergies myEssential Variable | indexed (TTF_M) | MYESSENTIAL | V W B |
 | totalenergies_myessential_fixed | TotalEnergies myEssential Fixe | fixed | MYESSENTIAL-FIXED | V W B |
+
+The variable cards name TTF_M from January 2027 on and TTF_M_RLP up to
+December 2026 (see [Index values](#index-values)). On 2 January 2027 myComfort
+Smart and Smart Fixe still had December's card alone, on TTF_M_RLP.
 
 Impact Variable was last published for November 2026: no December card came,
 and the listing stopped linking it between 13 and 15 December 2026, while its
@@ -106,7 +110,9 @@ takes about 10 s per card on a Raspberry Pi 4 (`sweep_cost_s`).
   - `0.1007 * TTF_M_RLP + 0.704 Formule tarifaire` is the formula in c€/kWh
     excluding VAT, with the index in €/MWh. The March 2026 cards print it as
     `0.1007*TTFM_RLP+0,67`, and February 2026 uses comma decimals. The
-    regex accepts all three.
+    January 2027 cards print `0.1008 * TTF_M + 0.814`, the same column over
+    the plain mean. The regex accepts all four, and the index is the one the
+    formula names.
   - Factor and base are divided by 100 and grossed up by the VAT rate.
   - The formula's unit is read from the heading of the consumption column,
     `(c€/kWh)` on a line of its own, looked for within 120 characters ahead
@@ -116,15 +122,16 @@ takes about 10 s per card on a Raspberry Pi 4 (`sweep_cost_s`).
     `c€/kWh` is the only spelling accepted, and a card stating another unit,
     or none, is refused. A formula restated per MWh would otherwise be read
     with its factor and base ten times too large. The card states no unit
-    for TTF_M_RLP.
+    for its index.
   - The price (the fixed price, or a variable card's estimate) and the fee
     sit right under their columns' headings, `(c€/kWh)` then `(€/an)`, on
     every card in the archive; each is held to its heading, looked for
     within 60 characters ahead, and refused under another (a price per
     MWh, a fee per month) or none.
   - `Compteur Simple : 7,33 € cent/kWh`, printed under "A titre indicatif, ...
-    la dernière valeur connue du TTF_M_RLP (du mois précédent)", is
-    `IndexedRates.price`. `settled` is False, because TTF_M_RLP is only known
+    la dernière valeur connue du TTF_M (du mois précédent)" (TTF_M_RLP up to
+    December 2026), is
+    `IndexedRates.price`. `settled` is False, because the index is only known
     once the delivery month is over. The first issue of the October 2026 Gaz
     Variable cards, on 1 October, left it blank (`Compteur Simple : € cent/
     kWh`), and the estimate was then the price. The reissue later that day
@@ -203,10 +210,11 @@ header, its unit) or differs on a month is left out with a debug log, and
 the main history's values stand alone. ZTP_M_RLP and ZTP_Q_RLP come from
 the main history only.
 
-While neither gives the month just closed, the running month's card does: its
-indicative price is the formula at the month before. `fetch_index` then reads
+A month neither gives is on the card of the month after: its
+indicative price is the formula at the month before. `fetch_index` reads
 the first variable product's Walloon card, works the index back from that
-price (`card_index`, good to 0,05 EUR/MWh) and files it as a stand-in, so the
+price (`card_index`, good to 0,05 EUR/MWh) and files it as a stand-in of the
+index the card's formula names, so the
 month is billed on it, provisional, until a history has it. On 22 December
 2026 both ended at October (84,011) while the December cards gave 88,51 to
 88,58 for November; Elegant published 88,555. From October 2025 to November
@@ -216,7 +224,16 @@ own value, which is why the Walloon one is read. A card that left its price
 blank gives nothing, and a month none of the three gives is billed at the
 latest value, provisional.
 
-Every current card indexes on TTF_M_RLP. ZTP_M_RLP and ZTP_Q_RLP are
+The January 2027 cards moved to another index, TTF_M, "aussi appelé « M TTF
+rek gem EOD EEX »", the plain mean of the month's day-ahead quotes where
+TTF_M_RLP weights them by the load profile. Their indicative prices give 72,47
+to 72,52 EUR/MWh for December 2026 in the three regions. The contracts signed
+on an earlier card keep TTF_M_RLP, so a January card settles no month of
+theirs: December stays on the latest TTF_M_RLP value, provisional, until a
+history has it. On 2 January 2027 no history of the current products gave
+TTF_M, which is billed on the cards' values alone.
+
+ZTP_M_RLP and ZTP_Q_RLP are
 published in the same table and returned too. The history of older products
 is in a separate PDF linked from the same page
 (`...-gaz-anciens-produits-FR.pdf`), which is not read.
@@ -308,11 +325,16 @@ regulated figures in force and the other suppliers' cards.
 - Every card carries an ETS2 clause from 1 January 2028, or 2027 on the cards
   up to September 2026 and some of October and November (a cost per MWh at
   an emission factor and quota price not yet set). It is not priced.
-- The Walloon cards of October to December 2025 add the trucked-gas
+- The French Flemish cards of January 2027 of myComfort Fixe and myEssential
+  Variable (`2027_1_MYCOMFORT-FIXED_GAS_VL_FR.pdf`,
+  `2027_1_MYESSENTIAL_GAS_VL_FR.pdf`) were uploaded on 2 January as the
+  electricity cards, and are refused as such. Their Dutch files held the gas
+  cards.
+- The Walloon cards of October to December 2025, and again of January 2027, add the trucked-gas
   supplement CWaPE sets for RESA ("supplément pour gaz porté", 0,0058066
   EUR/kWh excluding VAT, 0,6155 c€/kWh with it) to RESA's proportional
   terms: 4,86 / 2,93 / 2,67 where the other cards print 4,25 / 2,31 for T1
-  and T2. CWaPE's decision 1009 applies it only on an isolated network fed
+  and T2, and 5,80 / 3,44 / 3,13 where CWaPE's 2027 grid gives 5,18 / 2,82. CWaPE's decision 1009 applies it only on an isolated network fed
   by trucked gas. Billed as printed.
 
 ## Tests
@@ -324,7 +346,8 @@ myComfort Variable and myComfort Fixe in Flanders and Brussels), the archived
 the October 2026 `2026_10_GAZ-VARIABLE_GAS_WAL_FR.pdf` and
 `2026_10_MYESSENTIAL_GAS_WAL_FR.pdf`, the electricity card served as
 `2026_2_MYCOMFORT-FIXED_GAS_WAL_FR.pdf`, the December 2026 myComfort Smart and
-Smart Fixe cards of all three regions (`2026_12_MYCOMFORT-SMART*`), the index
+Smart Fixe cards of all three regions (`2026_12_MYCOMFORT-SMART*`), three
+January 2027 variable cards (`2027_1_*`, one per region), the index
 history PDF and the group purchase history PDF of 30 November 2026. The tests
 pin:
 
@@ -334,6 +357,8 @@ pin:
   price is blank, priced at its estimate;
 - the October 2026 myEssential card, whose estimate has a dot;
 - the base per region and the fee and formula of each variable product;
+- the January 2027 cards: TTF_M, each solving to one December value, filed
+  under that index alone, and the year's network and levies as printed;
 - the price and fee of every fixed card fixture, in all three regions;
 - the formula check: on eight variable cards, the formula at the previous
   month's TTF_M_RLP from the history reproduces the printed price to
