@@ -247,7 +247,7 @@ theirs. Its value stands in for December's, provisional, until a history has
 it: over the 27 months from June 2024 to August 2026 TotalEnergies' own TTF_M
 was 0,14 EUR/MWh from its TTF_M_RLP on average and 0,53 at most, and in October
 2026 the plain mean Luminus publishes was 2,09 away. The month before's
-TTF_M_RLP was 4,37 away on average and 17,65 at most.
+TTF_M_RLP was 3,85 away on average over those 27 months and 17,65 at most.
 
 Neither history read gives TTF_M, which is billed on the cards' values alone.
 The history of the older products (below) does, for the Online contracts

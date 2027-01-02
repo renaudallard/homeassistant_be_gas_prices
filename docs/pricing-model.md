@@ -72,7 +72,7 @@ An index is the supplier's own: Engie's ZTPDAM (ICIS Heren), OCTA+'s
 ZTP RLP M, TotalEnergies's TTF_M_RLP each come from that supplier's
 publication (`SupplierExtractor.fetch_index`), because two publishers of
 "the same" market rarely publish the same figure. The stand-in of the table
-above is the one exception, for a series measured to follow the index closely. A quarterly index fills
+above is the one exception, and its months stay provisional. A quarterly index fills
 each month of its quarter. An index set before delivery (Engie's ZTP101, a
 month-ahead average) is `settled`: the card prices its month on it and the
 printed price is final. A settled month the supplier's table does not hold
