@@ -36,7 +36,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from freezegun import freeze_time
 
-from custom_components.be_gas_prices.bill import IndexValue, index_for
+from custom_components.be_gas_prices.bill import IndexValue, index_for, merged_index
 from custom_components.be_gas_prices.const import (
     DSO_FLUVIUS_KEMPEN,
     DSO_ORES,
@@ -708,18 +708,47 @@ async def test_a_month_not_published_takes_the_value_of_the_card(card: str) -> N
 
 
 @pytest.mark.freeze_time("2027-01-10 10:00:00+01:00")
-async def test_the_plain_mean_of_a_january_card_is_not_the_weighted_index() -> None:
-    """January 2027's card was priced at December's TTF_M: it stands in for
-    that index alone. A contract signed on an earlier card stays on
-    TTF_M_RLP, whose last value is October's, and December is not settled
-    on the other series."""
+async def test_the_plain_mean_of_a_january_card_stands_in_for_the_weighted_index() -> None:
+    """January 2027's card was priced at December's TTF_M. A contract signed
+    on an earlier card stays on TTF_M_RLP, whose last value is October's:
+    December is priced on the card's value, not settled on it."""
     read, _asked = _cards({"latest": _gaz_variable("2027-01")})
     with patch.object(totalenergies, "fetch_pdf_text_layout", read):
         table = await totalenergies.fetch_index(AsyncMock())
     plain = index_for(table, "TTF_M", "2026-12")
     assert plain == IndexValue(approx(72.5, abs=0.05), "2026-12", stand_in=True)
     assert index_for(table, "TTF_M", "2027-01") == plain
-    assert index_for(table, "TTF_M_RLP", "2026-12") == IndexValue(84.011, "2026-10")
+    assert index_for(table, "TTF_M_RLP", "2026-12") == plain
+    assert max(table["TTF_M_RLP"]) == "2026-10"
+
+
+@pytest.mark.freeze_time("2027-02-20 10:00:00+01:00")
+async def test_a_published_value_takes_over_from_the_one_lent() -> None:
+    """The group purchase history reaches December: that value is final, and
+    January's, which it lacks, is still the card's. An entry that held the
+    one lent for December is moved off it as well."""
+    read, _asked = _cards({"latest": _gaz_variable("2027-02"), "2027_1": _gaz_variable("2027-01")})
+
+    parse = totalenergies.parse_gak_history
+
+    def published(text: str) -> dict[str, float]:
+        return {**parse(text), "2026-11": 88.6, "2026-12": 72.9}
+
+    with patch.object(totalenergies, "fetch_pdf_text_layout", read):
+        before = await totalenergies.fetch_index(AsyncMock())
+        with patch.object(totalenergies, "parse_gak_history", published):
+            after = await totalenergies.fetch_index(AsyncMock())
+    lent = index_for(before, "TTF_M_RLP", "2026-12")
+    assert lent == IndexValue(approx(72.5, abs=0.05), "2026-12", stand_in=True)
+    for table in (after, merged_index(before, after, "2027-02")):
+        assert index_for(table, "TTF_M_RLP", "2026-12") == IndexValue(72.9, "2026-12")
+        january = index_for(table, "TTF_M_RLP", "2027-01")
+        assert january is not None
+        assert (january.month, january.stand_in) == ("2027-01", True)
+        # The value of one index settles nothing of the other.
+        plain = index_for(table, "TTF_M", "2026-12")
+        assert plain is not None
+        assert plain.stand_in
 
 
 @pytest.fixture(autouse=True)
@@ -793,11 +822,14 @@ async def test_november_s_value_is_read_off_december_s_kept_card() -> None:
     with patch.object(totalenergies, "fetch_pdf_text_layout", read):
         table = await totalenergies.fetch_index(AsyncMock())
     assert asked == ["latest", "2026_12"]
-    assert _borrowed(table, "TTF_M_RLP") == {"2026-11": pytest.approx(88.555, abs=0.05)}
+    assert _borrowed(table, "TTF_M_RLP") == {
+        "2026-11": pytest.approx(88.555, abs=0.05),
+        "2026-12": pytest.approx(72.5, abs=0.05),
+    }
     assert _borrowed(table, "TTF_M") == {"2026-12": pytest.approx(72.5, abs=0.05)}
     december = index_for(table, "TTF_M_RLP", "2026-12")
     assert december is not None
-    assert (december.month, december.stand_in) == ("2026-11", True)
+    assert (december.month, december.stand_in) == ("2026-12", True)
 
 
 @pytest.mark.freeze_time("2027-03-10 10:00:00+01:00")
@@ -818,7 +850,7 @@ async def test_kept_cards_are_read_once_and_this_month_s_every_time() -> None:
         assert await totalenergies.fetch_index(AsyncMock()) == first
     assert asked == ["latest"]
     assert sorted(_borrowed(first, "TTF_M")) == ["2026-12", "2027-01", "2027-02"]
-    assert sorted(_borrowed(first, "TTF_M_RLP")) == ["2026-11"]
+    assert sorted(_borrowed(first, "TTF_M_RLP")) == ["2026-11", "2026-12", "2027-01", "2027-02"]
 
 
 @pytest.mark.freeze_time("2027-04-10 10:00:00+02:00")
@@ -881,7 +913,7 @@ async def test_a_card_that_does_not_read_costs_its_own_month_alone(
         table = await totalenergies.fetch_index(AsyncMock())
     assert asked == asked_for
     assert sorted(_borrowed(table, "TTF_M")) == plain
-    assert sorted(_borrowed(table, "TTF_M_RLP")) == weighted
+    assert sorted(_borrowed(table, "TTF_M_RLP")) == [*weighted, *plain]
     # A copy that gave nothing of its own month is asked for again.
     kept = {url.rsplit("/", 1)[1].split("_GAZ")[0] for url in totalenergies._kept_card_indices}
     assert kept == {

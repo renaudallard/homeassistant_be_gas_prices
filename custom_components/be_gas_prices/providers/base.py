@@ -186,7 +186,8 @@ def stand_in_name(index: str) -> str:
     supplier publishes it, for the months after the supplier's own newest
     value (energie.be's TTF_RLP from Trevion's), the supplier's own monthly
     means of an index it settles by the quarter (Luminus's TTF DAHW), its
-    values under the name an index had before (``add_renamed``), or the
+    values under the name an index had before (``add_renamed``), the ones
+    its own cards were priced at (TotalEnergies), or the
     supplier's own value while it can still move (Bolt's month just closed,
     on the first days of the next). A month priced on it stays provisional."""
     return f"{index}{_STAND_IN}"

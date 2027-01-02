@@ -72,7 +72,8 @@ this integration prices like any other.
   energie.be and Frank, whose indices Trevion and OCTA+ publish too, to the
   same figures or within a few cents a MWh, take their values for a month
   they have not published yet themselves, TotalEnergies takes the value its
-  own card of the month after was priced at; and a contract on a
+  own card of the month after was priced at, which from December 2026 on is
+  its new index TTF_M's for the contracts on TTF_M_RLP too; and a contract on a
   quarterly index (Luminus ComfyFlex, Eneco Flex signed before April 2023)
   takes each month's own mean until its quarter is over. The cards of Frank
   and EnergyVision name their index anew from January 2027 ("M ZTP rek gem

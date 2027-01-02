@@ -350,8 +350,8 @@ def _vat_rate(text: str) -> float:
 
 # The index of the cards up to December 2026, which the contracts signed on
 # them keep, and the one of the cards from January 2027 on. The first weights
-# the month's quotes by the load profile, the second does not, so a value of
-# one never stands in for the other.
+# the month's quotes by the load profile, the second does not: a value of the
+# second only stands in for the first, until TotalEnergies publishes it.
 _INDEX = "TTF_M_RLP"
 _PLAIN_INDEX = "TTF_M"
 # The fixed card prints the yearly fee then the price on one row: "90,00 8,45
@@ -694,15 +694,19 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     TTF_M_RLP for the months after it from the group purchase history. That
     one failing, or not matching, leaves the history's alone. The values the
     last cards were priced at stand in for the months neither has
-    (``add_stand_in``): TTF_M, in neither, has no other source."""
+    (``add_stand_in``): TTF_M, in neither, has no other source, and lends
+    TTF_M_RLP the months no card names it for, since the same month's is far
+    nearer than the month before's own (docs/providers/totalenergies.md)."""
     table = parse_index_history(await fetch_pdf_text_layout(session, _INDEX_URL))
     try:
         gak = parse_gak_history(await fetch_pdf_text_layout(session, _GAK_URL))
         table = with_later_months(table, gak)
     except ExtractorError as err:
         _LOGGER.debug("TotalEnergies' group purchase history not used: %s", error_text(err))
-    for index, months in (await _card_indices(session, table)).items():
-        add_stand_in(table, index, months)
+    priced_at = await _card_indices(session, table)
+    plain = priced_at.get(_PLAIN_INDEX, {})
+    add_stand_in(table, _PLAIN_INDEX, plain)
+    add_stand_in(table, _INDEX, {**plain, **priced_at.get(_INDEX, {})})
     return table
 
 

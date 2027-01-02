@@ -241,9 +241,12 @@ rek gem EOD EEX »", the plain mean of the month's day-ahead quotes where
 TTF_M_RLP weights them by the load profile. Their indicative prices give 72,47
 to 72,52 EUR/MWh for December 2026 in the three regions. The contracts signed
 on an earlier card keep TTF_M_RLP, so a January card settles no month of
-theirs: December stays on the latest TTF_M_RLP value, provisional, until a
-history has it. On 2 January 2027 no history of the current products gave
-TTF_M, which is billed on the cards' values alone.
+theirs. Its value stands in for December's, provisional, until a history has
+it: over the 29 months from June 2024 to October 2026 the plain mean Luminus
+publishes was 0,22 EUR/MWh from TTF_M_RLP on average and 2,09 at most, where
+the month before's TTF_M_RLP was 4,37 and 17,65 away. On 2 January 2027 no
+history of the current products gave TTF_M, which is billed on the cards'
+values alone.
 
 Those values may not be the mean the cards name. For December 2026 OCTA+
 published 72,508 for the weighted TTF, inside what the cards give, where
@@ -375,7 +378,8 @@ pin:
 - the base per region and the fee and formula of each variable product;
 - the January 2027 cards: TTF_M, each solving to one December value, filed
   under that index alone, and the year's network and levies as printed;
-- the values read off the cards: November's off the copy of December's, each
+- the values read off the cards: November's off the copy of December's,
+  December's TTF_M standing in for TTF_M_RLP until a history has it, each
   copy read once, four cards at most, and a card that is missing, another
   month's or out of reach;
 - the price and fee of every fixed card fixture, in all three regions;
