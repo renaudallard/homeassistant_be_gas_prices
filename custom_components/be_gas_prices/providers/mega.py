@@ -129,6 +129,7 @@ from ._parse import (
     to_float,
 )
 from ._pdf import (
+    MAX_INDEX_PAGE_BYTES,
     fetch_pdf_text,
     fetch_text,
     head_headers,
@@ -821,7 +822,7 @@ def parse_index_page(page: str) -> IndexTable:
 
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """Mega's published gas index values."""
-    return parse_index_page(await fetch_text(session, _INDEX_URL))
+    return parse_index_page(await fetch_text(session, _INDEX_URL, limit=MAX_INDEX_PAGE_BYTES))
 
 
 async def lent_index(session: aiohttp.ClientSession, series: str, index: str) -> IndexTable:

@@ -106,6 +106,7 @@ from ._parse import (
     to_float,
 )
 from ._pdf import (
+    MAX_INDEX_PAGE_BYTES,
     MONTH_NAMES,
     NL_MONTHS,
     fetch_pdf_text_layout,
@@ -653,7 +654,7 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     every month but April and May 2025. OCTA+ out of reach leaves Frank's
     own values. The renamed index of the cards from January 2027 is given
     the same (``add_renamed``)."""
-    table = parse_index_page(await fetch_text(session, _TERMS_URL))
+    table = parse_index_page(await fetch_text(session, _TERMS_URL, limit=MAX_INDEX_PAGE_BYTES))
     if max(table.get(_INDEX, {}), default="") < last_closed_month():
         try:
             lent = await guarded("OCTA+", octaplus.fetch_index(session))
@@ -697,7 +698,7 @@ def parse_catalog(page: str) -> set[str]:
 
 async def discover(session: aiohttp.ClientSession) -> set[str]:
     """The gas products Frank sells today, as its terms page links them."""
-    return parse_catalog(await fetch_text(session, _TERMS_URL))
+    return parse_catalog(await fetch_text(session, _TERMS_URL, limit=MAX_INDEX_PAGE_BYTES))
 
 
 EXTRACTOR = SupplierExtractor(

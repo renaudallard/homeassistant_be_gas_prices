@@ -97,7 +97,7 @@ from ._parse import (
     stated_unit,
     to_float,
 )
-from ._pdf import MONTH_NAMES, fetch_pdf_text, fetch_text
+from ._pdf import MAX_INDEX_PAGE_BYTES, MONTH_NAMES, fetch_pdf_text, fetch_text
 from ._rates import Contract, FixedRates, IndexedRates, TariffKind
 from ._validity import end_of_month, month_card
 from .base import (
@@ -685,7 +685,7 @@ def parse_index_page(page: str) -> IndexTable:
 
 async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """Engie's published gas index values."""
-    return parse_index_page(await fetch_text(session, _INDEX_URL))
+    return parse_index_page(await fetch_text(session, _INDEX_URL, limit=MAX_INDEX_PAGE_BYTES))
 
 
 EXTRACTOR = SupplierExtractor(

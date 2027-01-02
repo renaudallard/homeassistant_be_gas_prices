@@ -121,7 +121,10 @@ cap of the listings whose reader does most work for each link, heading or name:
 Energy Together's products and their history, Brusol's page, EnergyVision's
 index page, Trevion's listing and OCTA+'s archive list. 8 MiB of nothing but
 those took them 3 to 8 s on a Raspberry Pi, and 1 MiB takes about 1 s; the
-largest of them, Trevion's, was 214 kB on 2 January 2027. Text is parsed on the event loop, and a
+largest of them, Trevion's, was 247 kB in October 2026. The pages Engie, Frank
+and Mega publish their indices on, up to 675 kB on 2 January 2027, are held to
+2 MiB (`MAX_INDEX_PAGE_BYTES`): rows without a figure took their readers 4 s at
+8 MiB, and 0,7 to 1,3 s at 2 MiB. Text is parsed on the event loop, and a
 worker thread would not shorten the stall, since json.loads holds the GIL: the
 cap is what bounds it. A body nested deeper than the decoder's stack, 100 kB of
 opening brackets, makes it raise RecursionError, which is no ValueError:

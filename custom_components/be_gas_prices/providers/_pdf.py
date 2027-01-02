@@ -212,9 +212,14 @@ MAX_TEXT_BYTES = 8 * 1024 * 1024
 
 # What a listing may hold whose reader does some work for each link, heading
 # or name on it: 8 MiB of nothing else stalled the loop 3 to 8 s on a
-# Raspberry Pi, and this much about 1 s. Nearly five times the largest page
-# read under it, Trevion's listing at 214 kB (2 January 2027).
+# Raspberry Pi, and this much about 1 s. Four times the largest page read
+# under it, Trevion's listing at 247 kB in October 2026.
 MAX_LISTING_BYTES = 1024 * 1024
+
+# What a page may hold whose reader goes through an index table row by row:
+# rows without a figure stalled the loop 4 s at 8 MiB and 1,3 s at most at
+# this. Three times the largest, Engie's at 675 kB (2 January 2027).
+MAX_INDEX_PAGE_BYTES = 2 * 1024 * 1024
 
 
 async def read_capped(resp: aiohttp.ClientResponse, url: str, limit: int | None = None) -> bytes:

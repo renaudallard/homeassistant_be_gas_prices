@@ -58,6 +58,9 @@ from custom_components.be_gas_prices.providers import (
     all_extractors,
     energy_together,
     energyvision,
+    engie,
+    frank,
+    mega,
     octaplus,
     trevion,
 )
@@ -376,9 +379,8 @@ async def test_a_caller_sizes_the_cap_of_its_own_text(socket_enabled: None, tmp_
         assert len(await fetch_text(site.session, site.url("/"), limit=9 + 8 * 1024)) == 9 + 8192
 
 
-# The readers of the pages that hold a link, a heading or a name per card,
-# each with what it reads off one.
-_LISTING_READERS = {
+# The readers of the pages that hold a link, a heading or a name per card.
+_LISTING_READERS: dict[str, Callable[[Any], Awaitable[Any]]] = {
     "energy together's products": lambda session: energy_together.fetch(
         session, "hoa_energy_nova", REGION_FLANDERS
     ),
@@ -399,14 +401,28 @@ _LISTING_READERS = {
 }
 
 
-@pytest.mark.parametrize("read", _LISTING_READERS.values(), ids=_LISTING_READERS)
-async def test_a_page_read_link_by_link_is_held_to_a_tighter_cap(
-    monkeypatch: pytest.MonkeyPatch, read: Callable[[Any], Awaitable[Any]]
+# The readers of the pages that hold a table row per month of an index.
+_INDEX_PAGE_READERS: dict[str, Callable[[Any], Awaitable[Any]]] = {
+    "engie's indices": engie.fetch_index,
+    "frank's indices": frank.fetch_index,
+    "frank's products, off the same page": frank.discover,
+    "mega's indices": mega.fetch_index,
+}
+
+
+@pytest.mark.parametrize(
+    ("read", "size"),
+    [
+        *(pytest.param(r, _pdf.MAX_LISTING_BYTES, id=k) for k, r in _LISTING_READERS.items()),
+        *(pytest.param(r, _pdf.MAX_INDEX_PAGE_BYTES, id=k) for k, r in _INDEX_PAGE_READERS.items()),
+    ],
+)
+async def test_a_page_read_piece_by_piece_is_held_to_a_tighter_cap(
+    monkeypatch: pytest.MonkeyPatch, read: Callable[[Any], Awaitable[Any]], size: int
 ) -> None:
-    """8 MiB of links, headings or names stalled the event loop for 3 to 8 s
-    on a Raspberry Pi. A page of the cap is read, and one a byte longer is
-    refused by the request itself."""
-    size = _pdf.MAX_LISTING_BYTES
+    """8 MiB of links, headings, names or rows stalled the event loop for 3
+    to 8 s on a Raspberry Pi. A page of the cap is read, and one a byte
+    longer is refused by the request itself."""
 
     @asynccontextmanager
     async def answer(*_args: Any, **_kwargs: Any) -> AsyncIterator[Any]:
