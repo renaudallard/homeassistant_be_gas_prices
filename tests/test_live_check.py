@@ -1533,25 +1533,27 @@ async def test_the_index_publication_must_list_what_the_cards_are_priced_on() ->
 
 
 @pytest.mark.parametrize(
-    ("supplier", "today", "status"),
+    ("supplier", "index", "today", "status"),
     [
-        ("acme", date(2026, 10, 10), "ok"),
-        ("acme", date(2026, 10, 11), "fail"),
-        ("acme", date(2026, 11, 1), "fail"),
-        ("totalenergies", date(2026, 10, 27), "ok"),
-        ("totalenergies", date(2026, 11, 1), "fail"),
+        ("acme", "M", date(2026, 10, 10), "ok"),
+        ("acme", "M", date(2026, 10, 11), "fail"),
+        ("acme", "M", date(2026, 11, 1), "fail"),
+        ("totalenergies", "TTF_M_RLP", date(2026, 10, 27), "ok"),
+        ("totalenergies", "TTF_M_RLP", date(2026, 11, 1), "fail"),
+        ("totalenergies", "TTF_M", date(2026, 10, 10), "ok"),
+        ("totalenergies", "TTF_M", date(2026, 10, 11), "fail"),
     ],
 )
 def test_a_monthly_index_lags_a_month_after_the_first_days(
-    supplier: str, today: date, status: str
+    supplier: str, index: str, today: date, status: str
 ) -> None:
     """August's value as the newest: early October the September one may
     not be out yet, later it is stale. TotalEnergies' history always ends
-    two months back."""
+    two months back; its TTF_M comes off the card of the month after."""
     extractor = _extractor(supplier)
-    card = lc.Card(extractor, "x_var", "flanders", _snapshot(supplier, energy=_indexed("M")))
-    checks = lc._index_checks(extractor, {"M": {"2026-08": 61.7}}, [card], today)
-    assert {c.label: c.status for c in checks}[f"{supplier}: index M"] == status
+    card = lc.Card(extractor, "x_var", "flanders", _snapshot(supplier, energy=_indexed(index)))
+    checks = lc._index_checks(extractor, {index: {"2026-08": 61.7}}, [card], today)
+    assert {c.label: c.status for c in checks}[f"{supplier}: index {index}"] == status
 
 
 @pytest.mark.parametrize(

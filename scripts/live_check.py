@@ -204,9 +204,10 @@ _GRACE_DAYS = 5
 _INDEX_MAX_LAG = {"month": 1, "quarter": 3}
 # Days into a month an index may still lack the value that came due with it.
 _INDEX_GRACE_DAYS = 10
-# Publications that run further behind by design: TotalEnergies' history
-# ends two months back (docs/providers/totalenergies.md).
-_INDEX_LAG_BY_SUPPLIER = {"totalenergies": 2}
+# Series that run further behind by design: TotalEnergies' history ends two
+# months back (docs/providers/totalenergies.md). Its TTF_M is not in it: the
+# card of the month gives the month before's.
+_INDEX_LAG_BY_SERIES = {("totalenergies", "TTF_M_RLP"): 2}
 # Series a publication must reach back to, by supplier: Eneco's older
 # indexation PDF gives TTFDAW-RLP from January 2023, and fetch_index leaves
 # its months out when it fails, rather than the current PDF's.
@@ -591,7 +592,7 @@ def _index_checks(
         if today.day <= _INDEX_GRACE_DAYS:
             allowed += 1
         if period == "month":
-            allowed = max(allowed, _INDEX_LAG_BY_SUPPLIER.get(ex.id, 0))
+            allowed = max(allowed, _INDEX_LAG_BY_SERIES.get((ex.id, index), 0))
         if _lag(today, month) > allowed:
             detail = f"the newest value is for {newest}, more than {allowed} months before {today}"
             stood_in = max(borrowed) if borrowed else ""
@@ -980,9 +981,19 @@ _KNOWN_CARD_ERRORS: dict[tuple[str, str, str], tuple[float, date, str]] = {
         "2026's levy",
         tuple(
             f"levy {caliber}"
-            for caliber in ("q10_le5000", "q10_gt5000", "q16", "q25", "q40", "q65", "q100", "q160")
+            for caliber in (
+                "q10_le5000",
+                "q10_gt5000",
+                "q16",
+                "q25",
+                "q40",
+                "q65",
+                "q100",
+                "q160",
+                "gt160",
+            )
         ),
-        {REGION_BRUSSELS: (3.56, 12.59, 30.40, 75.18, 150.35, 376.00, 522.79, 671.36)},
+        {REGION_BRUSSELS: (3.56, 12.59, 30.40, 75.18, 150.35, 376.00, 522.79, 671.36, 970.41)},
     ),
     **_january(
         "mega",
