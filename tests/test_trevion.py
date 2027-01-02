@@ -73,7 +73,7 @@ def _held_or_404(_session: object, url: str) -> str:
     return _by_url(url)
 
 
-def _pages(_session: object, url: str) -> str:
+def _pages(_session: object, url: str, **_kwargs: object) -> str:
     """Page 1 as on 29 September, page 2 as on 19 October, and the empty
     page that follows the last."""
     if url == "https://trevion.be/tariefkaarten/":
@@ -419,7 +419,7 @@ async def test_fetch_for_month_reads_page_1_alone_for_a_month_it_lists() -> None
 
 async def test_a_later_page_gone_keeps_page_1_but_an_outage_raises() -> None:
     def page_2(message: str) -> AsyncMock:
-        def answer(_session: object, url: str) -> str:
+        def answer(_session: object, url: str, **_kwargs: object) -> str:
             if url.endswith("/page/2/"):
                 raise ExtractorError(f"{message} fetching {url}")
             return _pages(_session, url)

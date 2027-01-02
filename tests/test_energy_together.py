@@ -527,7 +527,7 @@ async def test_index_falls_back_to_another_brands_page() -> None:
             return publication
         raise ExtractorError(f"HTTP 404 fetching {url}")
 
-    async def page(_session: object, url: str) -> str:
+    async def page(_session: object, url: str, **_kwargs: object) -> str:
         return pages[url]
 
     smappee = next(e for e in et.EXTRACTORS if e.id == "smappee_smiles")
@@ -568,7 +568,7 @@ async def test_index_failing_everywhere_raises_a_transient_error() -> None:
     hoa = next(e for e in et.EXTRACTORS if e.id == "hoa_energy")
     assert hoa.fetch_index is not None
 
-    async def page(_session: object, url: str) -> str:
+    async def page(_session: object, url: str, **_kwargs: object) -> str:
         if url == "https://www.hoa.energy/indexatieparameters":
             raise ExtractorError(f"HTTP 404 fetching {url}")
         raise ExtractorError(f"HTTP 503 fetching {url}")

@@ -31,10 +31,12 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import AsyncIterator, Awaitable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
 import pytest
@@ -45,8 +47,20 @@ from yarl import URL
 
 from custom_components.be_gas_prices import month_cards
 from custom_components.be_gas_prices.archive_table import ArchiveTable
-from custom_components.be_gas_prices.const import SUPPLIER_CUSTOM
-from custom_components.be_gas_prices.providers import _messages, _pdf, all_extractors
+from custom_components.be_gas_prices.const import (
+    REGION_BRUSSELS,
+    REGION_FLANDERS,
+    SUPPLIER_CUSTOM,
+)
+from custom_components.be_gas_prices.providers import (
+    _messages,
+    _pdf,
+    all_extractors,
+    energy_together,
+    energyvision,
+    octaplus,
+    trevion,
+)
 from custom_components.be_gas_prices.providers._pdf import (
     fetch_bytes,
     fetch_pdf_bytes,
@@ -360,6 +374,60 @@ async def test_a_caller_sizes_the_cap_of_its_own_text(socket_enabled: None, tmp_
         with pytest.raises(ExtractorError, match="more than 4096 bytes"):
             await fetch_text(site.session, site.url("/"), limit=4096)
         assert len(await fetch_text(site.session, site.url("/"), limit=9 + 8 * 1024)) == 9 + 8192
+
+
+# The readers of the pages that hold a link, a heading or a name per card,
+# each with what it reads off one.
+_LISTING_READERS = {
+    "energy together's products": lambda session: energy_together.fetch(
+        session, "hoa_energy_nova", REGION_FLANDERS
+    ),
+    "energy together's history": lambda session: energy_together._read_month(
+        session, energy_together._CONTRACTS_BY_ID["hoa_energy_nova"], date(2026, 11, 1)
+    ),
+    "brusol's page": lambda session: energyvision.fetch(
+        session, "energyvision_gas", REGION_BRUSSELS
+    ),
+    "energyvision's indices": energyvision.fetch_index,
+    "trevion's listing": lambda session: trevion.fetch(
+        session, "trevion_gas_flex", REGION_FLANDERS
+    ),
+    "trevion's pages": lambda session: trevion._cards_back_to(session, date(2026, 11, 1)),
+    "octa+'s archive": lambda session: octaplus._archive_name(
+        session, octaplus._CONTRACTS_BY_ID["octaplus_boostflex"], "WL", date(2026, 11, 1)
+    ),
+}
+
+
+@pytest.mark.parametrize("read", _LISTING_READERS.values(), ids=_LISTING_READERS)
+async def test_a_page_read_link_by_link_is_held_to_a_tighter_cap(
+    monkeypatch: pytest.MonkeyPatch, read: Callable[[Any], Awaitable[Any]]
+) -> None:
+    """8 MiB of links, headings or names stalled the event loop for 3 to 8 s
+    on a Raspberry Pi. A page of the cap is read, and one a byte longer is
+    refused by the request itself."""
+    size = _pdf.MAX_LISTING_BYTES
+
+    @asynccontextmanager
+    async def answer(*_args: Any, **_kwargs: Any) -> AsyncIterator[Any]:
+        async def chunks(_size: int) -> AsyncIterator[bytes]:
+            yield b" " * size
+
+        resp = MagicMock(status=200, content_length=None, headers={})
+        resp.content.iter_chunked = chunks
+        yield resp
+
+    monkeypatch.setattr(_pdf, "checked_request", answer)
+    # Brusol's page linking no card sends its reader to the site's folders.
+    monkeypatch.setattr(energyvision, "fetch_for_month", AsyncMock(return_value=None))
+    refusal = f"more than {size} bytes"
+    try:
+        await read(MagicMock())
+    except ExtractorError as err:
+        assert refusal not in str(err)
+    size += 1
+    with pytest.raises(ExtractorError, match=refusal):
+        await read(MagicMock())
 
 
 # 100 kB, under every cap: the JSON decoder gives up on its depth with a

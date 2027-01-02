@@ -210,6 +210,12 @@ MAX_RESPONSE_BYTES = 64 * 1024 * 1024
 # is what bounds the stall.
 MAX_TEXT_BYTES = 8 * 1024 * 1024
 
+# What a listing may hold whose reader does some work for each link, heading
+# or name on it: 8 MiB of nothing else stalled the loop 3 to 8 s on a
+# Raspberry Pi, and this much about 1 s. Nearly five times the largest page
+# read under it, Trevion's listing at 214 kB (2 January 2027).
+MAX_LISTING_BYTES = 1024 * 1024
+
 
 async def read_capped(resp: aiohttp.ClientResponse, url: str, limit: int | None = None) -> bytes:
     """Read a response body, refusing one past ``limit`` bytes,

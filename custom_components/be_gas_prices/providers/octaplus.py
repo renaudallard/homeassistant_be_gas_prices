@@ -94,6 +94,7 @@ from ._network import (
 )
 from ._parse import SIGN_CHARS, fold_accents, month_date, parse_sign, require_contract, to_float
 from ._pdf import (
+    MAX_LISTING_BYTES,
     MONTH_NAMES,
     fetch_pdf_text_layout,
     fetch_text,
@@ -300,9 +301,8 @@ async def _archive_name(
         "Canal": "website",
         "TypeContrat": "RE",
     }
-    rows = _archive_json(
-        await fetch_text(session, f"{_ARCHIVE_LISTING_URL}?{urlencode(query)}"), "listing"
-    )
+    url = f"{_ARCHIVE_LISTING_URL}?{urlencode(query)}"
+    rows = _archive_json(await fetch_text(session, url, limit=MAX_LISTING_BYTES), "listing")
     if not isinstance(rows, list):
         raise ExtractorError("OCTA+ archive listing: Response is not a list")
     names = [

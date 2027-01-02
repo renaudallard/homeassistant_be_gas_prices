@@ -161,6 +161,7 @@ from ._energyvision_index import SITE as _SITE
 from ._energyvision_network import network, taxes
 from ._parse import QUOTE_RE, elements, fold_accents, require_contract, to_float
 from ._pdf import (
+    MAX_LISTING_BYTES,
     MONTH_NAMES,
     fetch_pdf_text_layout,
     fetch_text,
@@ -472,7 +473,7 @@ async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -
     if card.page is None:
         url, _ = await _current_upload(session, contract, card)
         return await _read(session, contract_id, region, url)
-    html = await fetch_text(session, card.page)
+    html = await fetch_text(session, card.page, limit=MAX_LISTING_BYTES)
     running = dt_util.now().date().replace(day=1)
     try:
         url, linked = _linked_card(html, contract, card.token, card.page)
@@ -706,7 +707,7 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     """ZTP-RLP-M by month, off the first parameter document the index page
     links on EnergyVision's own site, for the renamed index of the cards
     from January 2027 too (``add_renamed``)."""
-    page = await fetch_text(session, _INDEX_PAGE_URL)
+    page = await fetch_text(session, _INDEX_PAGE_URL, limit=MAX_LISTING_BYTES)
     for _opened, href, _closed in elements(page, _HREF_RE, QUOTE_RE, attributes=False):
         if _linked_file(href, _INDEX_PDF_RE) is None:
             continue

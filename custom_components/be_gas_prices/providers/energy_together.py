@@ -73,7 +73,13 @@ import aiohttp
 from ..const import REGION_FLANDERS
 from ._energy_together import INDEX, parse_card
 from ._parse import elements, fold_accents, in_tag, require_contract, to_float
-from ._pdf import NL_MONTHS, fetch_pdf_text, fetch_text, is_transient_fetch_error
+from ._pdf import (
+    MAX_LISTING_BYTES,
+    NL_MONTHS,
+    fetch_pdf_text,
+    fetch_text,
+    is_transient_fetch_error,
+)
 from ._rates import Contract
 from ._validity import future_month, month_card
 from .base import ExtractorError, IndexTable, SupplierExtractor, SupplierSnapshot, no_card_listed
@@ -252,14 +258,18 @@ async def _read(
 async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -> SupplierSnapshot:
     """The card the product group links today."""
     contract = _contract(contract_id, region)
-    page = await fetch_text(session, f"https://{contract.brand.host}/products")
+    page = await fetch_text(
+        session, f"https://{contract.brand.host}/products", limit=MAX_LISTING_BYTES
+    )
     return await _read(session, contract, current_card_path(page, contract))
 
 
 async def _read_month(
     session: aiohttp.ClientSession, contract: _ContractDef, year_month: date
 ) -> SupplierSnapshot | None:
-    page = await fetch_text(session, f"https://{contract.brand.host}/products/history")
+    page = await fetch_text(
+        session, f"https://{contract.brand.host}/products/history", limit=MAX_LISTING_BYTES
+    )
     path = archived_card_path(page, contract, year_month)
     return None if path is None else await _read(session, contract, path)
 

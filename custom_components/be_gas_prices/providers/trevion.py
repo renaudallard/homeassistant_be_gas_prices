@@ -94,6 +94,7 @@ from ._parse import (
     to_float,
 )
 from ._pdf import (
+    MAX_LISTING_BYTES,
     MONTH_NAMES,
     fetch_pdf_text,
     fetch_text,
@@ -167,7 +168,7 @@ async def _cards_back_to(session: aiohttp.ClientSession, oldest: date) -> dict[d
     cards: dict[date, str] = {}
     for page in range(1, _MAX_PAGES + 1):
         try:
-            html = await fetch_text(session, _page_url(page))
+            html = await fetch_text(session, _page_url(page), limit=MAX_LISTING_BYTES)
         except ExtractorError as err:
             if page == 1 or is_transient_fetch_error(str(err)):
                 raise
@@ -191,7 +192,7 @@ def _check(contract_id: str, region: str) -> None:
 async def fetch(session: aiohttp.ClientSession, contract_id: str, region: str) -> SupplierSnapshot:
     """The newest card on the listing."""
     _check(contract_id, region)
-    listing = await fetch_text(session, _LISTING_URL)
+    listing = await fetch_text(session, _LISTING_URL, limit=MAX_LISTING_BYTES)
     cards = _listed_cards(listing)
     if not cards:
         raise no_card_listed(
