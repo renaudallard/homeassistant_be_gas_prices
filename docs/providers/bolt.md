@@ -301,8 +301,11 @@ the same day, for each region but Plenty Variable Online, whose `wal` and
 - The Brussels cards of January 2027 print Sibelga's 2026 row again, "1,990
   15,90 1,447 43,07" and 24,95 for the meter, where Brugel's sheet of 2027
   gives 1,825, 19,08, 1,349, 43,92 and 25,32.
-- The Flemish card of Variable Online of January 2027 prints 2026's
-  transport, 0,1654, where Bolt's other cards of the month print 0,1717.
+- The Flemish card of Variable Online of January 2027 first printed 2026's
+  transport, 0,1654, where Bolt's other cards of the month print 0,1717. The
+  file was replaced on 31 December by one printing 0,1717, under the same
+  address: on 2 January the CDN still served the copy of 21 December in
+  Brussels and the new one elsewhere, and its answers may be kept 30 days.
 - The Brussels levy prints 12,54 for a small meter above 5 000 kWh where the
   Engie and Mega September cards print 12,59, and has no row above 160 m3/h
   (970,41 on those two cards).

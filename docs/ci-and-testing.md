@@ -496,19 +496,25 @@ How the cross-check decides:
   month's file, through `calorific.build_ssl_context`, so a chain the
   shipped intermediates no longer verify fails, as api.atrias.be's did on
   10 November 2026.
-- A card error the provider notes document (`_KNOWN_CARD_ERRORS`: Bolt's
-  and Ecofix's ORES and RESA terms, Ecofix's ORES T3 among them, Bolt's
-  Brussels levy, EBEM's Kempen T1) is a notice while the card prints that
-  value: it is billed as printed, but already known. Any other value for it
-  fails, and so does that value once the allowance lapses: each carries its
-  expiry and why it is allowed, and the ones listed now lapse with the 2026
-  tariff year. The year is the card's, by the month its figures are
-  compared in, not the day of the run: a December card is still the one
-  served, and accepted as fresh, in the first five days of January, when
-  lapsing on the day failed Bolt's and Ecofix's eight known figures. A card
-  for January 2027 printing the value fails, and so does a card with no end
-  date not reissued by 6 January
-  (`test_a_known_card_error_lapses_with_the_tariff_year_of_its_card`).
+- A card error the provider notes document (`_KNOWN_CARD_ERRORS`: Bolt's and
+  Ecofix's ORES and RESA terms, Ecofix's ORES T3 among them, Bolt's Brussels
+  levy, EBEM's Kempen T1) is a notice while the card prints that value: it is
+  billed as printed, but already known. Any other value for it fails, and so
+  does that value once the allowance lapses: each carries its expiry and why
+  it is allowed. Those of the 2026 cards lapse with the 2026 tariff year, and
+  those of the January 2027 cards with that month: OCTA+'s network table,
+  data management fee and transport, Luminus's Fluvius terms, Eneco's ORES
+  row, Bolt's RESA fixed terms, and the transport of EnergyVision, Mega and
+  Bolt's Variable Online. EnergyVision's RESA T3 is not one of them: it fails
+  against Luminus's and Mega's, which add the trucked-gas supplement. The
+  month is the card's, by the month its figures are compared in, not the day
+  of the run: a December card is still the one served, and accepted as fresh,
+  in the first five days of January, when lapsing on the day failed Bolt's
+  and Ecofix's eight known figures. A card for January 2027 printing a 2026
+  value fails, and so does a card with no end date not reissued by 6 January
+  (`test_a_known_card_error_lapses_with_the_tariff_year_of_its_card`), and a
+  card for February printing a January one
+  (`test_a_known_january_error_lapses_with_that_month`).
 
 `--texts DIR` points at the `gas/` directory of a `be_price_cards` checkout:
 a card whose bytes the archive holds is served its stored text instead of

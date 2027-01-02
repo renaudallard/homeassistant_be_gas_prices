@@ -845,11 +845,27 @@ _EXCISE_SLICES = {_EXCISE_LOW: 0, _EXCISE_HIGH: 1}
 # and why it is allowed. They are billed as printed, but already known, so a
 # card printing that value is a notice; one printing anything else for them
 # is a new departure and fails again, and so does the same value once the
-# allowance has lapsed. Each one is a 2026 network term or levy, so each
-# lapses with the tariff year: a card printing it in 2027 is news again.
-# The year is the card's, not the run's (_allowed): a December card is still
-# the one served in the first days of January.
+# allowance has lapsed. The 2026 network terms and levies lapse with the
+# tariff year, and what the cards of January 2027 got wrong of the 2027 ones
+# lapses with that month: a later card printing it is news again. The month
+# is the card's, not the run's (_allowed): a December card is still the one
+# served in the first days of January.
 _TARIFF_YEAR_END = date(2027, 1, 1)
+_JANUARY_END = date(2027, 2, 1)
+
+
+def _january(
+    supplier: str, why: str, figures: tuple[str, ...], rows: Mapping[str, tuple[float, ...]]
+) -> dict[tuple[str, str, str], tuple[float, date, str]]:
+    """The entries of _KNOWN_CARD_ERRORS for what the January 2027 cards of
+    ``supplier`` print: by scope, a value for each of ``figures``."""
+    return {
+        (supplier, scope, figure): (value, _JANUARY_END, why)
+        for scope, values in rows.items()
+        for figure, value in zip(figures, values, strict=True)
+    }
+
+
 _KNOWN_CARD_ERRORS: dict[tuple[str, str, str], tuple[float, date, str]] = {
     ("bolt", "ores", "T1 proportional"): (
         0.04198,
@@ -900,6 +916,80 @@ _KNOWN_CARD_ERRORS: dict[tuple[str, str, str], tuple[float, date, str]] = {
         0.02259,
         _TARIFF_YEAR_END,
         "the RESA term Bolt prints",
+    ),
+    **_january("bolt", "RESA's 2026 row", ("T1 fixed", "T2 fixed"), {"resa": (34.59, 122.05)}),
+    **_january(
+        "bolt",
+        "2026's transport, on the first copy of the Variable Online card",
+        ("transport",),
+        dict.fromkeys(FLUVIUS_KEYS, (0.001654,)),
+    ),
+    **_january(
+        "eneco",
+        "ORES's row short of the 2027 grid",
+        ("T1 fixed", "T1 proportional", "T2 fixed", "T2 proportional"),
+        {"ores": (33.25, 0.0452, 148.2, 0.0231)},
+    ),
+    **_january(
+        "energyvision",
+        "transport short of the other cards'",
+        ("transport",),
+        {**dict.fromkeys(FLUVIUS_KEYS, (0.001484,)), "ores": (0.00148,), "resa": (0.00148,)},
+    ),
+    **_january(
+        "luminus",
+        "each area short by one amount on its three tiers",
+        ("T1 proportional", "T2 proportional", "T3 proportional"),
+        {
+            "fluvius_antwerpen": (0.0211, 0.0080, 0.0049),
+            "fluvius_halle_vilvoorde": (0.0223, 0.0085, 0.0052),
+            "fluvius_imewo": (0.0251, 0.0095, 0.0058),
+            "fluvius_kempen": (0.0209, 0.0079, 0.0049),
+            "fluvius_limburg": (0.0194, 0.0073, 0.0045),
+            "fluvius_midden_vlaanderen": (0.0214, 0.0081, 0.0050),
+            "fluvius_west": (0.0237, 0.0090, 0.0055),
+            "fluvius_zenne_dijle": (0.0234, 0.0089, 0.0054),
+        },
+    ),
+    **_january(
+        "mega",
+        "2026's transport",
+        ("transport",),
+        dict.fromkeys((*FLUVIUS_KEYS, "ores", "resa"), (0.00165,)),
+    ),
+    **_january(
+        "octaplus",
+        "December's network table",
+        ("T1 fixed", "T1 proportional", "T2 fixed", "T2 proportional"),
+        {
+            "fluvius_antwerpen": (15.68, 0.0226, 83.22, 0.0091),
+            "fluvius_halle_vilvoorde": (17.59, 0.0250, 93.38, 0.0098),
+            "fluvius_imewo": (18.61, 0.0263, 98.81, 0.0102),
+            "fluvius_kempen": (16.17, 0.0227, 85.83, 0.0088),
+            "fluvius_limburg": (14.59, 0.0224, 77.46, 0.0098),
+            "fluvius_midden_vlaanderen": (16.33, 0.0232, 86.71, 0.0091),
+            "fluvius_west": (19.03, 0.0269, 101.02, 0.0105),
+            "fluvius_zenne_dijle": (18.40, 0.0260, 97.72, 0.0102),
+            "ores": (31.91, 0.0429, 140.93, 0.0221),
+        },
+    ),
+    **_january(
+        "octaplus",
+        "December's network table",
+        ("T1 fixed", "T2 fixed"),
+        {"resa": (34.59, 122.05)},
+    ),
+    **_january(
+        "octaplus",
+        "December's data management fee",
+        ("metering",),
+        dict.fromkeys(FLUVIUS_KEYS, (18.92,)),
+    ),
+    **_january(
+        "octaplus",
+        "December's transport",
+        ("transport",),
+        dict.fromkeys((*FLUVIUS_KEYS, "ores", "resa"), (0.00165,)),
     ),
 }
 

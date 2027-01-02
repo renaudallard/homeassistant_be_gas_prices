@@ -1075,6 +1075,29 @@ def test_a_known_card_error_lapses_with_the_tariff_year_of_its_card(
     assert ("a known card error" in check.detail) is allowed
 
 
+@pytest.mark.parametrize(
+    ("label", "printed", "status"),
+    [
+        pytest.param("2027-01", 0.00165, "notice", id="january"),
+        pytest.param("2027-01", 0.00155, "fail", id="another-value"),
+        pytest.param("2027-02", 0.00165, "fail", id="february"),
+    ],
+)
+def test_a_known_january_error_lapses_with_that_month(
+    label: str, printed: float, status: str
+) -> None:
+    """Mega's January 2027 cards print 2026's transport, known for that
+    month alone and at that value alone."""
+    fleet = [
+        _card(_snapshot(sid, label=label, transport=transport, valid_until=None))
+        for sid, transport in (("alpha", 0.001717), ("beta", 0.001717), ("mega", printed))
+    ]
+    checks = lc.consensus(fleet, date.fromisoformat(f"{label}-02"))
+    [check] = [c for c in checks if c.label == f"mega: fluvius_kempen transport for {label}"]
+    assert check.status == status
+    assert ("a known card error (2026's transport)" in check.detail) is (status == "notice")
+
+
 def test_a_stale_card_s_known_error_is_left_to_its_card_month_row() -> None:
     """A 2026 card met after the first days of 2027 fails as a stale card,
     on the row that says so. Its known figure is the one already looked at,

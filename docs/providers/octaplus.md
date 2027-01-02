@@ -268,8 +268,9 @@ Module: `custom_components/be_gas_prices/providers/octaplus.py`. Tests:
   printed 0,1058 on both. The law zeroed it from 1 August 2026. The card is
   read as printed (the first slice's figure) and `_resolve` applies the
   delivery month's law.
-- The January 2027 cards print December's network table and transport again,
-  against the regulators' 2027 sheets: at 17 000 kWh a year 53 EUR too low for
+- The January 2027 cards print December's network table, data management fee
+  (18,92 for 19,59) and transport again, against the regulators' 2027 sheets:
+  at 17 000 kWh a year 53 EUR too low for
   RESA and 42 for ORES, and up to 24 EUR too high for Fluvius (West; about
   1 EUR or less for Limburg and Antwerpen). They are billed as printed. The
   excise is December's too (1,0929 where the law has 1,2073 from 1 January),
