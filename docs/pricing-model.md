@@ -69,11 +69,10 @@ the household's caliber cannot price it, like a card missing its DSO.
 | `IndexedRates` | `factor x index(M) + base` once the supplier has published the index for M; before that, at the latest value it has published (the month is then *provisional*), or at a stand-in its table carries for the months its own publication has not reached, the same index as another supplier publishes it or the supplier's own monthly means of an index it settles by the quarter (`stand_in_name`; energie.be's TTF_RLP from Trevion's, Luminus's TTF DAHW from its TTF DAH M; the index of Ecofix, Sparki and Dots, which publish none, from Mega's means of the EGSI prices they name; the "M ZTP rek gem EOD EEX" of Frank's and EnergyVision's cards from January 2027, from the RLP-weighted index their cards named before; TotalEnergies's two from the values its own cards were priced at, TTF_M's standing in for TTF_M_RLP on the months no card names that for), provisional too, as is Bolt's own value for the month just closed on the first two days of the next, while it can still move; with no value published up to M, the card's printed figure, or a signed or typed formula at the index that figure was set at |
 
 An index is the supplier's own: Engie's ZTPDAM (ICIS Heren), OCTA+'s
-ZTP RLP M, TotalEnergies's TTF_M_RLP and TTF_M each come from that supplier's
+ZTP RLP M, TotalEnergies's TTF_M_RLP each come from that supplier's
 publication (`SupplierExtractor.fetch_index`), because two publishers of
 "the same" market rarely publish the same figure. The stand-in of the table
-above is the one exception, for an index two suppliers were measured to
-publish alike. A quarterly index fills
+above is the one exception, for a series measured to follow the index closely. A quarterly index fills
 each month of its quarter. An index set before delivery (Engie's ZTP101, a
 month-ahead average) is `settled`: the card prices its month on it and the
 printed price is final. A settled month the supplier's table does not hold

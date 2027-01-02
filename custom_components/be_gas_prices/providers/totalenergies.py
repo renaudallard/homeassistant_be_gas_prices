@@ -53,7 +53,8 @@ printed price. The index values are published month by month in a PDF linked
 from the "valeur des indices historique" page, which ``fetch_index`` reads,
 with the months after its newest from the group purchase history linked
 beside it, when the two agree. Neither has TTF_M, whose values are worked
-back from the cards' printed prices.
+back from the cards' printed prices; the history of the older products, which
+is not read, has it up to August 2026.
 
 The cards are read with pdfplumber (``fetch_pdf_text_layout``): pypdf prints
 the DSO labels first and their figures after. Three things about that text:
@@ -694,7 +695,7 @@ async def fetch_index(session: aiohttp.ClientSession) -> IndexTable:
     TTF_M_RLP for the months after it from the group purchase history. That
     one failing, or not matching, leaves the history's alone. The values the
     last cards were priced at stand in for the months neither has
-    (``add_stand_in``): TTF_M, in neither, has no other source, and lends
+    (``add_stand_in``): TTF_M, in neither, has those alone, and lends
     TTF_M_RLP the months no card names it for, since the same month's is far
     nearer than the month before's own (docs/providers/totalenergies.md)."""
     table = parse_index_history(await fetch_pdf_text_layout(session, _INDEX_URL))

@@ -231,10 +231,12 @@ since a card takes some 5 s to read on a Raspberry Pi 4. On 2 January 2027
 November's value was on the copy of December's card alone. A copy is read once
 a run of Home Assistant. One that is missing, does not read or is another
 month's card is passed over, and a site that does not answer ends the reading
-with what it gave. The current contract keeps each value it has read, across a
-restart too. An earlier contract's are held in memory only (`PeriodBilling`):
-after a restart its months older than the four cards have no TTF_M value, and
-are billed at the card's own price, provisional.
+with what it gave, read again with the next update of the index. The current
+contract keeps each value it has read, across a restart too. A new entry has
+the four cards' alone, and so has an earlier contract after a restart, its
+values being held in memory only (`PeriodBilling`). Their older months are
+provisional on TTF_M_RLP's latest earlier value, and on TTF_M, with none, on
+the card's own price.
 
 The January 2027 cards moved to another index, TTF_M, "aussi appelé « M TTF
 rek gem EOD EEX »", the plain mean of the month's day-ahead quotes where
@@ -242,11 +244,16 @@ TTF_M_RLP weights them by the load profile. Their indicative prices give 72,47
 to 72,52 EUR/MWh for December 2026 in the three regions. The contracts signed
 on an earlier card keep TTF_M_RLP, so a January card settles no month of
 theirs. Its value stands in for December's, provisional, until a history has
-it: over the 29 months from June 2024 to October 2026 the plain mean Luminus
-publishes was 0,22 EUR/MWh from TTF_M_RLP on average and 2,09 at most, where
-the month before's TTF_M_RLP was 4,37 and 17,65 away. On 2 January 2027 no
-history of the current products gave TTF_M, which is billed on the cards'
-values alone.
+it: over the 27 months from June 2024 to August 2026 TotalEnergies' own TTF_M
+was 0,14 EUR/MWh from its TTF_M_RLP on average and 0,53 at most, and in October
+2026 the plain mean Luminus publishes was 2,09 away. The month before's
+TTF_M_RLP was 4,37 away on average and 17,65 at most.
+
+Neither history read gives TTF_M, which is billed on the cards' values alone.
+The history of the older products (below) does, for the Online contracts
+started from 1 April 2022, by delivery month: 61,464 for August 2026, its last
+on 2 January 2027, where Elegant publishes 61,4637. It settles no month billed
+on TTF_M, the first of which is January 2027, until it goes on past that.
 
 Those values may not be the mean the cards name. For December 2026 OCTA+
 published 72,508 for the weighted TTF, inside what the cards give, where
@@ -255,7 +262,8 @@ Elegant's plain mean is 73,504 and Eneco's 72,75.
 ZTP_M_RLP and ZTP_Q_RLP are
 published in the same table and returned too. The history of older products
 is in a separate PDF linked from the same page
-(`...-gaz-anciens-produits-FR.pdf`), which is not read.
+(`Historique-valeurs-paramètres-gaz-anciens-produits-FR.pdf`), which is not
+read.
 
 The card's indicative price is its own formula at the previous month's
 TTF_M_RLP from this table, to its two decimals. For example, (0,1007 x 61,662

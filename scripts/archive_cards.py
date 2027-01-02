@@ -1921,8 +1921,8 @@ async def archive(
                     continue
                 table = await walk(ex, functools.partial(ex.fetch_index, session), f"{ex.id} index")
                 if table is not None:
-                    # A stand-in is another supplier's publication, which
-                    # its own file keeps.
+                    # A stand-in is not the supplier's publication of the
+                    # index, and can still change.
                     table = {name: v for name, v in table.items() if not is_stand_in(name)}
                     index_path = out / _INDICES / f"{ex.id}.json"
                     merged = _merge_index(_read_json(index_path), table, cutoff)
